@@ -40,8 +40,12 @@ type JobsListData struct {
 	Name          string              `json:"name"`
 	Desc          string              `json:"desc"`
 	DefaultParams []map[string]string `json:"defaultParams"`
-	Interval      string              `json:"interval"`
-	Active        string              `json:"active"`
+	// Labels are the names of the params that say what a build is about, in
+	// the order the feed shows them: the job's labels list, or else its
+	// params named *_LABEL
+	Labels   []string `json:"labels"`
+	Interval string   `json:"interval"`
+	Active   string   `json:"active"`
 	// Concurrency is how many of the job's builds may run at once, 0 for no
 	// limit of its own
 	Concurrency int `json:"concurrency"`
