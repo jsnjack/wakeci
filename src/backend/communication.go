@@ -52,6 +52,8 @@ type JobsListData struct {
 	// Concurrency is how many of the job's builds may run at once, 0 for no
 	// limit of its own
 	Concurrency int `json:"concurrency"`
+	// Group is the heading the job file puts the job under, if any
+	Group string `json:"group"`
 	// Recent, with board=1, are the job's last builds, oldest first, at
 	// most boardBuilds
 	Recent []BuildOutcome `json:"recent,omitempty"`
