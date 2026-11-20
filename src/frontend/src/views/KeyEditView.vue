@@ -1,31 +1,30 @@
 <template>
     <form
         v-if="key"
+        class="ui key-edit stack gap-4"
         novalidate
         @submit.prevent="save"
     >
-        <div
-            class="field label border"
-            :class="{ invalid: nameError }"
-        >
+        <label class="form-field">
+            <span class="label-text">Name</span>
             <input
                 id="key-name"
                 ref="nameInput"
                 v-model="name"
+                class="input"
+                :class="{ invalid: nameError }"
                 type="text"
                 maxlength="100"
-                placeholder=" "
                 data-cy="key-name"
+                :aria-invalid="nameError ? 'true' : null"
                 @input="nameError = false"
             />
-            <label for="key-name">Name</label>
-            <output
+            <span
                 v-if="nameError"
-                class="invalid"
+                class="hint error-text"
+                >Give the key a name</span
             >
-                Give the key a name
-            </output>
-        </div>
+        </label>
 
         <p data-cy="key-edit-note">
             The token stays the same, and the change applies to the key's next request. Scopes can only be removed and the expiry stays: for more, create a new
@@ -39,21 +38,22 @@
             :all-jobs-hint="auth.admin ? undefined : 'All jobs your groups allow, including jobs added later'"
         />
 
-        <nav class="right-align">
+        <div class="cluster end gap-2">
             <router-link
                 to="/keys"
-                class="button border"
+                class="btn btn-ghost"
             >
                 Cancel
             </router-link>
             <button
                 type="submit"
+                class="btn btn-primary"
                 data-cy="save-key"
                 :disabled="saving"
             >
                 Save
             </button>
-        </nav>
+        </div>
     </form>
 </template>
 
@@ -139,3 +139,13 @@ export default {
     },
 };
 </script>
+
+<style scoped>
+.input.invalid {
+    border-color: var(--error);
+}
+
+.error-text {
+    color: var(--error);
+}
+</style>

@@ -176,7 +176,7 @@ test("should change a key's jobs and drop a scope, keeping its token", async ({ 
 
         await expect(page).toHaveURL(/\/keys$/);
         await expect(card.getByTestId("key-jobs")).toHaveText(second);
-        await expect(card.locator(".chip")).toHaveText(["read"]);
+        await expect(card.getByTestId("key-scope")).toHaveText(["read"]);
         await expect(card.getByTestId("key-updated")).toContainText("with the admin password");
         // The same token, with the new grant
         expect((await api.get(`/api/job/${second}`)).status()).toBe(200);
