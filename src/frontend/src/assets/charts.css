@@ -1,303 +1,306 @@
-/* Colours of the analytics charts. Series take the slots in order; statuses
-   have their own colours, and every chart also names them in a legend and
-   in each mark's tooltip, and hatches failures, so colour never carries
-   meaning alone. */
-body.light {
-  --chart-1: #2a78d6;
-  --chart-2: #eb6834;
-  --chart-3: #1baf7a;
-  --chart-4: #eda100;
-  --chart-5: #e87ba4;
-  --status-finished: #0ca30c;
-  --status-timed-out: #7e57c2;
-}
-
-body.dark {
-  --chart-1: #3987e5;
-  --chart-2: #d95926;
-  --chart-3: #199e70;
-  --chart-4: #c98500;
-  --chart-5: #d55181;
-  --status-finished: #0ca30c;
-  --status-timed-out: #9575cd;
-}
-
-.chart {
-  width: 100%;
-  min-width: 0;
-}
-
-.chart svg {
-  display: block;
-  overflow: visible;
-}
-
-.chart text {
-  fill: var(--on-surface-variant);
-  font-size: 11px;
-}
-
-.chart .grid line {
-  stroke: var(--outline-variant);
-  stroke-width: 1;
-}
-
-.chart .hit {
-  fill: transparent;
-}
-
-.chart .mark:hover .hit {
-  fill: color-mix(in srgb, var(--on-surface) 8%, transparent);
-}
-
-.chart .link {
-  cursor: pointer;
-}
-
-.s-finished {
-  fill: var(--status-finished);
-  background-color: var(--status-finished);
-}
-
-.s-failed {
-  fill: var(--error);
-  background: repeating-linear-gradient(
-    45deg,
-    var(--error) 0 3px,
-    color-mix(in srgb, var(--error) 45%, var(--surface)) 3px 4.5px
-  );
-}
-
-.s-timed-out {
-  fill: var(--status-timed-out);
-  background-color: var(--status-timed-out);
-}
-
-.s-aborted {
-  fill: var(--outline);
-  background-color: var(--outline);
-}
-
-.s-pending {
-  fill: var(--outline-variant);
-  background-color: var(--outline-variant);
-}
-
-.hatch-fill {
-  fill: var(--error);
-}
-
-.hatch-line {
-  fill: color-mix(in srgb, var(--surface) 55%, transparent);
-}
-
-.series-1 {
-  fill: var(--chart-1);
-  background-color: var(--chart-1);
-}
-.series-2 {
-  fill: var(--chart-2);
-  background-color: var(--chart-2);
-}
-.series-3 {
-  fill: var(--chart-3);
-  background-color: var(--chart-3);
-}
-.series-4 {
-  fill: var(--chart-4);
-  background-color: var(--chart-4);
-}
-.series-5 {
-  fill: var(--chart-5);
-  background-color: var(--chart-5);
-}
-.series-other {
-  fill: var(--outline-variant);
-  background-color: var(--outline-variant);
-}
-.series-hooks {
-  fill: var(--outline);
-  background-color: var(--outline);
-}
-
-.chart-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  font-size: 0.8rem;
-  color: var(--on-surface-variant);
-  margin-top: 0.25rem;
-}
-
-.chart-legend .swatch {
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 0.2rem;
-  margin-right: 0.3rem;
-  vertical-align: -0.05rem;
-}
-
-.chart-legend .swatch.line {
-  height: 0.2rem;
-  width: 1rem;
-  vertical-align: 0.2rem;
-  background-color: var(--chart-1);
-}
-
-.chart-legend .swatch.band {
-  background-color: color-mix(in srgb, var(--chart-1) 25%, transparent);
-}
-
-.chart-legend i {
-  font-size: 1rem;
-  vertical-align: -0.2rem;
-}
-
-.chart-card {
-  min-width: 0;
-}
-
-.chart-note {
-  color: var(--on-surface-variant);
-  font-size: 0.8rem;
-  margin: 0.25rem 0 0;
-}
-
-/* -- The analytics pages: AnalyticsView, UsageView, JobInsightsView ----- */
-
-/* The spacing, type and corners their components (StatTile, BarList,
-   DeltaChip) use, which BeerCSS doesn't name */
-.analytics-page {
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --radius-container: 12px;
-  --radius-control: 8px;
-  --text-sm: 0.8125rem;
-  --text-md: 0.9375rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-/* While new numbers load over old ones (the class stale on the page): a
-   bar under the filters, and the old numbers dimmed. Both wait a moment,
-   so a quick answer doesn't flicker; the first load has AnalyticsLoading */
-.analytics-page .analytics-filters,
-.analytics-page .insight-filters {
-  position: relative;
-}
-.analytics-page .reload-bar {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: -0.875rem;
-  block-size: 3px;
-  overflow: hidden;
-  border-radius: 2px;
-  background: var(--surface-container-highest);
-  animation: reload-bar-in 0.2s 0.15s both;
-}
-.analytics-page .reload-bar::after {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inline-size: 30%;
-  background: var(--primary);
-  animation: reload-bar-run 1.1s ease-in-out infinite;
-}
-@keyframes reload-bar-in {
-  from {
-    opacity: 0;
+/* In the app layer of styles.css, above BeerCSS */
+@layer app {
+  /* Colours of the analytics charts. Series take the slots in order; statuses
+     have their own colours, and every chart also names them in a legend and
+     in each mark's tooltip, and hatches failures, so colour never carries
+     meaning alone. */
+  body.light {
+    --chart-1: #2a78d6;
+    --chart-2: #eb6834;
+    --chart-3: #1baf7a;
+    --chart-4: #eda100;
+    --chart-5: #e87ba4;
+    --status-finished: #0ca30c;
+    --status-timed-out: #7e57c2;
   }
-}
-@keyframes reload-bar-run {
-  from {
-    inset-inline-start: -30%;
+
+  body.dark {
+    --chart-1: #3987e5;
+    --chart-2: #d95926;
+    --chart-3: #199e70;
+    --chart-4: #c98500;
+    --chart-5: #d55181;
+    --status-finished: #0ca30c;
+    --status-timed-out: #9575cd;
   }
-  to {
-    inset-inline-start: 100%;
+
+  .chart {
+    width: 100%;
+    min-width: 0;
   }
-}
-.analytics-page > .section,
-.analytics-page > article {
-  transition: opacity 0.2s;
-}
-.analytics-page.stale > .section,
-.analytics-page.stale > article {
-  opacity: 0.45;
-  transition-delay: 0.15s;
-}
-@media (prefers-reduced-motion: reduce) {
+
+  .chart svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .chart text {
+    fill: var(--on-surface-variant);
+    font-size: 11px;
+  }
+
+  .chart .grid line {
+    stroke: var(--outline-variant);
+    stroke-width: 1;
+  }
+
+  .chart .hit {
+    fill: transparent;
+  }
+
+  .chart .mark:hover .hit {
+    fill: color-mix(in srgb, var(--on-surface) 8%, transparent);
+  }
+
+  .chart .link {
+    cursor: pointer;
+  }
+
+  .s-finished {
+    fill: var(--status-finished);
+    background-color: var(--status-finished);
+  }
+
+  .s-failed {
+    fill: var(--error);
+    background: repeating-linear-gradient(
+      45deg,
+      var(--error) 0 3px,
+      color-mix(in srgb, var(--error) 45%, var(--surface)) 3px 4.5px
+    );
+  }
+
+  .s-timed-out {
+    fill: var(--status-timed-out);
+    background-color: var(--status-timed-out);
+  }
+
+  .s-aborted {
+    fill: var(--outline);
+    background-color: var(--outline);
+  }
+
+  .s-pending {
+    fill: var(--outline-variant);
+    background-color: var(--outline-variant);
+  }
+
+  .hatch-fill {
+    fill: var(--error);
+  }
+
+  .hatch-line {
+    fill: color-mix(in srgb, var(--surface) 55%, transparent);
+  }
+
+  .series-1 {
+    fill: var(--chart-1);
+    background-color: var(--chart-1);
+  }
+  .series-2 {
+    fill: var(--chart-2);
+    background-color: var(--chart-2);
+  }
+  .series-3 {
+    fill: var(--chart-3);
+    background-color: var(--chart-3);
+  }
+  .series-4 {
+    fill: var(--chart-4);
+    background-color: var(--chart-4);
+  }
+  .series-5 {
+    fill: var(--chart-5);
+    background-color: var(--chart-5);
+  }
+  .series-other {
+    fill: var(--outline-variant);
+    background-color: var(--outline-variant);
+  }
+  .series-hooks {
+    fill: var(--outline);
+    background-color: var(--outline);
+  }
+
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    font-size: 0.8rem;
+    color: var(--on-surface-variant);
+    margin-top: 0.25rem;
+  }
+
+  .chart-legend .swatch {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 0.2rem;
+    margin-right: 0.3rem;
+    vertical-align: -0.05rem;
+  }
+
+  .chart-legend .swatch.line {
+    height: 0.2rem;
+    width: 1rem;
+    vertical-align: 0.2rem;
+    background-color: var(--chart-1);
+  }
+
+  .chart-legend .swatch.band {
+    background-color: color-mix(in srgb, var(--chart-1) 25%, transparent);
+  }
+
+  .chart-legend i {
+    font-size: 1rem;
+    vertical-align: -0.2rem;
+  }
+
+  .chart-card {
+    min-width: 0;
+  }
+
+  .chart-note {
+    color: var(--on-surface-variant);
+    font-size: 0.8rem;
+    margin: 1rem 0 0;
+  }
+
+  /* -- The analytics pages: AnalyticsView, UsageView, JobInsightsView ----- */
+
+  /* The spacing, type and corners their components (StatTile, BarList,
+     DeltaChip) use, which BeerCSS doesn't name */
+  .analytics-page {
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --radius-container: 12px;
+    --radius-control: 8px;
+    --text-sm: 0.8125rem;
+    --text-md: 0.9375rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  /* While new numbers load over old ones (the class stale on the page): a
+     bar under the filters, and the old numbers dimmed. Both wait a moment,
+     so a quick answer doesn't flicker; the first load has AnalyticsLoading */
+  .analytics-page .analytics-filters,
+  .analytics-page .insight-filters {
+    position: relative;
+  }
+  .analytics-page .reload-bar {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: -0.875rem;
+    block-size: 3px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--surface-container-highest);
+    animation: reload-bar-in 0.2s 0.15s both;
+  }
   .analytics-page .reload-bar::after {
-    inline-size: 100%;
-    opacity: 0.6;
-    animation: none;
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inline-size: 30%;
+    background: var(--primary);
+    animation: reload-bar-run 1.1s ease-in-out infinite;
   }
-}
+  @keyframes reload-bar-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes reload-bar-run {
+    from {
+      inset-inline-start: -30%;
+    }
+    to {
+      inset-inline-start: 100%;
+    }
+  }
+  .analytics-page > .section,
+  .analytics-page > article {
+    transition: opacity 0.2s;
+  }
+  .analytics-page.stale > .section,
+  .analytics-page.stale > article {
+    opacity: 0.45;
+    transition-delay: 0.15s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .analytics-page .reload-bar::after {
+      inline-size: 100%;
+      opacity: 0.6;
+      animation: none;
+    }
+  }
 
-/* Sections of a page under small headings, such as Reliability and Speed */
-.analytics-page .section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-}
+  /* Sections of a page under small headings, such as Reliability and Speed */
+  .analytics-page .section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+  }
 
-.analytics-page .section-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
+  .analytics-page .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
 
-.analytics-page .section-title {
-  flex: 1 1 auto;
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 2rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--on-surface-variant);
-}
+  .analytics-page .section-title {
+    flex: 1 1 auto;
+    margin: 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 2rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+  }
 
-/* Tiles share a row, however many fit: two on a phone */
-.analytics-page .tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
-  gap: 0.75rem;
-}
+  /* Tiles share a row, however many fit: two on a phone */
+  .analytics-page .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+    gap: 0.75rem;
+  }
 
-/* Two cards side by side where both fit, else one above the other */
-.analytics-page .pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
-  gap: 1rem;
-  align-items: start;
-}
+  /* Two cards side by side where both fit, else one above the other */
+  .analytics-page .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+    gap: 1rem;
+    align-items: start;
+  }
 
-/* On BeerCSS's article: its parts a gap apart, and no margin of its own */
-.analytics-page .card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 0;
-  margin: 0;
-}
+  /* On BeerCSS's article: its parts a gap apart, and no margin of its own */
+  .analytics-page .card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+    margin: 0;
+  }
 
-.analytics-page .card .chart-note {
-  margin: 0;
-}
+  .analytics-page .card .chart-note {
+    margin: 0;
+  }
 
-.analytics-page .card-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
+  .analytics-page .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
 
-.analytics-page .card-head > h6 {
-  flex: 1 1 auto;
+  .analytics-page .card-head > h6 {
+    flex: 1 1 auto;
+  }
 }
