@@ -251,10 +251,10 @@ The three pages share their parts:
   `limit` shows that many rows and a "Show all" button. Its `bar` slot
   takes another bar, such as `OutcomeBar`'s outcomes.
 - **`charts.css`** also holds the pages' layout under `.analytics-page`:
-  `section`, `section-title`, `card`, `tiles` and `pair`. Cards are BeerCSS
-  `article`s with `padding no-margin`: BeerCSS drops a card's padding when
-  a child has a margin class, and adds a top margin to an `article` that
-  follows another element.
+  `section`, `section-title`, `card`, `tiles` and `pair`, and their tables
+  (`data-table`). Its rules name the page's root (`.ui.analytics-page`),
+  because the jobs page loads the file too. How the styles work:
+  [styles.md](styles.md).
 
 Every choice is in the address (`queryState.js`): a page lists its fields
 with a key, a default and a parser, reads them in `created`, and writes
