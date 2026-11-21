@@ -1,60 +1,61 @@
 <template>
     <div
-        class="analytics-page"
+        class="ui analytics-page stack gap-6"
         :class="{ stale: loading && data }"
     >
-        <AnalyticsTabs />
+        <div class="stack gap-3">
+            <AnalyticsTabs />
 
-        <nav
-            class="wrap analytics-filters"
-            data-cy="usage-filters"
-        >
-            <nav class="group connected">
-                <button
-                    v-for="(range, i) in ranges"
-                    :key="range"
-                    :class="{
-                        active: days === range,
-                        'left-round': i === 0,
-                        'right-round': i === ranges.length - 1,
-                        'no-round': i > 0 && i < ranges.length - 1,
-                    }"
-                    :data-cy="`range-${range}`"
-                    @click.prevent="days = range"
-                >
-                    {{ range }} days
-                </button>
-            </nav>
-            <SearchSelect
-                v-model="via"
-                :options="viaOptions"
-                label="Interface"
-                class="filter-select"
-                data-cy="via-filter"
-            />
-            <SearchSelect
-                v-model="who"
-                :options="whoOptions"
-                label="Person or key"
-                class="filter-select"
-                data-cy="who-filter"
-            />
-            <div class="max"></div>
-            <small
-                v-if="data"
-                class="muted"
-                data-cy="usage-range"
-            >
-                {{ rangeText }} · server time
-            </small>
             <div
-                v-if="loading && data"
-                class="reload-bar"
-                role="progressbar"
-                aria-label="Loading API usage"
-                data-cy="usage-reloading"
-            ></div>
-        </nav>
+                class="toolbar"
+                data-cy="usage-filters"
+            >
+                <div
+                    class="segmented"
+                    role="group"
+                    aria-label="Days"
+                >
+                    <button
+                        v-for="range in ranges"
+                        :key="range"
+                        type="button"
+                        :aria-pressed="days === range ? 'true' : 'false'"
+                        :data-cy="`range-${range}`"
+                        @click="days = range"
+                    >
+                        {{ range }} days
+                    </button>
+                </div>
+                <SearchSelect
+                    v-model="via"
+                    :options="viaOptions"
+                    label="Interface"
+                    class="filter-select"
+                    data-cy="via-filter"
+                />
+                <SearchSelect
+                    v-model="who"
+                    :options="whoOptions"
+                    label="Person or key"
+                    class="filter-select"
+                    data-cy="who-filter"
+                />
+                <span
+                    v-if="data"
+                    class="range-text"
+                    data-cy="usage-range"
+                >
+                    {{ rangeText }} · server time
+                </span>
+                <div
+                    v-if="loading && data"
+                    class="reload-bar"
+                    role="progressbar"
+                    aria-label="Loading API usage"
+                    data-cy="usage-reloading"
+                ></div>
+            </div>
+        </div>
 
         <AnalyticsLoading
             v-if="!data"
@@ -63,28 +64,27 @@
             @retry="fetch"
         />
 
-        <article
+        <div
             v-if="data && startsLate"
-            class="border no-elevate small-padding no-margin muted"
+            class="note"
             data-cy="usage-since"
         >
-            <i>info</i> Counting started on {{ dayLabel(data.since, true) }}.
-        </article>
+            <i class="icon small">info</i> Counting started on {{ dayLabel(data.since, true) }}.
+        </div>
 
         <template v-if="data && (data.totals.requests > 0 || data.totals.toolCalls > 0)">
-            <section class="section no-margin">
+            <section class="section">
                 <div class="tiles">
                     <StatTile
                         v-for="tile in tiles"
                         :key="tile.key"
                         v-bind="tile"
-                        class="no-margin"
                         :data-cy="`tile-${tile.key}`"
                     />
                 </div>
-                <article class="border no-elevate padding no-margin card">
+                <article class="card">
                     <div class="card-head">
-                        <h6 class="small no-margin">Requests per day, by outcome</h6>
+                        <h2 class="card-title">Requests per day, by outcome</h2>
                         <StatusLegend :series="outcomes" />
                     </div>
                     <StatusBarsChart
@@ -92,20 +92,22 @@
                         :series="outcomes"
                         noun="requests"
                     />
-                    <p class="chart-note no-margin">
+                    <p class="chart-note">
                         Refused: not signed in, not allowed, or too many requests (401, 403, 429). Client error: other 4xx. Server error: 5xx.
                     </p>
                 </article>
             </section>
 
-            <section class="section no-margin">
-                <h2 class="section-title">Who uses wakeci, and how</h2>
+            <section class="section">
+                <div class="section-head">
+                    <h2 class="section-title">Who uses wakeci, and how</h2>
+                </div>
                 <div class="pair">
                     <article
-                        class="border no-elevate padding no-margin card"
+                        class="card"
                         data-cy="interfaces"
                     >
-                        <h6 class="small no-margin">Requests by interface</h6>
+                        <h3 class="card-title">Requests by interface</h3>
                         <BarList
                             :items="interfaceItems"
                             :max="interfacesTotal"
@@ -123,10 +125,10 @@
                         />
                     </article>
                     <article
-                        class="border no-elevate padding no-margin card"
+                        class="card"
                         data-cy="people"
                     >
-                        <h6 class="small no-margin">People and API keys</h6>
+                        <h3 class="card-title">People and API keys</h3>
                         <BarList :items="peopleItems">
                             <template #bar="{ item, width }">
                                 <OutcomeBar
@@ -141,7 +143,7 @@
                         />
                         <p
                             v-if="data.people.length > shownPeople.length"
-                            class="chart-note no-margin"
+                            class="chart-note"
                         >
                             {{ data.people.length - shownPeople.length }} more in the "Person or key" filter.
                         </p>
@@ -149,10 +151,12 @@
                 </div>
             </section>
 
-            <section class="section no-margin">
-                <h2 class="section-title">Routes and tools</h2>
+            <section class="section">
+                <div class="section-head">
+                    <h2 class="section-title">Routes and tools</h2>
+                </div>
                 <article
-                    class="border no-elevate padding no-margin card"
+                    class="card"
                     data-cy="routes"
                 >
                     <UsageTable
@@ -166,12 +170,12 @@
                         count-label="Requests"
                         cy="routes"
                     />
-                    <p class="chart-note no-margin">Median and p95 are estimates. Times leave out live updates (/ws) and requests that wait for a build.</p>
+                    <p class="chart-note">Median and p95 are estimates. Times leave out live updates (/ws) and requests that wait for a build.</p>
                 </article>
 
                 <article
                     v-if="data.tools.length"
-                    class="border no-elevate padding no-margin card"
+                    class="card"
                     data-cy="tools"
                 >
                     <UsageTable
@@ -185,21 +189,19 @@
                         count-label="Calls"
                         cy="tools"
                     />
-                    <p class="chart-note no-margin">Calls with invalid arguments aren't counted here.</p>
+                    <p class="chart-note">Calls with invalid arguments aren't counted here.</p>
                 </article>
             </section>
         </template>
 
         <article
             v-else-if="data"
-            class="border no-elevate medium-height middle-align center-align"
+            class="card empty"
             data-cy="usage-empty"
         >
-            <div class="center-align">
-                <i class="extra">api</i>
-                <h5>No requests in these days</h5>
-                <p class="muted">Choose a longer range, or another way in or person.</p>
-            </div>
+            <i class="icon large">api</i>
+            <h2>No requests in these days</h2>
+            <p class="muted">Choose a longer range, or another way in or person.</p>
         </article>
     </div>
 </template>
@@ -460,18 +462,3 @@ export default {
     },
 };
 </script>
-
-<style scoped>
-.analytics-filters {
-    gap: 0.75rem;
-    align-items: center;
-    margin: 0;
-}
-.filter-select {
-    width: 14rem;
-    max-width: 100%;
-}
-.muted {
-    color: var(--on-surface-variant);
-}
-</style>

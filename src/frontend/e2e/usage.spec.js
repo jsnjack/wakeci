@@ -67,7 +67,7 @@ test("API usage shows a key's requests and MCP tool calls by route and tool", as
     const person = page.getByTestId("person").filter({ hasText: name });
     await expect(person).toContainText(name);
     await expect(person.getByTestId("bar-meta")).toHaveText(`key ${key.id}`);
-    await expect(person).toHaveAttribute("title", /^6 requests: 4 succeeded/);
+    await expect(person).toHaveAttribute("data-tip", /^6 requests: 4 succeeded/);
     // The key's bar is split by outcome, the successful requests first
     const parts = person.locator("[data-cy-outcome]");
     await expect(parts).toHaveCount(3);

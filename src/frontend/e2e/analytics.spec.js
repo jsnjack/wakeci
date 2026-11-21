@@ -190,7 +190,7 @@ test("the filters stay in the address", async ({ page, wake }) => {
     await waitForEnd(page, id);
 
     await page.goto(`/analytics?days=7&job=${encodeURIComponent(name)}`);
-    await expect(page.getByTestId("range-7")).toHaveClass(/active/);
+    await expect(page.getByTestId("range-7")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("job-filter")).toHaveValue(name);
     const row = page.getByTestId(`job-row-${name}`);
     await expect(row.getByTestId("job-success")).toHaveText("0%");
@@ -208,7 +208,7 @@ test("the filters stay in the address", async ({ page, wake }) => {
     // page stays the same
     await page.getByTestId("nav-analytics").click();
     await expect(page).toHaveURL("/analytics");
-    await expect(page.getByTestId("range-30")).toHaveClass(/active/);
+    await expect(page.getByTestId("range-30")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("job-filter")).toHaveValue("All jobs");
     await expect(page.getByTestId("trigger-filter")).toHaveValue("Anyone");
     await expect(page.getByTestId("status-bar")).toHaveCount(30);
@@ -236,7 +236,7 @@ test("the page keeps every choice in the address, through a reload", async ({ pa
     const builds = page.getByTestId("jobs-table").getByRole("columnheader", { name: "Builds", exact: true });
     await builds.click();
     await expect(page).toHaveURL(/sort=-builds/);
-    await page.getByTestId("deleted-jobs").check({ force: true });
+    await page.getByTestId("deleted-jobs").check();
     await expect(page).toHaveURL(/deleted=1/);
 
     await page.reload();
@@ -270,7 +270,7 @@ test("builds of deleted jobs count only when asked", async ({ page, wake }) => {
     await page.goto(`/analytics?search=${tag}`);
     await expect(page.getByTestId(`job-row-${kept}`)).toBeVisible();
     await expect(page.getByTestId(`job-row-${gone}`)).toBeHidden();
-    await page.getByTestId("deleted-jobs").check({ force: true });
+    await page.getByTestId("deleted-jobs").check();
     await expect(page.getByTestId(`job-row-${gone}`).getByTestId("job-deleted")).toHaveText("deleted");
     await expect(page.getByTestId(`job-row-${kept}`).getByTestId("job-deleted")).toBeHidden();
 });
@@ -388,7 +388,7 @@ test("job insights keep the build count and parameter in the address, through a 
     await expect(page).toHaveURL(/builds=20/);
 
     await page.reload();
-    await expect(page.getByTestId("builds-20")).toHaveClass(/active/);
+    await expect(page.getByTestId("builds-20")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("param-pick")).toHaveValue("TARGET");
     await expect(page.getByTestId("params")).toContainText("prod");
 });

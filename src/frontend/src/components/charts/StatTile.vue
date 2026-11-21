@@ -85,8 +85,6 @@ export default {
     flex-direction: column;
     gap: var(--space-1);
     min-inline-size: 0;
-    margin: 0;
-    box-shadow: none;
     padding: var(--space-4);
     background: var(--surface-container-low);
     border: 1px solid var(--outline-variant);

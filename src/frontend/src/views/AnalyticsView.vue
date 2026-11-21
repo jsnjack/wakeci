@@ -1,71 +1,73 @@
 <template>
     <div
-        class="analytics-page"
+        class="ui analytics-page stack gap-6"
         :class="{ stale: loading && data }"
     >
-        <AnalyticsTabs />
+        <div class="stack gap-3">
+            <AnalyticsTabs />
 
-        <nav
-            class="wrap analytics-filters"
-            data-cy="analytics-filters"
-        >
-            <nav class="group connected">
-                <button
-                    v-for="(range, i) in ranges"
-                    :key="range"
-                    :class="{
-                        active: days === range,
-                        'left-round': i === 0,
-                        'right-round': i === ranges.length - 1,
-                        'no-round': i > 0 && i < ranges.length - 1,
-                    }"
-                    :data-cy="`range-${range}`"
-                    @click.prevent="days = range"
-                >
-                    {{ range }} days
-                </button>
-            </nav>
-            <SearchSelect
-                v-model="job"
-                :options="jobOptions"
-                label="Job"
-                class="filter-select"
-                data-cy="job-filter"
-            />
-            <SearchSelect
-                v-model="trigger"
-                :options="triggerOptions"
-                label="Started by"
-                class="filter-select"
-                data-cy="trigger-filter"
-            />
-            <label
-                class="switch"
-                title="Also count the builds of jobs whose file is gone. Their stats stay for 400 days."
-            >
-                <input
-                    v-model="deleted"
-                    type="checkbox"
-                    data-cy="deleted-jobs"
-                />
-                <span>Deleted jobs</span>
-            </label>
-            <div class="max"></div>
-            <small
-                v-if="data"
-                class="muted"
-                data-cy="analytics-range"
-            >
-                {{ rangeText }}
-            </small>
             <div
-                v-if="loading && data"
-                class="reload-bar"
-                role="progressbar"
-                aria-label="Loading analytics"
-                data-cy="analytics-reloading"
-            ></div>
-        </nav>
+                class="toolbar"
+                data-cy="analytics-filters"
+            >
+                <div
+                    class="segmented"
+                    role="group"
+                    aria-label="Days"
+                >
+                    <button
+                        v-for="range in ranges"
+                        :key="range"
+                        type="button"
+                        :aria-pressed="days === range ? 'true' : 'false'"
+                        :data-cy="`range-${range}`"
+                        @click="days = range"
+                    >
+                        {{ range }} days
+                    </button>
+                </div>
+                <SearchSelect
+                    v-model="job"
+                    :options="jobOptions"
+                    label="Job"
+                    class="filter-select"
+                    data-cy="job-filter"
+                />
+                <SearchSelect
+                    v-model="trigger"
+                    :options="triggerOptions"
+                    label="Started by"
+                    class="filter-select"
+                    data-cy="trigger-filter"
+                />
+                <label
+                    class="switch"
+                    data-tip="Also count the builds of jobs whose file is gone. Their stats stay for 400 days."
+                >
+                    <input
+                        v-model="deleted"
+                        type="checkbox"
+                        role="switch"
+                        data-cy="deleted-jobs"
+                    />
+                    Deleted jobs
+                </label>
+                <span
+                    v-if="data"
+                    class="range-text"
+                    data-cy="analytics-range"
+                >
+                    {{ rangeText }}
+                </span>
+                <div
+                    v-if="loading && data"
+                    class="reload-bar"
+                    role="progressbar"
+                    aria-label="Loading analytics"
+                    data-cy="analytics-reloading"
+                ></div>
+            </div>
+        </div>
 
         <AnalyticsLoading
             v-if="!data"
@@ -74,38 +76,39 @@
             @retry="fetch"
         />
 
-        <article
+        <div
             v-if="data && startsLate"
-            class="border no-elevate small-padding muted"
+            class="note"
             data-cy="analytics-since"
         >
-            <i>info</i> wakeci keeps analytics since {{ sinceText }}, so the days before have no builds.
-        </article>
+            <i class="icon small">info</i> wakeci keeps analytics since {{ sinceText }}, so the days before have no builds.
+        </div>
 
         <template v-if="data && data.totals.builds > 0">
-            <section class="section no-margin">
+            <section class="section">
                 <div class="tiles">
                     <StatTile
                         v-for="tile in tiles"
                         :key="tile.key"
                         v-bind="tile"
-                        class="no-margin"
                         :data-cy="`tile-${tile.key}`"
                     />
                 </div>
-                <article class="border no-elevate padding no-margin card">
+                <article class="card">
                     <div class="card-head">
-                        <h6 class="small no-margin">Builds per day, by result</h6>
+                        <h2 class="card-title">Builds per day, by result</h2>
                         <StatusLegend />
                     </div>
                     <StatusBarsChart :days="data.byDay" />
                 </article>
             </section>
 
-            <section class="section no-margin">
-                <h2 class="section-title">Reliability</h2>
-                <article class="border no-elevate padding no-margin card">
-                    <h6 class="small no-margin">Success rate, 7-day rolling</h6>
+            <section class="section">
+                <div class="section-head">
+                    <h2 class="section-title">Reliability</h2>
+                </div>
+                <article class="card">
+                    <h3 class="card-title">Success rate, 7-day rolling</h3>
                     <LineChart
                         :points="ratePoints"
                         :min="rateMin"
@@ -113,28 +116,30 @@
                         :format="(v) => formatRate(v)"
                         label="Success rate per day, over the 7 days up to it"
                     />
-                    <p class="chart-note no-margin">Share of builds that succeeded. Aborted builds don't count.</p>
+                    <p class="chart-note">Share of builds that succeeded. Aborted builds don't count.</p>
                 </article>
             </section>
 
             <section
                 ref="speed"
-                class="section no-margin"
+                class="section"
             >
-                <h2 class="section-title">Speed</h2>
+                <div class="section-head">
+                    <h2 class="section-title">Speed</h2>
+                </div>
                 <article
-                    class="border no-elevate padding no-margin card"
+                    class="card"
                     data-cy="duration-card"
                 >
                     <div class="card-head title-pick">
-                        <h6 class="small no-margin">
+                        <h3 class="card-title">
                             Duration and queue wait of
                             <span
                                 v-if="job || data.jobs.length < 2"
                                 class="chart-job"
                                 >{{ chartTarget }}</span
                             >
-                        </h6>
+                        </h3>
                         <SearchSelect
                             v-if="!job && data.jobs.length > 1"
                             :model-value="chartTarget"
@@ -146,8 +151,8 @@
                         />
                     </div>
                     <div class="pair">
-                        <div class="chart-column">
-                            <div class="chart-title">Duration, 7-day rolling</div>
+                        <div class="stack gap-2">
+                            <h4 class="chart-title">Duration, 7-day rolling</h4>
                             <!-- The days of the job picked here come in a request of their own -->
                             <LineChart
                                 v-if="chartDays"
@@ -158,26 +163,29 @@
                             />
                             <div
                                 v-else
-                                class="chart-loading middle-align center-align"
+                                class="chart-loading"
                             >
-                                <progress class="circle small"></progress>
+                                <span
+                                    class="status-ring spinner"
+                                    aria-label="Loading"
+                                ></span>
                             </div>
-                            <p class="chart-note no-margin">Successful builds only.</p>
+                            <p class="chart-note">Successful builds only.</p>
                         </div>
                         <div
-                            class="chart-column"
+                            class="stack gap-2"
                             data-cy="wait-chart"
                         >
-                            <div class="chart-title">
+                            <h4 class="chart-title">
                                 Queue wait, 7-day rolling
                                 <span
                                     v-if="chartConcurrency"
                                     class="muted"
-                                    title="At most this many builds of the job run at once (concurrency in the job file)"
+                                    data-tip="At most this many builds of the job run at once (concurrency in the job file)"
                                     data-cy="chart-concurrency"
                                     >· concurrency: {{ chartConcurrency }}</span
                                 >
-                            </div>
+                            </h4>
                             <template v-if="chartDays && chartHasWaits">
                                 <LineChart
                                     :points="waitPoints"
@@ -185,17 +193,20 @@
                                     :format="axisDuration"
                                     label="Median and 95th percentile of the time builds waited for a slot"
                                 />
-                                <p class="chart-note no-margin">From queued until a slot was free. A rising 95th percentile means builds wait for a slot.</p>
+                                <p class="chart-note">From queued until a slot was free. A rising 95th percentile means builds wait for a slot.</p>
                             </template>
                             <div
                                 v-else-if="!chartDays"
-                                class="chart-loading middle-align center-align"
+                                class="chart-loading"
                             >
-                                <progress class="circle small"></progress>
+                                <span
+                                    class="status-ring spinner"
+                                    aria-label="Loading"
+                                ></span>
                             </div>
                             <p
                                 v-else
-                                class="chart-note no-margin"
+                                class="chart-note"
                             >
                                 No queue times for these builds: wakeci started recording them in mid-November 2026.
                             </p>
@@ -205,36 +216,37 @@
                 </article>
             </section>
 
-            <section class="section no-margin">
+            <section class="section">
                 <div class="section-head">
                     <h2 class="section-title">Jobs</h2>
-                    <div
+                    <label
                         v-if="data.jobs.length > 1"
-                        class="field small prefix border round no-margin jobs-search"
+                        class="input-icon jobs-search"
                     >
-                        <i>search</i>
+                        <i class="icon small">search</i>
                         <input
                             v-model="jobSearch"
                             type="search"
+                            class="input"
                             aria-label="Filter jobs"
                             placeholder="Filter jobs"
                             data-cy="jobs-table-search"
                         />
-                    </div>
+                    </label>
                 </div>
                 <article
-                    class="border no-elevate padding no-margin card"
+                    class="card"
                     data-cy="jobs-table"
                 >
                     <div class="table-scroll">
-                        <table class="small-text jobs-table">
+                        <table class="data-table jobs-table">
                             <thead>
                                 <tr>
                                     <th
                                         v-for="column in columns"
                                         :key="column.key"
-                                        :class="{ 'right-align': column.numeric, sortable: column.sort, pinned: column.key === 'name' }"
-                                        :title="column.tip || null"
+                                        :class="{ num: column.numeric, sortable: column.sort, pinned: column.key === 'name' }"
+                                        :data-tip="column.tip || null"
                                         :aria-sort="sortKey === column.key ? (sortAsc ? 'ascending' : 'descending') : null"
                                         :tabindex="column.sort ? 0 : null"
                                         @click="column.sort && sortBy(column.key)"
@@ -243,7 +255,7 @@
                                         {{ column.label }}
                                         <i
                                             v-if="sortKey === column.key"
-                                            class="tiny"
+                                            class="icon small"
                                             aria-hidden="true"
                                             >{{ sortAsc ? "arrow_upward" : "arrow_downward" }}</i
                                         >
@@ -257,22 +269,18 @@
                                     :data-cy="`job-row-${row.name}`"
                                 >
                                     <td class="pinned name-cell">
-                                        <router-link
-                                            :to="insightsLink(row.name)"
-                                            class="link"
-                                            >{{ row.name }}</router-link
-                                        >
+                                        <router-link :to="insightsLink(row.name)">{{ row.name }}</router-link>
                                         <span
                                             v-if="row.exists === false"
                                             class="badge"
-                                            title="The job file is gone; its stats stay for 400 days"
+                                            data-tip="The job file is gone; its stats stay for 400 days"
                                             data-cy="job-deleted"
                                             >deleted</span
                                         >
                                     </td>
                                     <td><OutcomeStrip :builds="row.recent" /></td>
                                     <td
-                                        class="right-align nowrap"
+                                        class="num"
                                         data-cy="job-success"
                                     >
                                         <span
@@ -282,9 +290,9 @@
                                             >{{ formatRate(row.successRate) }}</span
                                         >
                                     </td>
-                                    <td class="right-align nowrap">{{ row.builds.toLocaleString() }}</td>
+                                    <td class="num">{{ row.builds.toLocaleString() }}</td>
                                     <td
-                                        class="right-align nowrap"
+                                        class="num"
                                         data-cy="job-duration"
                                     >
                                         <div>{{ row.duration.count ? formatDuration(row.duration.p50) : "—" }}</div>
@@ -300,7 +308,7 @@
                                             v-if="hasTrend(row)"
                                             type="button"
                                             class="trend"
-                                            :title="trendTip(row)"
+                                            :data-tip="trendTip(row)"
                                             :aria-label="`Show ${row.name} in the duration and queue wait charts`"
                                             data-cy="job-trend"
                                             @click="showInCharts(row.name)"
@@ -319,7 +327,7 @@
                                         >
                                     </td>
                                     <td
-                                        class="right-align nowrap"
+                                        class="num"
                                         data-cy="job-change"
                                     >
                                         <DeltaChip
@@ -330,19 +338,19 @@
                                         <span
                                             v-else
                                             class="muted"
-                                            :title="`Needs ${MIN_COMPARED} successful builds in these days and in the ${days} before`"
+                                            :data-tip="`Needs ${MIN_COMPARED} successful builds in these days and in the ${days} before`"
                                             >—</span
                                         >
                                     </td>
                                     <td
-                                        class="right-align nowrap"
+                                        class="num"
                                         data-cy="job-wait"
                                     >
                                         <button
                                             v-if="row.wait.count"
                                             type="button"
-                                            class="cell-link no-wave"
-                                            :title="`Show ${row.name}'s queue wait and concurrency in the charts above`"
+                                            class="cell-link"
+                                            :data-tip="`Show ${row.name}'s queue wait and concurrency in the charts above`"
                                             data-cy="job-wait-open"
                                             @click="showInCharts(row.name)"
                                         >
@@ -355,7 +363,7 @@
                                         >
                                     </td>
                                     <td
-                                        class="right-align nowrap"
+                                        class="num"
                                         :title="`${formatShare(row.buildTime, totalBuildTime, true)} of all jobs' ${formatDuration(totalBuildTime)}`"
                                         data-cy="job-build-time"
                                     >
@@ -376,22 +384,19 @@
                             </tbody>
                         </table>
                     </div>
-                    <nav
-                        v-if="visibleJobs.length < shownJobs.length"
-                        class="no-margin"
-                    >
+                    <div v-if="visibleJobs.length < shownJobs.length">
                         <button
                             type="button"
-                            class="border small-round"
+                            class="btn btn-sm btn-ghost btn-outline"
                             data-cy="jobs-show-all"
                             @click="allJobs = true"
                         >
-                            <i>expand_more</i>
+                            <i class="icon small">expand_more</i>
                             <span>Show all {{ shownJobs.length }} jobs</span>
                         </button>
-                    </nav>
+                    </div>
                     <StatusLegend />
-                    <p class="chart-note no-margin">
+                    <p class="chart-note">
                         Last builds: a short bar finished, a full one failed or timed out; click one to open it. Trend: the median duration over these days,
                         with the 95th percentile as a band; click it to see the job in the charts above. Change: the median against the {{ days }} days before.
                         Wait: the 95th percentile of the queue wait; click it to see the job's wait and concurrency in the charts above. Build time: the job's
@@ -400,38 +405,40 @@
                 </article>
             </section>
 
-            <section class="section no-margin">
-                <h2 class="section-title">Activity</h2>
+            <section class="section">
+                <div class="section-head">
+                    <h2 class="section-title">Activity</h2>
+                </div>
                 <div
                     class="activity"
                     :class="{ 'with-people': hasPeople }"
                 >
-                    <article class="border no-elevate padding no-margin card">
-                        <h6 class="small no-margin">When builds start (server time)</h6>
+                    <article class="card starts">
+                        <h3 class="card-title">When builds start (server time)</h3>
                         <StartsHeatmap :starts="data.starts" />
                     </article>
                     <article
-                        class="border no-elevate padding no-margin card"
+                        class="card"
                         data-cy="triggers"
                     >
-                        <h6 class="small no-margin">Who starts builds</h6>
+                        <h3 class="card-title">Who starts builds</h3>
                         <BarList
                             :items="triggerItems"
                             :max="data.totals.builds"
                         />
                         <p
                             v-if="!data.showsPeople"
-                            class="chart-note no-margin"
+                            class="chart-note"
                         >
                             Only those who can edit jobs see which people and API keys start builds.
                         </p>
                     </article>
                     <article
                         v-if="hasPeople"
-                        class="border no-elevate padding no-margin card people"
+                        class="card people"
                         data-cy="people"
                     >
-                        <h6 class="small no-margin">People and API keys</h6>
+                        <h3 class="card-title">People and API keys</h3>
                         <BarList
                             :items="peopleItems"
                             :limit="PEOPLE_SHOWN"
@@ -443,14 +450,12 @@
 
         <article
             v-else-if="data"
-            class="border no-elevate medium-height middle-align center-align"
+            class="card empty"
             data-cy="analytics-empty"
         >
-            <div class="center-align">
-                <i class="extra">monitoring</i>
-                <h5>No builds in these days</h5>
-                <p class="muted">Choose a longer range, or another job or trigger.</p>
-            </div>
+            <i class="icon large">monitoring</i>
+            <h2>No builds in these days</h2>
+            <p class="muted">Choose a longer range, or another job or trigger.</p>
         </article>
     </div>
 </template>
@@ -1041,73 +1046,43 @@ export default {
 };
 </script>
 <style scoped>
-.analytics-filters {
-    gap: 0.75rem;
-    align-items: center;
-    margin: 0;
-}
-/* BeerCSS draws the switch to the left of its text, touching it */
-.switch > span {
-    padding-left: 0.5rem;
-}
-/* A fixed width, since BeerCSS doesn't let a nav's children shrink; the
-   picker cuts a long job name with an ellipsis */
-.filter-select {
-    width: 14rem;
-    max-width: 100%;
-}
 .chart-job {
     font-weight: 600;
     overflow-wrap: anywhere;
 }
+
 .chart-select {
     flex: 0 1 18rem;
-    min-width: 10rem;
-    max-width: 100%;
+    min-inline-size: 10rem;
+    max-inline-size: 100%;
 }
-.chart-column {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    min-width: 0;
-}
+
 .chart-title {
     font-size: var(--text-sm);
     font-weight: 600;
     color: var(--on-surface-variant);
 }
-.chart-loading {
-    block-size: 160px;
-}
+
 .jobs-search {
     flex: 0 1 18rem;
-    min-width: 10rem;
+    min-inline-size: 10rem;
 }
-.table-scroll {
-    overflow-x: auto;
-}
-th.sortable {
-    cursor: pointer;
-    user-select: none;
-}
-/* The job's name stays in sight while the table scrolls sideways on a
-   phone, over the card's own background */
-.pinned {
-    position: sticky;
-    left: 0;
-    z-index: 1;
-    background: var(--surface-container-low);
-}
+
 /* A name breaks inside a word only if the word alone is wider than the
    cell can be */
 .name-cell {
-    min-width: 10rem;
-    max-width: 18rem;
+    min-inline-size: 10rem;
+    max-inline-size: 18rem;
     overflow-wrap: break-word;
 }
+
+.name-cell a {
+    font-weight: 500;
+}
+
 .badge {
     display: inline-block;
-    margin-left: 0.5rem;
+    margin-inline-start: var(--space-2);
     padding: 0 0.4em;
     border: 1px solid var(--outline-variant);
     border-radius: var(--radius-control);
@@ -1116,69 +1091,44 @@ th.sortable {
     line-height: 1.5;
     vertical-align: 1px;
 }
+
 .cell-meta {
     color: var(--on-surface-variant);
     font-size: 0.75rem;
 }
-/* A plain button around the sparkline, not BeerCSS's filled one */
+
 .trend {
     display: inline-flex;
-    block-size: auto;
-    min-inline-size: 0;
-    margin: 0;
     padding: 2px 4px;
     border: 1px solid transparent;
     border-radius: var(--radius-control);
     background: none;
-    box-shadow: none;
     cursor: pointer;
 }
+
+.trend:hover {
+    border-color: var(--outline-variant);
+    background: var(--surface-container);
+}
+
 /* The wait opens its job in the charts: plain text, underlined to show
    it can be clicked */
 .cell-link {
-    display: inline;
-    block-size: auto;
-    min-inline-size: 0;
-    margin: 0;
     padding: 0;
-    border: 0;
-    border-radius: 0;
+    border: none;
     background: none;
-    box-shadow: none;
     color: inherit;
     font: inherit;
     text-decoration: underline dotted var(--outline);
     text-underline-offset: 3px;
     cursor: pointer;
 }
+
 .cell-link:hover {
     color: var(--primary);
     text-decoration-color: currentColor;
 }
-.trend:hover {
-    border-color: var(--outline-variant);
-    background: var(--surface-container);
-}
-/* Under the time, as wide as the cell, so every row's bar starts and ends
-   in the same place, under the column's name */
-.share-bar {
-    display: block;
-    width: 100%;
-    min-width: 4.5rem;
-    height: 4px;
-    margin-top: 3px;
-    border-radius: 2px;
-    background: var(--surface-container-highest);
-    overflow: hidden;
-}
-.share-bar > span {
-    display: block;
-    height: 100%;
-    background: var(--chart-1);
-}
-.nowrap {
-    white-space: nowrap;
-}
+
 /* Every rate has the pill's padding, so the plain ones line up with those
    in a pill */
 .rate {
@@ -1186,40 +1136,61 @@ th.sortable {
     padding: 0 0.45em;
     border-radius: var(--radius-control);
     line-height: 1.6;
-    font-variant-numeric: tabular-nums;
 }
+
 .rate.warn {
     color: color-mix(in srgb, var(--chart-4) 55%, var(--on-surface));
     background: color-mix(in srgb, var(--chart-4) 18%, transparent);
     font-weight: 500;
 }
+
 .rate.bad {
     color: var(--error);
     background: color-mix(in srgb, var(--error) 12%, transparent);
     font-weight: 500;
 }
-.muted {
-    color: var(--on-surface-variant);
+
+/* Under the time, as wide as the cell, so every row's bar starts and ends
+   in the same place, under the column's name */
+.share-bar {
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 4.5rem;
+    block-size: 4px;
+    margin-block-start: 3px;
+    border-radius: 2px;
+    background: var(--surface-container-highest);
+    overflow: hidden;
 }
+
+.share-bar > span {
+    display: block;
+    block-size: 100%;
+    background: var(--chart-1);
+}
+
 /* The heatmap and who starts builds on the left, the people and API keys
    beside both, so neither column ends far above the other */
 .activity {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
-    gap: 1rem;
+    gap: var(--space-4);
     align-items: start;
 }
+
 @media (min-width: 60rem) {
     .activity.with-people {
         grid-template-columns: 1fr 1fr;
     }
+
     .activity.with-people .people {
         grid-column: 2;
         grid-row: 1 / span 2;
     }
 }
+
 /* The picker follows the title instead of the card's far end */
-.title-pick > h6 {
+.title-pick .card-title {
     flex: 0 1 auto;
 }
 </style>

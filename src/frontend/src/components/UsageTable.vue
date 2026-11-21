@@ -1,32 +1,33 @@
 <template>
-    <div>
+    <div class="stack gap-3">
         <div class="card-head">
-            <h6 class="small no-margin">{{ title }}</h6>
-            <div
+            <h2 class="card-title">{{ title }}</h2>
+            <label
                 v-if="rows.length > 1"
-                class="field small prefix border round no-margin"
+                class="input-icon table-search"
             >
-                <i>search</i>
+                <i class="icon small">search</i>
                 <input
                     :value="search"
                     type="search"
+                    class="input"
                     :aria-label="searchLabel"
                     :placeholder="searchLabel"
                     :data-cy="`${cy}-search`"
                     @input="$emit('update:search', $event.target.value)"
                 />
-            </div>
+            </label>
         </div>
         <div class="table-scroll">
-            <table class="small-text">
+            <table class="data-table">
                 <thead>
                     <tr>
                         <th
-                            v-for="column in columns"
+                            v-for="(column, i) in columns"
                             :key="column.key"
-                            :class="{ 'right-align': column.numeric }"
                             class="sortable"
-                            :title="column.title"
+                            :class="{ num: column.numeric, pinned: i === 0 }"
+                            :data-tip="column.title || null"
                             :aria-sort="sortKey === column.key ? (sortAsc ? 'ascending' : 'descending') : null"
                             tabindex="0"
                             @click="sortBy(column.key)"
@@ -35,7 +36,7 @@
                             {{ column.label }}
                             <i
                                 v-if="sortKey === column.key"
-                                class="tiny"
+                                class="icon small"
                                 aria-hidden="true"
                                 >{{ sortAsc ? "arrow_upward" : "arrow_downward" }}</i
                             >
@@ -49,13 +50,9 @@
                         :data-cy="`${cy}-row`"
                     >
                         <td
-                            v-for="column in columns"
+                            v-for="(column, i) in columns"
                             :key="column.key"
-                            :class="{
-                                'right-align': column.numeric,
-                                nowrap: column.numeric || column.nowrap,
-                                muted: column.numeric && column.value(row) === 0,
-                            }"
+                            :class="{ num: column.numeric, pinned: i === 0, nowrap: column.nowrap, muted: column.numeric && column.value(row) === 0 }"
                         >
                             <code v-if="column.code && row[column.key]">{{ row[column.key] }}</code>
                             <template v-else>{{ column.format(row) }}</template>
@@ -249,31 +246,8 @@ export default {
 </script>
 
 <style scoped>
-.card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-}
-.card-head > h6 {
-    flex: 1 1 auto;
-}
-.card-head > :not(h6) {
-    flex: 0 1 16rem;
-    min-width: 8rem;
-    max-width: 100%;
-}
-.table-scroll {
-    overflow-x: auto;
-}
-th.sortable {
-    cursor: pointer;
-    user-select: none;
-}
-.nowrap {
-    white-space: nowrap;
-}
-.muted {
-    color: var(--on-surface-variant);
+.table-search {
+    flex: 0 1 18rem;
+    min-inline-size: 10rem;
 }
 </style>

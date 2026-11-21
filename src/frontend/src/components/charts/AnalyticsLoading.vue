@@ -3,32 +3,31 @@
          blank; and what to do when that answer failed -->
     <article
         v-if="failed"
-        class="border no-elevate medium-height middle-align center-align"
+        class="card empty"
         data-cy="analytics-failed"
     >
-        <div class="center-align">
-            <i class="extra">cloud_off</i>
-            <h5>Couldn't load {{ what }}</h5>
-            <p class="muted">The server didn't answer. It may be restarting.</p>
-            <button
-                type="button"
-                data-cy="analytics-retry"
-                @click="$emit('retry')"
-            >
-                <i>refresh</i>
-                <span>Try again</span>
-            </button>
-        </div>
+        <i class="icon large">cloud_off</i>
+        <h2>Couldn't load {{ what }}</h2>
+        <p class="muted">The server didn't answer. It may be restarting.</p>
+        <button
+            type="button"
+            class="btn btn-primary"
+            data-cy="analytics-retry"
+            @click="$emit('retry')"
+        >
+            <i class="icon small">refresh</i>
+            <span>Try again</span>
+        </button>
     </article>
     <section
         v-else
-        class="section no-margin skeleton"
+        class="section"
         role="status"
         aria-live="polite"
         data-cy="analytics-loading"
     >
-        <p class="skeleton-label no-margin">
-            <progress class="circle small"></progress>
+        <p class="skeleton-label">
+            <span class="status-ring spinner"></span>
             <span>Loading {{ what }}…</span>
         </p>
         <div class="tiles">
