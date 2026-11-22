@@ -122,6 +122,12 @@ const router = createRouter({
             component: () => import("./views/HelpView.vue"),
             beforeEnter: checkSession,
         },
+        // An address that matches no page says so
+        {
+            path: "/:pathMatch(.*)*",
+            name: "notFound",
+            component: () => import("./components/NotFound.vue"),
+        },
     ],
 });
 
