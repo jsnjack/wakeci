@@ -1,5 +1,5 @@
 <template>
-    <div class="stack gap-2">
+    <div class="stack gap-2 feed-search">
         <div class="cluster nowrap gap-1">
             <div class="search-box grow">
                 <label class="input-icon">
@@ -162,10 +162,11 @@
                 type="button"
                 class="btn btn-sm btn-ghost"
                 data-cy="save-search"
+                aria-label="Save this search"
                 :disabled="modelValue.trim() === ''"
                 @click="openSave"
             >
-                <i class="icon small">bookmark_add</i> Save this search
+                <i class="icon small">bookmark_add</i> <span class="wide-label">Save this search</span>
             </button>
         </div>
 
@@ -547,5 +548,18 @@ export default {
     padding: 1px 6px;
     border-radius: 4px;
     background-color: var(--surface-container-highest);
+}
+
+/* The search measures its own width, which is narrow on phones and beside
+   a build (F9) */
+.feed-search {
+    container-type: inline-size;
+}
+
+/* Where it is narrow, the icons say it, so the bar fits on fewer lines */
+@container (max-width: 34rem) {
+    .wide-label {
+        display: none;
+    }
 }
 </style>
