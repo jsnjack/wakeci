@@ -169,7 +169,7 @@
 import { ago, dateTime, formatDuration, isZeroTime } from "@/analytics.js";
 import StatusIcon from "@/components/StatusIcon.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
-import { MAX_ROW_VALUES, ordinal, rowValues } from "@/feed.js";
+import { MAX_ROW_VALUES, ordinal, rowValues, runValues } from "@/feed.js";
 import { escapeHtml, searchTerm } from "@/store/utils.js";
 import axios from "axios";
 import vuex from "vuex";
@@ -321,7 +321,7 @@ export default {
                 .catch(() => {});
         },
         runAgain() {
-            const params = new URLSearchParams((this.build.params || []).map((param) => Object.entries(param)[0]));
+            const params = new URLSearchParams(runValues(this.build.params, this.job?.defaults || null));
             axios
                 .post(`/api/job/${encodeURIComponent(this.build.name)}/run?${params}`)
                 .then((response) => {

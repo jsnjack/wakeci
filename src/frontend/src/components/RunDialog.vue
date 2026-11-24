@@ -124,6 +124,7 @@
 
 <script>
 import UiDialog from "@/components/ui/UiDialog.vue";
+import { runValues } from "@/feed.js";
 import { escapeHtml } from "@/store/utils.js";
 import axios from "axios";
 
@@ -209,10 +210,11 @@ export default {
             return ["true", "1", "yes", "on"].includes(String(value).toLowerCase());
         },
         run() {
-            const values = Object.fromEntries(this.fields.map((field) => [field.name, this.values[field.name] ?? ""]));
+            // Values at the job's default are left out (runValues)
+            const values = this.fields.map((field) => ({ [field.name]: this.values[field.name] ?? "" }));
             this.$emit("update:open", false);
             axios
-                .post(`/api/job/${encodeURIComponent(this.jobName)}/run?${new URLSearchParams(Object.entries(values))}`)
+                .post(`/api/job/${encodeURIComponent(this.jobName)}/run?${new URLSearchParams(runValues(values, this.defaults))}`)
                 .then((response) => {
                     const id = escapeHtml(response.data);
                     this.$notify({
