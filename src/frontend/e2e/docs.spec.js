@@ -119,3 +119,8 @@ test("should serve the REST API as Markdown without credentials", async ({ backe
     expect(await (await anonymous.get("/llms.txt")).text()).toContain("/llms-full.txt");
     await anonymous.dispose();
 });
+
+test("a full load of Help keeps the top bar's pages", async ({ page }) => {
+    await page.goto("/help");
+    await expect(page.getByTestId("nav-analytics")).toBeVisible();
+});
