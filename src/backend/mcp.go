@@ -184,6 +184,8 @@ type mcpAnalyticsInput struct {
 	Days    int    `json:"days,omitempty" jsonschema:"how many days, the last one today, 1 to 365; 30 if not set"`
 	Job     string `json:"job,omitempty" jsonschema:"only builds of this job, by exact name"`
 	Trigger string `json:"trigger,omitempty" jsonschema:"only builds started by: interval, password, sso, apikey or unknown"`
+	// Existing leaves out the builds of deleted jobs, whose stats are kept
+	Existing bool `json:"existing,omitempty" jsonschema:"only builds of jobs that exist now, leaving out deleted jobs"`
 }
 
 type mcpJobInsightsInput struct {
@@ -344,7 +346,7 @@ func newMCPServer(c *mcpCaller) *mcp.Server {
 		})
 
 	addTool(server, c, &mcp.Tool{Name: "analytics", Meta: mcp.Meta{"scope": "read"}, Annotations: readOnly,
-		Description: "Builds over a range of days: by day and status, success rate, duration, queue wait, and each job's numbers with the jobs failing now. Use it for questions such as which jobs fail most or got slower."},
+		Description: "Builds over a range of days: by day and status, success rate, duration, queue wait, the tasks that stopped the most builds, and each job's numbers with its trend, its concurrency limit and whether it fails now. Use it for questions such as which jobs fail most, got slower or wait for a slot."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in mcpAnalyticsInput) (*mcp.CallToolResult, AnalyticsData, error) {
 			query := url.Values{}
 			if in.Days > 0 {
@@ -355,6 +357,9 @@ func newMCPServer(c *mcpCaller) *mcp.Server {
 			}
 			if in.Trigger != "" {
 				query.Set("trigger", in.Trigger)
+			}
+			if in.Existing {
+				query.Set("existing", "true")
 			}
 			var data AnalyticsData
 			err := c.callJSON(ctx, "/api/analytics/?"+query.Encode(), &data)
