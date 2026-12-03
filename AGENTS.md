@@ -451,6 +451,11 @@ AGENTS.universal.md for the general contract.
   by `App.vue`), the page loads the URL in full; otherwise it says the page
   couldn't be loaded. So two builds with one version don't reload, and a
   page can't reload in a loop.
+- A page that keeps its choices in the address (`queryState.js`) reads
+  them again in its own `beforeRouteUpdate`. Vue Router keeps the
+  component when only the query changes (the top bar's link, tabs, Back)
+  and reads that guard on the component only, not from a mixin; without it
+  the address changed and the page didn't.
 - systemd's default `KillMode=control-group` sends SIGTERM to the tasks
   directly and defeats the drain; the unit needs `KillMode=mixed` and a
   `TimeoutStopSec` above `draintimeout` (see `config/wakeci.service`).

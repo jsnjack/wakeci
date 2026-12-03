@@ -13,7 +13,7 @@ lowest first:
 | base | `base.css` | Element defaults for the page around the app: the body, thin scrollbars, the browser's controls in fields |
 | app | `tokens.css` | Colours (light and dark), spacing, corners, type scale, the system font, status colours |
 | app | `components.css` | The components: layout, buttons, fields, segmented control, tabs, tooltips, dialogs, menus, status icons, notifications, the icon font |
-| app | `log.css`, `charts.css` | Colours of task logs and of the analytics charts, loaded by the pages that use them |
+| app | `log.css`, `charts.css` | Colours of task logs, and the analytics charts' colours and the analytics pages' layout (sections, cards, tiles, data tables), loaded by the pages that use them |
 
 A component's own `<style>` is in no layer, so it wins over both without
 `!important`. CodeMirror (the job editor and the log viewer) adds its own
