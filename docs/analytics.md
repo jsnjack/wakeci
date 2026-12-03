@@ -117,8 +117,8 @@ picked, or the one with the most build time, since jobs of seconds and of
 hours make a median of all of them say little. The jobs table gives every
 job's duration on one screen instead: the median and p95, a sparkline of
 `trend` (a click shows the job in the charts), the change against the
-period before, and the p95 wait with the job's `concurrency` under it,
-if set. A success rate under 90% gets an amber pill, under 75% a red
+period before, and the p95 wait, which opens the job in the charts,
+where the queue wait chart names its `concurrency` if set. A success rate under 90% gets an amber pill, under 75% a red
 one (`RATE_WARN`, `RATE_BAD`, on the whole percent shown), so the jobs
 that need attention stand out and the rest stay plain.
 

@@ -155,7 +155,16 @@
                             class="chart-column"
                             data-cy="wait-chart"
                         >
-                            <div class="chart-title">Queue wait, 7-day rolling</div>
+                            <div class="chart-title">
+                                Queue wait, 7-day rolling
+                                <span
+                                    v-if="chartConcurrency"
+                                    class="muted"
+                                    title="At most this many builds of the job run at once (concurrency in the job file)"
+                                    data-cy="chart-concurrency"
+                                    >· concurrency: {{ chartConcurrency }}</span
+                                >
+                            </div>
                             <template v-if="chartDays && chartHasWaits">
                                 <LineChart
                                     :points="waitPoints"
@@ -316,14 +325,21 @@
                                         class="right-align nowrap"
                                         data-cy="job-wait"
                                     >
-                                        <div>{{ row.wait.count ? formatDuration(row.wait.p95) : "—" }}</div>
-                                        <div
-                                            v-if="row.concurrency > 0"
-                                            class="cell-meta"
-                                            data-cy="job-concurrency"
+                                        <button
+                                            v-if="row.wait.count"
+                                            type="button"
+                                            class="cell-link no-wave"
+                                            :title="`Show ${row.name}'s queue wait and concurrency in the charts above`"
+                                            data-cy="job-wait-open"
+                                            @click="showInCharts(row.name)"
                                         >
-                                            concurrency: {{ row.concurrency }}
-                                        </div>
+                                            {{ formatDuration(row.wait.p95) }}
+                                        </button>
+                                        <span
+                                            v-else
+                                            class="muted"
+                                            >—</span
+                                        >
                                     </td>
                                     <td
                                         class="right-align nowrap"
@@ -351,7 +367,8 @@
                     <p class="chart-note no-margin">
                         Last builds: a short bar finished, a full one failed or timed out; click one to open it. Trend: the median duration over these days,
                         with the 95th percentile as a band; click it to see the job in the charts above. Change: the median against the {{ days }} days before.
-                        Wait: the 95th percentile of the queue wait, and the job's concurrency if set. Build time: the job's share of all jobs.
+                        Wait: the 95th percentile of the queue wait; click it to see the job's wait and concurrency in the charts above. Build time: the job's
+                        share of all jobs.
                     </p>
                 </article>
             </section>
@@ -472,7 +489,13 @@ const COLUMNS = [
     { key: "p50", label: "Duration", numeric: true, sort: true, tip: "Median of successful builds, and their 95th percentile" },
     { key: "trend", label: "Trend", tip: "Median duration over these days; click to see the job in the charts" },
     { key: "change", label: "Change", numeric: true, sort: true, tip: "Median duration against the period before" },
-    { key: "wait", label: "Wait", numeric: true, sort: true, tip: "95th percentile of the queue wait, and the job's concurrency if set" },
+    {
+        key: "wait",
+        label: "Wait",
+        numeric: true,
+        sort: true,
+        tip: "95th percentile of the queue wait; click it to see the job's wait and concurrency in the charts above",
+    },
     { key: "buildTime", label: "Build time", numeric: true, sort: true, tip: "Total time the job's builds ran, failed ones included" },
     { key: "last", label: "Last build", sort: true },
 ];
@@ -649,6 +672,10 @@ export default {
         // one picked, or the one that runs longest
         jobsByBuildTime() {
             return [...this.data.jobs].sort((a, b) => b.buildTime - a.buildTime);
+        },
+        // The concurrency of the job the charts show, 0 if it has none
+        chartConcurrency() {
+            return this.data.jobs.find((j) => j.name === this.chartTarget)?.concurrency || 0;
         },
         chartTarget() {
             if (this.job) {
@@ -1037,6 +1064,28 @@ th.sortable {
     background: none;
     box-shadow: none;
     cursor: pointer;
+}
+/* The wait opens its job in the charts: plain text, underlined to show
+   it can be clicked */
+.cell-link {
+    display: inline;
+    block-size: auto;
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline dotted var(--outline);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.cell-link:hover {
+    color: var(--primary);
+    text-decoration-color: currentColor;
 }
 .trend:hover {
     border-color: var(--outline-variant);

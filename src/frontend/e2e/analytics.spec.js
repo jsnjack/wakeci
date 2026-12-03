@@ -275,7 +275,7 @@ test("builds of deleted jobs count only when asked", async ({ page, wake }) => {
     await expect(page.getByTestId(`job-row-${kept}`).getByTestId("job-deleted")).toBeHidden();
 });
 
-test("the jobs table shows a job's concurrency, if set", async ({ page, wake }) => {
+test("a job's wait opens its queue wait chart, with its concurrency", async ({ page, wake }) => {
     const tag = randomUUID().slice(0, 8);
     const limited = await wake.createJob("concurrency: 2\ntasks:\n  - name: hi\n    run: echo hi\n", `concurrency-${tag}-limited`);
     const free = await wake.createJob("tasks:\n  - name: hi\n    run: echo hi\n", `concurrency-${tag}-free`);
@@ -286,11 +286,16 @@ test("the jobs table shows a job's concurrency, if set", async ({ page, wake }) 
     }
 
     await page.goto(`/analytics?search=${tag}`);
-    const row = page.getByTestId(`job-row-${limited}`);
-    await expect(row.getByTestId("job-concurrency")).toHaveText("concurrency: 2");
-    await expect(row.getByTestId("job-wait")).toContainText(/<1s|\d+s/);
-    await expect(page.getByTestId(`job-row-${free}`).getByTestId("job-wait")).toBeVisible();
-    await expect(page.getByTestId(`job-row-${free}`).getByTestId("job-concurrency")).toHaveCount(0);
+    const wait = page.getByTestId(`job-row-${limited}`).getByTestId("job-wait-open");
+    await expect(wait).toHaveText(/<1s|\d+s/);
+    await wait.click();
+    await expect(page).toHaveURL(new RegExp(`chart=${limited}`));
+    await expect(page.getByTestId("wait-chart").getByTestId("chart-concurrency")).toHaveText("· concurrency: 2");
+    // A job without one names none
+    await page.getByTestId(`job-row-${free}`).getByTestId("job-wait-open").click();
+    await expect(page).toHaveURL(new RegExp(`chart=${free}`));
+    await expect(page.getByTestId("duration-job")).toHaveValue(free);
+    await expect(page.getByTestId("chart-concurrency")).toHaveCount(0);
 });
 
 test("the jobs table shows how a job's duration went and changed", async ({ page, wake }) => {
