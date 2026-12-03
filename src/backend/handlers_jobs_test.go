@@ -275,3 +275,34 @@ func TestJobListBoardStreakPastTheShownBuilds(t *testing.T) {
 		t.Errorf("nightly failing = %+v, want 2 builds from 201 to 202 behind the aborted ones", f)
 	}
 }
+
+// The jobs list says how many of a job's builds may run at once
+func TestJobListSendsLimits(t *testing.T) {
+	newAPIKeyTestEnv(t)
+	for name, content := range map[string]string{
+		"limited":   "concurrency: 2\nconcurrency_key: shared\ntasks: []\n",
+		"unlimited": "tasks: []\n",
+	} {
+		path := Config.JobDir + name + Config.jobsExt
+		if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := RegisterJob(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var jobs []JobsListData
+	if err := json.Unmarshal(adminRequest("GET", "/api/jobs/", nil).Body.Bytes(), &jobs); err != nil {
+		t.Fatal(err)
+	}
+	limits := map[string]JobsListData{}
+	for _, job := range jobs {
+		limits[job.Name] = job
+	}
+	if job := limits["limited"]; job.Concurrency != 2 || job.ConcurrencyKey != "shared" {
+		t.Errorf("limited = %+v, want concurrency 2 with key shared", job)
+	}
+	if job := limits["unlimited"]; job.Concurrency != 0 || job.ConcurrencyKey != "" {
+		t.Errorf("unlimited = %+v, want no limit of its own", job)
+	}
+}

@@ -4,9 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	bolt "go.etcd.io/bbolt"
 )
 
 func TestPercentiles(t *testing.T) {
@@ -72,7 +76,7 @@ func TestComputeAnalytics(t *testing.T) {
 	loc := time.FixedZone("UTC+2", 2*3600)
 	now := time.Date(2026, 11, 12, 15, 0, 0, 0, loc)
 	since := time.Date(2026, 10, 1, 0, 0, 0, 0, loc)
-	data := computeAnalytics(analyticsTestRecords(loc), analyticsQuery{days: 7}, now, since, true)
+	data := computeAnalytics(analyticsTestRecords(loc), analyticsQuery{days: 7}, now, since, true, nil)
 
 	if data.From != "2026-11-06" || data.Today != "2026-11-12" || len(data.ByDay) != 7 {
 		t.Fatalf("range %s to %s, %d days", data.From, data.Today, len(data.ByDay))
@@ -132,12 +136,12 @@ func TestComputeAnalytics(t *testing.T) {
 	}
 
 	// Without the admin, no one is named
-	hidden := computeAnalytics(analyticsTestRecords(loc), analyticsQuery{days: 7}, now, since, false)
+	hidden := computeAnalytics(analyticsTestRecords(loc), analyticsQuery{days: 7}, now, since, false, nil)
 	if hidden.ShowsPeople || len(hidden.People) != 0 || len(hidden.Triggers) != 5 {
 		t.Errorf("without the admin: people %+v, triggers %+v", hidden.People, hidden.Triggers)
 	}
 	// Stats that start within the days before the range can't be compared
-	late := computeAnalytics(analyticsTestRecords(loc), analyticsQuery{days: 7}, now, time.Date(2026, 11, 3, 0, 0, 0, 0, loc), false)
+	late := computeAnalytics(analyticsTestRecords(loc), analyticsQuery{days: 7}, now, time.Date(2026, 11, 3, 0, 0, 0, 0, loc), false, nil)
 	if late.PreviousSuccessRate != nil {
 		t.Errorf("previous rate with stats since Nov 3 = %v, want null", *late.PreviousSuccessRate)
 	}
@@ -157,7 +161,7 @@ func TestComputeAnalyticsFilters(t *testing.T) {
 		{analyticsQuery{days: 90}, 9},
 	}
 	for _, tt := range tests {
-		if got := computeAnalytics(analyticsTestRecords(loc), tt.q, now, time.Time{}, false).Totals.Builds; got != tt.want {
+		if got := computeAnalytics(analyticsTestRecords(loc), tt.q, now, time.Time{}, false, nil).Totals.Builds; got != tt.want {
 			t.Errorf("%+v: %d builds, want %d", tt.q, got, tt.want)
 		}
 	}
@@ -169,7 +173,7 @@ func TestComputeAnalyticsRecentBuilds(t *testing.T) {
 	for id := 1; id <= 25; id++ {
 		records = append(records, &buildStats{ID: id, Job: "a", Status: StatusFinished, StartedAt: now.Add(time.Duration(id-30) * time.Minute)})
 	}
-	recent := computeAnalytics(records, analyticsQuery{days: 1}, now, time.Time{}, false).Jobs[0].Recent
+	recent := computeAnalytics(records, analyticsQuery{days: 1}, now, time.Time{}, false, nil).Jobs[0].Recent
 	if len(recent) != 20 || recent[0].ID != 6 || recent[19].ID != 25 {
 		t.Errorf("recent = %d builds from %d, want the last 20, oldest first", len(recent), recent[0].ID)
 	}
@@ -187,7 +191,7 @@ func TestAnalyticsDaysAcrossSummerTime(t *testing.T) {
 		{ID: 1, Job: "a", Status: StatusFinished, StartedAt: time.Date(2026, 10, 25, 23, 30, 0, 0, loc)},
 		{ID: 2, Job: "a", Status: StatusFinished, StartedAt: time.Date(2026, 10, 26, 0, 30, 0, 0, loc)},
 	}
-	days := computeAnalytics(records, analyticsQuery{days: 3}, now, time.Time{}, false).ByDay
+	days := computeAnalytics(records, analyticsQuery{days: 3}, now, time.Time{}, false, nil).ByDay
 	if days[0].Day != "2026-10-25" || days[0].Finished != 1 || days[1].Finished != 1 {
 		t.Errorf("days = %+v, want one build on each of Oct 25 and 26", days)
 	}
@@ -284,11 +288,246 @@ func TestAnalyticsAPI(t *testing.T) {
 		t.Errorf("API key: jobs %v", names)
 	}
 
+	// deploy gets a limit; nightly keeps its stats but is deleted
+	deployFile := Config.JobDir + "deploy" + Config.jobsExt
+	if err := os.WriteFile(deployFile, []byte("concurrency: 3\nconcurrency_key: releases\ntasks: []\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := RegisterJob(deployFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := DB.Update(func(tx *bolt.Tx) error {
+		if err := tx.Bucket(JobsBucket).DeleteBucket([]byte("nightly")); err != nil {
+			return err
+		}
+		return tx.Bucket(GlobalBucket).Put([]byte("concurrentBuilds"), IntToByte(4))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	all := get(t, adminRequest("GET", "/api/analytics/?days=30", nil))
+	if all.Slots != 4 || len(all.Jobs) != 2 {
+		t.Errorf("slots %d, jobs %v; want the 4 slots of the settings and both jobs", all.Slots, jobs(all))
+	}
+	for _, job := range all.Jobs {
+		if job.Exists != (job.Name == "deploy") {
+			t.Errorf("job %s exists: %t", job.Name, job.Exists)
+		}
+		if job.Name == "deploy" && (job.Concurrency != 3 || job.ConcurrencyKey != "releases" || len(job.Trend) != 30) {
+			t.Errorf("deploy = %+v, want its limit and 30 trend points", job)
+		}
+	}
+	existing := get(t, adminRequest("GET", "/api/analytics/?days=30&existing=true", nil))
+	if names := jobs(existing); len(names) != 1 || names[0] != "deploy" || existing.Totals.Builds != 1 {
+		t.Errorf("existing: jobs %v, %d builds; want deploy's only", names, existing.Totals.Builds)
+	}
+
 	if rec := adminRequest("GET", "/api/analytics/?days=0", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("days=0: %d", rec.Code)
 	}
 	runOnly := createTestKey(t, url.Values{"name": {"runner"}, "scope": {"run"}, "allJobs": {"true"}})
 	if rec := keyRequest(router, "GET", "/api/analytics/", runOnly, nil); rec.Code != http.StatusForbidden {
 		t.Errorf("key without read: %d, want 403", rec.Code)
+	}
+}
+
+// finishedAt is a build of job that finished on day at noon, with duration
+// and a wait of 10 seconds for a slot
+func finishedAt(id int, job string, day time.Time, duration time.Duration) *buildStats {
+	queued := time.Date(day.Year(), day.Month(), day.Day(), 12, 0, 0, 0, day.Location())
+	return &buildStats{ID: id, Job: job, Status: StatusFinished, QueuedAt: queued, TakenAt: queued.Add(10 * time.Second),
+		StartedAt: queued.Add(11 * time.Second), Duration: duration, Ended: true}
+}
+
+// Each job has a point a day over 30 days, each covering the 7 days up to
+// it, and all jobs have all points
+func TestAnalyticsTrend30Days(t *testing.T) {
+	loc := time.FixedZone("UTC+2", 2*3600)
+	now := time.Date(2026, 11, 12, 15, 0, 0, 0, loc)
+	day := func(month time.Month, d int) time.Time { return time.Date(2026, month, d, 0, 0, 0, 0, loc) }
+	records := []*buildStats{
+		// In the first point's window, six days before the range
+		finishedAt(1, "a", day(10, 8), time.Minute),
+		// A day before that window
+		finishedAt(2, "a", day(10, 7), 5*time.Minute),
+		finishedAt(3, "a", day(11, 12), 3*time.Minute),
+		finishedAt(4, "b", day(10, 20), 2*time.Minute),
+	}
+	data := computeAnalytics(records, analyticsQuery{days: 30}, now, time.Time{}, false, nil)
+	if data.TrendStep != 1 || data.TrendWindow != 7 {
+		t.Errorf("step %d, window %d; want 1 and 7", data.TrendStep, data.TrendWindow)
+	}
+	trends := map[string][]JobPoint{}
+	for _, job := range data.Jobs {
+		trends[job.Name] = job.Trend
+	}
+	a, b := trends["a"], trends["b"]
+	if len(a) != 30 || len(b) != 30 {
+		t.Fatalf("points: a %d, b %d; want 30 each", len(a), len(b))
+	}
+	if a[0].Day != "2026-10-14" || a[29].Day != "2026-11-12" {
+		t.Errorf("days %s to %s, want the range's first day to today", a[0].Day, a[29].Day)
+	}
+	if a[0].Duration != (Percentiles{Count: 1, P50: time.Minute, P95: time.Minute}) || a[0].Wait != (Percentiles{Count: 1, P50: 10 * time.Second, P95: 10 * time.Second}) {
+		t.Errorf("first point = %+v, want build 1 alone, waiting until its slot", a[0])
+	}
+	if a[1].Duration.Count != 0 || a[29].Duration.P50 != 3*time.Minute {
+		t.Errorf("second point %+v, last %+v; want none, then build 3", a[1], a[29])
+	}
+	// Build 4 on Oct 20 is in the points of Oct 20 to 26
+	if b[5].Duration.Count != 0 || b[6].Duration.Count != 1 || b[12].Duration.Count != 1 || b[13].Duration.Count != 0 || b[29].Duration.Count != 0 {
+		t.Errorf("job b = %+v, want build 4 in the points of Oct 20 to 26", b)
+	}
+}
+
+// Over 365 days a point covers 13 days, every 13 days, the first from the
+// range's first day back
+func TestAnalyticsTrend365Days(t *testing.T) {
+	loc := time.FixedZone("UTC+2", 2*3600)
+	now := time.Date(2026, 11, 12, 15, 0, 0, 0, loc)
+	day := func(year int, month time.Month, d int) time.Time { return time.Date(year, month, d, 0, 0, 0, 0, loc) }
+	q := analyticsQuery{days: 365}
+	records := []*buildStats{
+		// Twelve days before the range: the first point's window
+		finishedAt(1, "a", day(2025, 11, 1), time.Minute),
+		// Thirteen days before it: no point's
+		finishedAt(2, "a", day(2025, 10, 31), time.Hour),
+		finishedAt(3, "a", day(2026, 11, 1), 2*time.Minute),
+	}
+	if earliest := rangeOf(q, now).earliest(); earliest.After(day(2025, 11, 1)) {
+		t.Errorf("records read from %v, want the first point's window", earliest)
+	}
+	data := computeAnalytics(records, q, now, time.Time{}, false, nil)
+	if data.TrendStep != 13 || data.TrendWindow != 13 {
+		t.Errorf("step %d, window %d; want 13 and 13", data.TrendStep, data.TrendWindow)
+	}
+	trend := data.Jobs[0].Trend
+	if len(trend) != 29 || trend[0].Day != data.From || trend[27].Day != "2026-10-30" || trend[28].Day != "2026-11-12" {
+		t.Fatalf("%d points from %s, then %s and %s", len(trend), trend[0].Day, trend[27].Day, trend[28].Day)
+	}
+	if trend[0].Duration != (Percentiles{Count: 1, P50: time.Minute, P95: time.Minute}) {
+		t.Errorf("first point = %+v, want build 1 only", trend[0])
+	}
+	if trend[28].Duration.P50 != 2*time.Minute || trend[27].Duration.Count != 0 {
+		t.Errorf("last points = %+v %+v, want build 3 in the last only", trend[27], trend[28])
+	}
+}
+
+// Duration and wait compare with as many days before the range, for all
+// jobs and each, only if the stats reach back to their start
+func TestAnalyticsPreviousPeriod(t *testing.T) {
+	loc := time.FixedZone("UTC+2", 2*3600)
+	now := time.Date(2026, 11, 12, 15, 0, 0, 0, loc)
+	day := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, loc) }
+	records := []*buildStats{
+		finishedAt(1, "a", day(1), 2*time.Minute),
+		finishedAt(2, "a", day(2), 4*time.Minute),
+		finishedAt(3, "b", day(3), 10*time.Minute),
+		finishedAt(4, "a", day(10), 6*time.Minute),
+	}
+	data := computeAnalytics(records, analyticsQuery{days: 7}, now, time.Date(2026, 10, 1, 0, 0, 0, 0, loc), false, nil)
+	if data.PreviousDuration.Count != 3 || data.PreviousDuration.P50 != 4*time.Minute || data.PreviousWait.P50 != 10*time.Second {
+		t.Errorf("previous duration %+v, wait %+v; want builds 1 to 3", data.PreviousDuration, data.PreviousWait)
+	}
+	if len(data.Jobs) != 1 {
+		t.Fatalf("jobs = %+v, want a only: b had no builds in the range", data.Jobs)
+	}
+	if a := data.Jobs[0]; a.PreviousDuration.Count != 2 || a.PreviousDuration.P50 != 3*time.Minute || a.PreviousWait.Count != 2 {
+		t.Errorf("job a's previous duration %+v, wait %+v; want builds 1 and 2", a.PreviousDuration, a.PreviousWait)
+	}
+	late := computeAnalytics(records, analyticsQuery{days: 7}, now, day(3), false, nil)
+	if late.PreviousDuration != (Percentiles{}) || late.PreviousWait != (Percentiles{}) || late.Jobs[0].PreviousDuration != (Percentiles{}) {
+		t.Errorf("with stats since Nov 3: %+v %+v %+v, want none", late.PreviousDuration, late.PreviousWait, late.Jobs[0].PreviousDuration)
+	}
+}
+
+// Failures group by job and task, the most first, then the newest; at most
+// ten
+func TestAnalyticsFailures(t *testing.T) {
+	now := time.Date(2026, 11, 12, 15, 0, 0, 0, time.UTC)
+	id := 0
+	build := func(job, task string, status ItemStatus) *buildStats {
+		id++
+		return &buildStats{ID: id, Job: job, Status: status, FailedTask: task, StartedAt: now.Add(time.Duration(id-100) * time.Minute), Ended: true}
+	}
+	var records []*buildStats
+	for range 3 {
+		records = append(records, build("a", "Test", StatusFailed))
+	}
+	records = append(records,
+		build("a", "Deploy", StatusTimedOut),
+		build("b", "", StatusFailed),
+		build("a", "Test", StatusAborted),
+	)
+	for range 3 {
+		records = append(records, build("b", "Lint", StatusFailed))
+	}
+	for i := range 10 {
+		records = append(records, build("c", "t"+strconv.Itoa(i), StatusFailed))
+	}
+	got := computeAnalytics(records, analyticsQuery{days: 1}, now, time.Time{}, false, nil).Failures
+	if len(got) != 10 {
+		t.Fatalf("%d failures, want 10", len(got))
+	}
+	if got[0].Job != "b" || got[0].Task != "Lint" || got[0].Failures != 3 || got[0].Last.ID != 9 {
+		t.Errorf("first = %+v, want b's Lint: as many as a's Test, newer", got[0])
+	}
+	if got[1].Job != "a" || got[1].Task != "Test" || got[1].Failures != 3 || got[1].Last.ID != 3 {
+		t.Errorf("second = %+v, want a's Test, the aborted build left out", got[1])
+	}
+	if got[2].Task != "t9" || got[9].Task != "t2" {
+		t.Errorf("then %s to %s, want the newest single failures t9 to t2", got[2].Task, got[9].Task)
+	}
+
+	a := computeAnalytics(records, analyticsQuery{days: 1, job: "a"}, now, time.Time{}, false, nil).Failures
+	want := []TaskFailures{{Job: "a", Task: "Test", Failures: 3, Last: outcomeOf(records[2])}, {Job: "a", Task: "Deploy", Failures: 1, Last: outcomeOf(records[3])}}
+	if !equalJSON(a, want) {
+		t.Errorf("job a's failures = %+v, want %+v", a, want)
+	}
+	b := computeAnalytics(records, analyticsQuery{days: 1, job: "b"}, now, time.Time{}, false, nil).Failures
+	if len(b) != 2 || b[1].Task != "" || b[1].Failures != 1 {
+		t.Errorf("job b's failures = %+v, want Lint, then the failure outside a task", b)
+	}
+	if none := computeAnalytics(nil, analyticsQuery{days: 1}, now, time.Time{}, false, nil); none.Failures == nil {
+		t.Error("failures = null without builds, want []")
+	}
+}
+
+// Each job says whether it exists and its limit; existing leaves out the
+// builds of jobs that don't
+func TestAnalyticsExistingJobs(t *testing.T) {
+	now := time.Date(2026, 11, 12, 15, 0, 0, 0, time.UTC)
+	records := []*buildStats{
+		finishedAt(1, "a", now, time.Minute),
+		finishedAt(2, "gone", now, time.Minute),
+	}
+	known := map[string]jobInfo{"a": {concurrency: 2, concurrencyKey: "pr/1"}, "idle": {}}
+	all := computeAnalytics(records, analyticsQuery{days: 7}, now, time.Time{}, false, known)
+	if all.Totals.Builds != 2 || len(all.Jobs) != 2 {
+		t.Fatalf("all jobs: %d builds, jobs %+v", all.Totals.Builds, all.Jobs)
+	}
+	for _, job := range all.Jobs {
+		switch job.Name {
+		case "a":
+			if !job.Exists || job.Concurrency != 2 || job.ConcurrencyKey != "pr/1" {
+				t.Errorf("job a = %+v, want it to exist with its limit", job)
+			}
+		case "gone":
+			if job.Exists || job.Concurrency != 0 {
+				t.Errorf("job gone = %+v, want it not to exist", job)
+			}
+		}
+	}
+	existing := computeAnalytics(records, analyticsQuery{days: 7, existing: true}, now, time.Time{}, false, known)
+	if existing.Totals.Builds != 1 || len(existing.Jobs) != 1 || existing.Jobs[0].Name != "a" {
+		t.Errorf("existing: %d builds, jobs %+v; want a's only", existing.Totals.Builds, existing.Jobs)
+	}
+}
+
+func TestAnalyticsQueryExisting(t *testing.T) {
+	for query, want := range map[string]bool{"existing=true": true, "existing=1": true, "existing=yes": false, "existing=false": false, "": false} {
+		values, _ := url.ParseQuery(query)
+		if q, err := analyticsQueryFrom(values); err != nil || q.existing != want {
+			t.Errorf("%q: existing %t, %v; want %t", query, q.existing, err, want)
+		}
 	}
 }

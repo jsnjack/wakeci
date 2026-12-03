@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -364,6 +365,10 @@ func RegisterJob(filename string) error {
 		if err != nil {
 			return err
 		}
+		err = putJobLimit(jb, job)
+		if err != nil {
+			return err
+		}
 		isActive := jb.Get([]byte("active"))
 		if isActive == nil {
 			err = jb.Put([]byte("active"), []byte("true"))
@@ -549,4 +554,21 @@ func InitJobWatcher(jobDir string, jobsExt string) {
 			}
 		}
 	}
+}
+
+// putJobLimit saves the job's concurrency and concurrency key in its entry
+// in JobsBucket, for the jobs list and the analytics
+func putJobLimit(jb *bolt.Bucket, job *Job) error {
+	if err := jb.Put([]byte("concurrency"), []byte(strconv.Itoa(job.Concurrency))); err != nil {
+		return err
+	}
+	return jb.Put([]byte("concurrencyKey"), []byte(job.ConcurrencyKey))
+}
+
+// jobLimit returns the concurrency and concurrency key putJobLimit saved;
+// 0 and empty for an entry from before wakeci saved them, until the job is
+// registered again (every start does)
+func jobLimit(jb *bolt.Bucket) (int, string) {
+	concurrency, _ := strconv.Atoi(string(jb.Get([]byte("concurrency"))))
+	return concurrency, string(jb.Get([]byte("concurrencyKey")))
 }

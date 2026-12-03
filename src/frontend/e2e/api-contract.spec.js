@@ -24,6 +24,9 @@ param_info:
   TARGET: {desc: "Where it deploys", options: [staging, prod], type: text}
 # Once a year, so the jobs page has a next run, and no build starts
 interval: "0 0 1 1 *"
+# A limit no test reaches, so the answers have it and its key
+concurrency: 10
+concurrency_key: contract/$TARGET
 artifacts:
   - artifacts/**
 tasks:
