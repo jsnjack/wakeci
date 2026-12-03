@@ -119,6 +119,10 @@ func TestBuildStatsFollowTheBuild(t *testing.T) {
 	if wait, ok := got.wait(); !ok || wait < 0 {
 		t.Errorf("wait = %v, %t", wait, ok)
 	}
+	// The queue gave it a slot before it started
+	if got.TakenAt.IsZero() || got.TakenAt.Before(got.QueuedAt) || got.TakenAt.After(got.StartedAt) {
+		t.Errorf("taken %v, queued %v, started %v: want the slot between them", got.TakenAt, got.QueuedAt, got.StartedAt)
+	}
 }
 
 func TestTriggerOf(t *testing.T) {
@@ -346,5 +350,28 @@ func TestBootstrapCreatesStatsBucket(t *testing.T) {
 		return nil
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The wait ends when the queue gave the build a slot; records from before
+// wakeci recorded that end when it started
+func TestBuildStatsWait(t *testing.T) {
+	queued := time.Date(2026, 11, 12, 12, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name   string
+		record buildStats
+		want   time.Duration
+		ok     bool
+	}{
+		{"slot", buildStats{QueuedAt: queued, TakenAt: queued.Add(time.Minute), StartedAt: queued.Add(2 * time.Minute)}, time.Minute, true},
+		{"older record", buildStats{QueuedAt: queued, StartedAt: queued.Add(2 * time.Minute)}, 2 * time.Minute, true},
+		{"never queued", buildStats{TakenAt: queued, StartedAt: queued}, 0, false},
+		{"never started", buildStats{QueuedAt: queued}, 0, false},
+		{"clock went back", buildStats{QueuedAt: queued, TakenAt: queued.Add(-time.Second)}, 0, true},
+	}
+	for _, tt := range tests {
+		if got, ok := tt.record.wait(); got != tt.want || ok != tt.ok {
+			t.Errorf("%s: wait %v, %t; want %v, %t", tt.name, got, ok, tt.want, tt.ok)
+		}
 	}
 }

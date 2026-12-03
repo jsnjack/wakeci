@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -267,6 +268,10 @@ func RegisterJob(filename string) error {
 		if err != nil {
 			return err
 		}
+		err = putJobConcurrency(jb, job)
+		if err != nil {
+			return err
+		}
 		isActive := jb.Get([]byte("active"))
 		if isActive == nil {
 			err = jb.Put([]byte("active"), []byte("true"))
@@ -400,4 +405,18 @@ func InitJobWatcher(jobDir string, jobsExt string) {
 			}
 		}
 	}
+}
+
+// putJobConcurrency saves the job's concurrency in its entry in JobsBucket, for
+// the jobs list and the analytics
+func putJobConcurrency(jb *bolt.Bucket, job *Job) error {
+	return jb.Put([]byte("concurrency"), []byte(strconv.Itoa(job.Concurrency)))
+}
+
+// jobConcurrency returns the concurrency putJobConcurrency saved; 0 for an entry from
+// before wakeci saved it, until the job is registered again (every start
+// does)
+func jobConcurrency(jb *bolt.Bucket) int {
+	concurrency, _ := strconv.Atoi(string(jb.Get([]byte("concurrency"))))
+	return concurrency
 }

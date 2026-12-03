@@ -42,6 +42,9 @@ type JobsListData struct {
 	DefaultParams []map[string]string `json:"defaultParams"`
 	Interval      string              `json:"interval"`
 	Active        string              `json:"active"`
+	// Concurrency is how many of the job's builds may run at once, 0 for no
+	// limit of its own
+	Concurrency int `json:"concurrency"`
 }
 
 // TaskStatus contains basic info about a task, used for status updates

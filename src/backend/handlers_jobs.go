@@ -56,6 +56,7 @@ func HandleJobsView(w http.ResponseWriter, r *http.Request) {
 				job.Interval = string(interval)
 				active := jb.Get([]byte("active"))
 				job.Active = string(active)
+				job.Concurrency = jobConcurrency(jb)
 			}
 			data = append(data, &job)
 		}
