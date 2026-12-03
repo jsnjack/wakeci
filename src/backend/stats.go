@@ -69,7 +69,10 @@ type buildStats struct {
 	Status ItemStatus `json:"status"`
 	// QueuedAt is when the build was created; zero for builds from before
 	// wakeci recorded it
-	QueuedAt  time.Time     `json:"queuedAt,omitzero"`
+	QueuedAt time.Time `json:"queuedAt,omitzero"`
+	// TakenAt is when the queue gave the build a slot; zero for builds from
+	// before wakeci recorded it, and for builds that never got one
+	TakenAt   time.Time     `json:"takenAt,omitzero"`
 	StartedAt time.Time     `json:"startedAt,omitzero"`
 	Duration  time.Duration `json:"duration,omitempty"`
 	// Ended is set once the build's on_* and finally tasks ran, when
@@ -98,12 +101,21 @@ func (s *buildStats) final() bool {
 	return false
 }
 
-// wait returns how long the build waited in the queue, if known
+// wait returns how long the build waited in the queue for a slot, if
+// known. Records from before wakeci recorded TakenAt count up to StartedAt,
+// which also includes the build's on_pending tasks
 func (s *buildStats) wait() (time.Duration, bool) {
-	if s.QueuedAt.IsZero() || s.StartedAt.IsZero() {
+	if s.QueuedAt.IsZero() {
 		return 0, false
 	}
-	return max(0, s.StartedAt.Sub(s.QueuedAt)), true
+	end := s.TakenAt
+	if end.IsZero() {
+		end = s.StartedAt
+	}
+	if end.IsZero() {
+		return 0, false
+	}
+	return max(0, end.Sub(s.QueuedAt)), true
 }
 
 // triggerKind is the record's trigger kind, TriggerUnknown if it has none
