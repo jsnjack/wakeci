@@ -1,39 +1,43 @@
 <template>
-    <div>
+    <div class="stack gap-3">
         <div class="card-head">
             <h2 class="card-title">{{ title }}</h2>
             <label
                 v-if="rows.length > 1"
-                class="input-icon"
+                class="input-icon table-search"
             >
                 <i class="icon small">search</i>
                 <input
-                    v-model="search"
+                    :value="search"
                     type="search"
                     class="input"
                     :aria-label="searchLabel"
                     :placeholder="searchLabel"
                     :data-cy="`${cy}-search`"
+                    @input="$emit('update:search', $event.target.value)"
                 />
             </label>
         </div>
         <div class="table-scroll">
-            <table class="usage-table text-sm">
+            <table class="data-table">
                 <thead>
                     <tr>
                         <th
-                            v-for="column in columns"
+                            v-for="(column, i) in columns"
                             :key="column.key"
-                            :class="{ 'right-align': column.numeric }"
                             class="sortable"
-                            :title="column.title"
+                            :class="{ num: column.numeric, pinned: i === 0 }"
+                            :data-tip="column.title || null"
                             :aria-sort="sortKey === column.key ? (sortAsc ? 'ascending' : 'descending') : null"
+                            tabindex="0"
                             @click="sortBy(column.key)"
+                            @keydown.enter="sortBy(column.key)"
                         >
                             {{ column.label }}
                             <i
                                 v-if="sortKey === column.key"
-                                class="tiny"
+                                class="icon small"
+                                aria-hidden="true"
                                 >{{ sortAsc ? "arrow_upward" : "arrow_downward" }}</i
                             >
                         </th>
@@ -46,9 +50,9 @@
                         :data-cy="`${cy}-row`"
                     >
                         <td
-                            v-for="column in columns"
+                            v-for="(column, i) in columns"
                             :key="column.key"
-                            :class="{ 'right-align': column.numeric, nowrap: column.numeric }"
+                            :class="{ num: column.numeric, pinned: i === 0, nowrap: column.nowrap, muted: column.numeric && column.value(row) === 0 }"
                         >
                             <code v-if="column.code && row[column.key]">{{ row[column.key] }}</code>
                             <template v-else>{{ column.format(row) }}</template>
@@ -71,9 +75,14 @@
 <script>
 import { formatLatency, formatRate } from "@/analytics";
 
+// The keys of the columns every table has, after its name columns; a page
+// that keeps the order in its address takes them with sortField
+export const USAGE_COLUMN_KEYS = ["count", "success", "refused", "clientError", "serverError", "p50", "p95", "max"];
+
 // UsageTable lists requests or MCP tool calls by what they went to, with
 // their outcomes and times, sortable by every column and filtered by the
-// words typed
+// words typed. The page holds the order and the words (v-model:sort,
+// v-model:search), so it can keep them in its address
 export default {
     props: {
         title: {
@@ -90,7 +99,7 @@ export default {
             type: Array,
             required: true,
         },
-        // The columns that name a row: { key, label, format, code }
+        // The columns that name a row: { key, label, format, code, nowrap }
         nameColumns: {
             type: Array,
             required: true,
@@ -108,15 +117,19 @@ export default {
             type: String,
             required: true,
         },
+        // A column key, "-" before it for descending; empty keeps the API's
+        // order, the most used first
+        sort: {
+            type: String,
+            default: "",
+        },
+        // Words the names must all contain
+        search: {
+            type: String,
+            default: "",
+        },
     },
-    data() {
-        return {
-            search: "",
-            // null keeps the API's order, the most used first
-            sortKey: null,
-            sortAsc: false,
-        };
-    },
+    emits: ["update:sort", "update:search"],
     computed: {
         columns() {
             const count = (row) => row[this.countKey];
@@ -181,14 +194,20 @@ export default {
                 },
             ];
         },
+        sortKey() {
+            return this.sort.replace(/^-/, "");
+        },
+        sortAsc() {
+            return !this.sort.startsWith("-");
+        },
         sortedRows() {
-            if (!this.sortKey) {
+            const column = this.columns.find((c) => c.key === this.sortKey);
+            if (!column) {
                 return this.rows;
             }
-            const { value } = this.columns.find((column) => column.key === this.sortKey);
             const sorted = [...this.rows].sort((a, b) => {
-                const x = value(a);
-                const y = value(b);
+                const x = column.value(a);
+                const y = column.value(b);
                 return typeof x === "string" ? x.localeCompare(y) : x - y;
             });
             return this.sortAsc ? sorted : sorted.reverse();
@@ -213,72 +232,22 @@ export default {
             return this.nameColumns.map((column) => column.format(row)).join("|");
         },
         sortBy(key) {
+            let sort;
             if (this.sortKey === key) {
-                this.sortAsc = !this.sortAsc;
+                sort = this.sortAsc ? `-${key}` : key;
             } else {
-                this.sortKey = key;
-                this.sortAsc = this.nameColumns.some((column) => column.key === key) || key === "success";
+                const ascending = this.nameColumns.some((column) => column.key === key) || key === "success";
+                sort = ascending ? key : `-${key}`;
             }
+            this.$emit("update:sort", sort);
         },
     },
 };
 </script>
 
 <style scoped>
-/* As the jobs table of the analytics page (AnalyticsView.vue) */
-.card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
-}
-
-.card-head > h2 {
-    flex: 1 1 auto;
-}
-
-.card-head > :not(h2) {
-    flex: 0 1 16rem;
-    min-inline-size: 8rem;
-    max-inline-size: 100%;
-}
-
-.card-title {
-    font-size: var(--text-md);
-}
-
-.table-scroll {
-    overflow-x: auto;
-}
-
-.usage-table {
-    inline-size: 100%;
-    border-collapse: collapse;
-}
-
-.usage-table th,
-.usage-table td {
-    padding: var(--space-2);
-    border-block-end: 1px solid var(--outline-variant);
-    text-align: start;
-}
-
-.usage-table th {
-    color: var(--on-surface-variant);
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.usage-table .right-align {
-    text-align: end;
-}
-
-th.sortable {
-    cursor: pointer;
-    user-select: none;
-}
-
-.nowrap {
-    white-space: nowrap;
+.table-search {
+    flex: 0 1 18rem;
+    min-inline-size: 10rem;
 }
 </style>

@@ -1,233 +1,240 @@
 <template>
-    <div class="ui analytics-page stack gap-4">
-        <AnalyticsTabs />
+    <div class="ui analytics-page stack gap-6">
+        <div class="stack gap-3">
+            <AnalyticsTabs />
 
-        <div
-            class="cluster gap-3 analytics-filters"
-            data-cy="analytics-filters"
-        >
             <div
-                class="segmented"
-                role="group"
-                aria-label="Days"
+                class="toolbar"
+                data-cy="analytics-filters"
             >
-                <button
-                    v-for="range in ranges"
-                    :key="range"
-                    type="button"
-                    :aria-pressed="days === range ? 'true' : 'false'"
-                    :data-cy="`range-${range}`"
-                    @click="days = range"
+                <div
+                    class="segmented"
+                    role="group"
+                    aria-label="Days"
                 >
-                    {{ range }} days
-                </button>
+                    <button
+                        v-for="range in ranges"
+                        :key="range"
+                        type="button"
+                        :aria-pressed="days === range ? 'true' : 'false'"
+                        :data-cy="`range-${range}`"
+                        @click="days = range"
+                    >
+                        {{ range }} days
+                    </button>
+                </div>
+                <SearchSelect
+                    v-model="job"
+                    :options="jobOptions"
+                    label="Job"
+                    class="filter-select"
+                    data-cy="job-filter"
+                />
+                <SearchSelect
+                    v-model="trigger"
+                    :options="triggerOptions"
+                    label="Started by"
+                    class="filter-select"
+                    data-cy="trigger-filter"
+                />
+                <label
+                    class="switch"
+                    data-tip="Also count the builds of jobs whose file is gone. Their stats stay for 400 days."
+                >
+                    <input
+                        v-model="deleted"
+                        type="checkbox"
+                        role="switch"
+                        data-cy="deleted-jobs"
+                    />
+                    Deleted jobs
+                </label>
+                <span
+                    v-show="loading"
+                    class="status-ring spinner"
+                    aria-label="Loading"
+                ></span>
+                <span
+                    v-if="data"
+                    class="range-text"
+                    data-cy="analytics-range"
+                >
+                    {{ rangeText }}
+                </span>
             </div>
-            <SearchSelect
-                v-model="job"
-                :options="jobOptions"
-                label="Job"
-                class="filter-select"
-                data-cy="job-filter"
-            />
-            <SearchSelect
-                v-model="trigger"
-                :options="triggerOptions"
-                label="Started by"
-                class="filter-select"
-                data-cy="trigger-filter"
-            />
-            <span
-                v-show="loading"
-                class="status-ring spinner"
-                aria-label="Loading"
-            ></span>
-            <span class="grow"></span>
-            <small
-                v-if="data"
-                class="muted"
-                data-cy="analytics-range"
-            >
-                {{ rangeText }}
-            </small>
         </div>
 
-        <article
+        <div
             v-if="data && startsLate"
-            class="panel note muted"
+            class="note"
             data-cy="analytics-since"
         >
             <i class="icon small">info</i> wakeci keeps analytics since {{ sinceText }}, so the days before have no builds.
-        </article>
+        </div>
 
         <template v-if="data && data.totals.builds > 0">
-            <div class="cols tiles">
-                <article
-                    v-for="tile in tiles"
-                    :key="tile.key"
-                    class="panel tile"
-                    :data-cy="`tile-${tile.key}`"
-                >
-                    <div class="muted tile-label">{{ tile.label }}</div>
-                    <div
-                        class="tile-value"
-                        data-cy="tile-value"
-                    >
-                        {{ tile.value }}
-                    </div>
-                    <div class="muted tile-sub">{{ tile.sub }}</div>
-                    <SparkLine :values="tile.spark" />
-                </article>
-            </div>
-
-            <article class="panel chart-card">
-                <h2 class="card-title">Builds per day, by result</h2>
-                <StatusBarsChart :days="data.byDay" />
-                <StatusLegend />
-            </article>
-
-            <div class="cols chart-grid">
-                <article class="panel chart-card">
-                    <h2 class="card-title">Success rate, 7-day rolling</h2>
-                    <LineChart
-                        :points="ratePoints"
-                        :min="rateMin"
-                        :max="1"
-                        :format="(v) => formatRate(v)"
-                        label="Success rate per day, over the 7 days up to it"
+            <section class="section">
+                <div class="tiles">
+                    <StatTile
+                        v-for="tile in tiles"
+                        :key="tile.key"
+                        v-bind="tile"
+                        :data-cy="`tile-${tile.key}`"
                     />
-                    <p class="chart-note">
-                        Share of builds that succeeded. Aborted builds don't count.<span v-if="rateMin > 0">
-                            The axis starts at {{ formatRate(rateMin) }}.</span
-                        >
-                    </p>
+                </div>
+                <article class="card">
+                    <div class="card-head">
+                        <h2 class="card-title">Builds per day, by result</h2>
+                        <StatusLegend />
+                    </div>
+                    <StatusBarsChart :days="data.byDay" />
                 </article>
+            </section>
+
+            <section class="section">
+                <div class="section-head">
+                    <h2 class="section-title">Reliability</h2>
+                </div>
+                <div class="pair">
+                    <article class="card">
+                        <h3 class="card-title">Success rate, 7-day rolling</h3>
+                        <LineChart
+                            :points="ratePoints"
+                            :min="rateMin"
+                            :max="1"
+                            :format="(v) => formatRate(v)"
+                            :height="sideBySide ? RATE_CHART_HEIGHT : undefined"
+                            label="Success rate per day, over the 7 days up to it"
+                        />
+                        <p class="chart-note">Share of builds that succeeded. Aborted builds don't count.</p>
+                    </article>
+                    <article
+                        class="card"
+                        data-cy="failures"
+                    >
+                        <h3 class="card-title">Where builds fail</h3>
+                        <BarList
+                            v-if="failureItems.length"
+                            :items="failureItems"
+                            :limit="FAILURES_SHOWN"
+                            bar-class="s-failed"
+                        />
+                        <p
+                            v-else
+                            class="chart-note"
+                        >
+                            No build failed in these days.
+                        </p>
+                        <p
+                            v-if="failureItems.length"
+                            class="chart-note"
+                        >
+                            The task that stopped failed and timed-out builds, and when it last did. Click one to open that build.
+                        </p>
+                    </article>
+                </div>
+            </section>
+
+            <section
+                ref="speed"
+                class="section"
+            >
+                <div class="section-head">
+                    <h2 class="section-title">Speed</h2>
+                </div>
                 <article
-                    class="panel chart-card"
+                    class="card"
                     data-cy="duration-card"
                 >
-                    <div class="card-head">
-                        <h2 class="card-title">Duration, 7-day rolling</h2>
+                    <div class="card-head title-pick">
+                        <h3 class="card-title">
+                            Duration and queue wait of
+                            <span
+                                v-if="job || data.jobs.length < 2"
+                                class="chart-job"
+                                >{{ chartTarget }}</span
+                            >
+                        </h3>
                         <SearchSelect
                             v-if="!job && data.jobs.length > 1"
-                            :model-value="durationTarget"
-                            :options="durationOptions"
-                            aria-label="Job whose duration the chart shows"
+                            :model-value="chartTarget"
+                            :options="chartOptions"
+                            aria-label="Job the charts show"
+                            class="chart-select"
                             data-cy="duration-job"
-                            @update:model-value="durationJob = $event"
+                            @update:model-value="chartJob = $event"
                         />
-                        <span
-                            v-else
-                            class="muted ellipsis"
-                            >{{ durationTarget }}</span
-                        >
                     </div>
-                    <!-- The days of the job picked in the chart come in a request of their own -->
-                    <LineChart
-                        v-if="durationDays"
-                        :points="durationPoints"
-                        :max="durationMax"
-                        :format="axisDuration"
-                        label="Median and 95th percentile of build duration"
-                    />
-                    <div
-                        v-else
-                        class="chart-loading"
+                    <p
+                        v-if="chartRow"
+                        class="chart-note"
+                        data-cy="chart-limit"
                     >
-                        <span
-                            class="status-ring spinner"
-                            aria-label="Loading"
-                        ></span>
+                        {{ limitSentence(chartRow) }}
+                    </p>
+                    <div class="pair">
+                        <div class="stack gap-2">
+                            <h4 class="chart-title">Duration, 7-day rolling</h4>
+                            <!-- The days of the job picked here come in a request of their own -->
+                            <LineChart
+                                v-if="chartDays"
+                                :points="durationPoints"
+                                :max="durationMax"
+                                :format="axisDuration"
+                                label="Median and 95th percentile of build duration"
+                            />
+                            <div
+                                v-else
+                                class="chart-loading"
+                            >
+                                <span
+                                    class="status-ring spinner"
+                                    aria-label="Loading"
+                                ></span>
+                            </div>
+                            <p class="chart-note">Successful builds only.</p>
+                        </div>
+                        <div
+                            class="stack gap-2"
+                            data-cy="wait-chart"
+                        >
+                            <h4 class="chart-title">Queue wait, 7-day rolling</h4>
+                            <template v-if="chartDays && chartHasWaits">
+                                <LineChart
+                                    :points="waitPoints"
+                                    :max="waitMax"
+                                    :format="axisDuration"
+                                    label="Median and 95th percentile of the time builds waited for a slot"
+                                />
+                                <p class="chart-note">From queued until a slot was free. A rising 95th percentile means builds wait for a slot.</p>
+                            </template>
+                            <div
+                                v-else-if="!chartDays"
+                                class="chart-loading"
+                            >
+                                <span
+                                    class="status-ring spinner"
+                                    aria-label="Loading"
+                                ></span>
+                            </div>
+                            <p
+                                v-else
+                                class="chart-note"
+                            >
+                                No queue times for these builds: wakeci started recording them in mid-November 2026.
+                            </p>
+                        </div>
                     </div>
                     <BandLegend />
-                    <p class="chart-note">Successful builds only.</p>
                 </article>
-            </div>
+            </section>
 
-            <article class="panel chart-card">
-                <h2 class="card-title">When builds start (server time)</h2>
-                <StartsHeatmap :starts="data.starts" />
-            </article>
-
-            <div class="cols chart-grid">
-                <article class="panel chart-card">
-                    <h2 class="card-title">Queue wait, 7-day rolling</h2>
-                    <template v-if="data.totals.wait.count > 0">
-                        <LineChart
-                            :points="waitPoints"
-                            :max="waitMax"
-                            :format="axisDuration"
-                            label="Median and 95th percentile of the time builds waited in the queue"
-                        />
-                        <BandLegend />
-                        <p class="chart-note">
-                            From queued to started. A rising 95th percentile means builds wait for a free slot (concurrent builds in Settings).
-                        </p>
-                    </template>
-                    <p
-                        v-else
-                        class="chart-note"
-                    >
-                        No queue times for these builds: wakeci started recording them in mid-November 2026.
-                    </p>
-                </article>
-                <article
-                    class="panel"
-                    data-cy="triggers"
-                >
-                    <h2 class="card-title">Who starts builds</h2>
-                    <div
-                        v-for="item in data.triggers"
-                        :key="item.kind"
-                        class="bar-row"
-                    >
-                        <span>{{ triggers[item.kind] || item.kind }}</span>
-                        <span class="bar"><span :style="{ width: barWidth(item.builds, data.totals.builds) }"></span></span>
-                        <span class="muted right-align">{{ item.builds }} · {{ formatShare(item.builds, data.totals.builds) }}</span>
-                    </div>
-                    <template v-if="data.showsPeople && data.people.length">
-                        <div class="muted text-sm">People and API keys</div>
-                        <div
-                            v-for="person in shownPeople"
-                            :key="person.kind + person.user + person.apiKey"
-                            class="bar-row"
-                            :title="`${personName(person)}: ${plural(person.builds, 'build')}`"
-                            data-cy="trigger-person"
-                        >
-                            <span class="ellipsis">
-                                <i class="icon small">{{ person.kind === "apikey" ? "key" : "person" }}</i>
-                                {{ personName(person) }}
-                            </span>
-                            <span class="bar"><span :style="{ width: barWidth(person.builds, data.people[0].builds) }"></span></span>
-                            <span class="muted right-align">{{ person.builds }}</span>
-                        </div>
-                        <button
-                            v-if="data.people.length > PEOPLE_SHOWN"
-                            type="button"
-                            class="btn btn-sm btn-ghost people-more"
-                            data-cy="people-more"
-                            @click="allPeople = !allPeople"
-                        >
-                            {{ allPeople ? "Show the first " + PEOPLE_SHOWN : `Show all ${data.people.length}` }}
-                        </button>
-                    </template>
-                    <p
-                        v-else-if="!data.showsPeople"
-                        class="chart-note"
-                    >
-                        Only those who can edit jobs see which people and API keys start builds.
-                    </p>
-                </article>
-            </div>
-
-            <article
-                class="panel"
-                data-cy="jobs-table"
-            >
-                <div class="card-head">
-                    <h2 class="card-title">Jobs</h2>
+            <section class="section">
+                <div class="section-head">
+                    <h2 class="section-title">Jobs</h2>
                     <label
                         v-if="data.jobs.length > 1"
-                        class="input-icon"
+                        class="input-icon jobs-search"
                     >
                         <i class="icon small">search</i>
                         <input
@@ -240,86 +247,206 @@
                         />
                     </label>
                 </div>
-                <div class="table-scroll">
-                    <table class="jobs-table text-sm">
-                        <thead>
-                            <tr>
-                                <th
-                                    v-for="column in columns"
-                                    :key="column.key"
-                                    :class="{ 'right-align': column.numeric, sortable: column.sort }"
-                                    :title="column.title"
-                                    :aria-sort="sortKey === column.key ? (sortAsc ? 'ascending' : 'descending') : null"
-                                    @click="column.sort && sortBy(column.key)"
-                                >
-                                    {{ column.label }}
-                                    <i
-                                        v-if="sortKey === column.key"
-                                        class="tiny"
-                                        >{{ sortAsc ? "arrow_upward" : "arrow_downward" }}</i
+                <article
+                    class="card"
+                    data-cy="jobs-table"
+                >
+                    <div class="table-scroll">
+                        <table class="data-table jobs-table">
+                            <thead>
+                                <tr>
+                                    <th
+                                        v-for="column in columns"
+                                        :key="column.key"
+                                        :class="{ num: column.numeric, sortable: column.sort, pinned: column.key === 'name' }"
+                                        :data-tip="column.tip || null"
+                                        :aria-sort="sortKey === column.key ? (sortAsc ? 'ascending' : 'descending') : null"
+                                        :tabindex="column.sort ? 0 : null"
+                                        @click="column.sort && sortBy(column.key)"
+                                        @keydown.enter="column.sort && sortBy(column.key)"
                                     >
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="row in shownJobs"
-                                :key="row.name"
-                                :data-cy="`job-row-${row.name}`"
-                            >
-                                <td>
-                                    <router-link :to="insightsLink(row.name)">{{ row.name }}</router-link>
-                                </td>
-                                <td><OutcomeStrip :builds="row.recent" /></td>
-                                <td
-                                    class="right-align"
-                                    data-cy="job-success"
+                                        {{ column.label }}
+                                        <i
+                                            v-if="sortKey === column.key"
+                                            class="icon small"
+                                            aria-hidden="true"
+                                            >{{ sortAsc ? "arrow_upward" : "arrow_downward" }}</i
+                                        >
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="row in shownJobs"
+                                    :key="row.name"
+                                    :data-cy="`job-row-${row.name}`"
                                 >
-                                    {{ formatRate(row.successRate) }}
-                                </td>
-                                <td class="right-align">{{ row.builds }}</td>
-                                <td class="right-align">{{ row.duration.count ? formatDuration(row.duration.p50) : "—" }}</td>
-                                <td class="right-align">{{ row.duration.count ? formatDuration(row.duration.p95) : "—" }}</td>
-                                <td
-                                    class="right-align nowrap"
-                                    :title="`${formatShare(row.buildTime, totalBuildTime, true)} of all jobs' ${formatDuration(totalBuildTime)}`"
-                                    data-cy="job-build-time"
-                                >
-                                    <span class="share-bar"><span :style="{ width: barWidth(row.buildTime, totalBuildTime) }"></span></span>
-                                    <span class="build-time">{{ formatDuration(row.buildTime) }}</span>
-                                </td>
-                                <td class="nowrap">{{ ago(lastStarted(row)) }}</td>
-                            </tr>
-                            <tr v-if="shownJobs.length === 0">
-                                <td
-                                    :colspan="columns.length"
-                                    class="muted"
-                                    data-cy="jobs-table-none"
-                                >
-                                    No job matches "{{ jobSearch.trim() }}"
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                                    <td class="pinned name-cell">
+                                        <router-link :to="insightsLink(row.name)">{{ row.name }}</router-link>
+                                        <span
+                                            v-if="row.exists === false"
+                                            class="badge"
+                                            data-tip="The job file is gone; its stats stay for 400 days"
+                                            data-cy="job-deleted"
+                                            >deleted</span
+                                        >
+                                    </td>
+                                    <td><OutcomeStrip :builds="row.recent" /></td>
+                                    <td
+                                        class="num"
+                                        data-cy="job-success"
+                                    >
+                                        {{ formatRate(row.successRate) }}
+                                    </td>
+                                    <td class="num">{{ row.builds.toLocaleString() }}</td>
+                                    <td
+                                        class="num"
+                                        data-cy="job-duration"
+                                    >
+                                        <div>{{ row.duration.count ? formatDuration(row.duration.p50) : "—" }}</div>
+                                        <div
+                                            v-if="row.duration.count"
+                                            class="cell-meta"
+                                        >
+                                            p95 {{ formatDuration(row.duration.p95) }}
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <button
+                                            v-if="hasTrend(row)"
+                                            type="button"
+                                            class="trend"
+                                            :data-tip="trendTip(row)"
+                                            :aria-label="`Show ${row.name} in the duration and queue wait charts`"
+                                            data-cy="job-trend"
+                                            @click="showInCharts(row.name)"
+                                        >
+                                            <SparkLine
+                                                :values="trendValues(row)"
+                                                :upper="trendUpper(row)"
+                                                :width="88"
+                                                :height="26"
+                                            />
+                                        </button>
+                                        <span
+                                            v-else
+                                            class="muted"
+                                            >—</span
+                                        >
+                                    </td>
+                                    <td
+                                        class="num"
+                                        data-cy="job-change"
+                                    >
+                                        <DeltaChip
+                                            v-if="durationChange(row) !== null"
+                                            :change="durationChange(row)"
+                                            :tip="changeTip(row)"
+                                        />
+                                        <span
+                                            v-else
+                                            class="muted"
+                                            :data-tip="`Needs ${MIN_COMPARED} successful builds in these days and in the ${days} before`"
+                                            >—</span
+                                        >
+                                    </td>
+                                    <td
+                                        class="num"
+                                        data-cy="job-wait"
+                                    >
+                                        <div>{{ row.wait.count ? formatDuration(row.wait.p95) : "—" }}</div>
+                                        <div
+                                            class="cell-meta"
+                                            :data-tip="limitSentence(row)"
+                                            data-cy="job-limit"
+                                        >
+                                            {{ limitText(row) }}
+                                        </div>
+                                    </td>
+                                    <td
+                                        class="num"
+                                        :title="`${formatShare(row.buildTime, totalBuildTime, true)} of all jobs' ${formatDuration(totalBuildTime)}`"
+                                        data-cy="job-build-time"
+                                    >
+                                        {{ formatDuration(row.buildTime) }}
+                                        <span class="share-bar"><span :style="{ width: barWidth(row.buildTime, totalBuildTime) }"></span></span>
+                                    </td>
+                                    <td class="nowrap muted">{{ ago(lastStarted(row)) }}</td>
+                                </tr>
+                                <tr v-if="shownJobs.length === 0">
+                                    <td
+                                        :colspan="columns.length"
+                                        class="muted"
+                                        data-cy="jobs-table-none"
+                                    >
+                                        No job matches "{{ jobSearch.trim() }}"
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card-head">
+                        <StatusLegend />
+                    </div>
+                    <p class="chart-note">
+                        Last builds: a short bar finished, a full one failed or timed out; click one to open it. Trend: the median duration over these days,
+                        with the 95th percentile as a band; click it to see the job in the charts above. Change: the median against the {{ days }} days before.
+                        Wait: the 95th percentile of the queue wait, and the job's limit. Build time: the job's share of all jobs.
+                    </p>
+                </article>
+            </section>
+
+            <section class="section">
+                <div class="section-head">
+                    <h2 class="section-title">Activity</h2>
                 </div>
-                <StatusLegend />
-                <p class="chart-note">
-                    A short bar is a finished build, a full one failed or timed out. Click a bar to open the build, or a job to see its tasks. The build time
-                    bar is the job's share of all jobs.
-                </p>
-            </article>
+                <div
+                    class="activity"
+                    :class="{ 'with-people': hasPeople }"
+                >
+                    <article class="card starts">
+                        <h3 class="card-title">When builds start (server time)</h3>
+                        <StartsHeatmap :starts="data.starts" />
+                    </article>
+                    <article
+                        class="card"
+                        data-cy="triggers"
+                    >
+                        <h3 class="card-title">Who starts builds</h3>
+                        <BarList
+                            :items="triggerItems"
+                            :max="data.totals.builds"
+                        />
+                        <p
+                            v-if="!data.showsPeople"
+                            class="chart-note"
+                        >
+                            Only those who can edit jobs see which people and API keys start builds.
+                        </p>
+                    </article>
+                    <article
+                        v-if="hasPeople"
+                        class="card people"
+                        data-cy="people"
+                    >
+                        <h3 class="card-title">People and API keys</h3>
+                        <BarList
+                            :items="peopleItems"
+                            :limit="PEOPLE_SHOWN"
+                        />
+                    </article>
+                </div>
+            </section>
         </template>
 
         <article
             v-else-if="data"
-            class="panel empty"
+            class="card empty"
             data-cy="analytics-empty"
         >
-            <div class="stack gap-2 empty-body">
-                <i class="icon large">monitoring</i>
-                <h2>No builds in these days</h2>
-                <p class="muted">Choose a longer range, or another job or trigger.</p>
-            </div>
+            <i class="icon large">monitoring</i>
+            <h2>No builds in these days</h2>
+            <p class="muted">Choose a longer range, or another job or trigger.</p>
         </article>
     </div>
 </template>
@@ -343,69 +470,129 @@ import {
 } from "@/analytics";
 import AnalyticsTabs from "@/components/AnalyticsTabs.vue";
 import BandLegend from "@/components/charts/BandLegend.vue";
+import BarList from "@/components/charts/BarList.vue";
+import DeltaChip from "@/components/charts/DeltaChip.vue";
 import LineChart from "@/components/charts/LineChart.vue";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
 import SearchSelect from "@/components/SearchSelect.vue";
 import SparkLine from "@/components/charts/SparkLine.vue";
 import StartsHeatmap from "@/components/charts/StartsHeatmap.vue";
+import StatTile from "@/components/charts/StatTile.vue";
 import StatusBarsChart from "@/components/charts/StatusBarsChart.vue";
 import StatusLegend from "@/components/charts/StatusLegend.vue";
+import { flag, flagFormat, oneOf, queryState, sortField, text } from "@/queryState";
 import axios from "axios";
 import debounce from "lodash/debounce";
 import vuex from "vuex";
 
 const RANGES = [7, 30, 90, 365];
 const FINAL = new Set(STATUSES.map((s) => s.status));
+const PEOPLE_SHOWN = 5;
+// How many of the tasks where builds fail the list shows before "Show all"
+const FAILURES_SHOWN = 5;
+// As tall as that list of five beside it, so the cards end together; one
+// above the other they keep the usual height
+const RATE_CHART_HEIGHT = 300;
+// The width at which .pair puts two cards of at least 26rem side by side,
+// the page's padding included
+const SIDE_BY_SIDE = "(min-width: 58rem)";
+// How many measures a period needs before the page compares it with the
+// period before, so a change isn't that of two builds
+const MIN_COMPARED = 5;
+// The icon of who started builds, by the kind of trigger
+const PERSON_ICONS = { apikey: "key", sso: "person", password: "person", build: "account_circle" };
 
-const PEOPLE_SHOWN = 10;
+const COLUMNS = [
+    { key: "name", label: "Job", sort: true },
+    { key: "recent", label: "Last builds" },
+    { key: "successRate", label: "Success", numeric: true, sort: true },
+    { key: "builds", label: "Builds", numeric: true, sort: true },
+    { key: "p50", label: "Duration", numeric: true, sort: true, tip: "Median of successful builds, and their 95th percentile" },
+    { key: "trend", label: "Trend", tip: "Median duration over these days; click to see the job in the charts" },
+    { key: "change", label: "Change", numeric: true, sort: true, tip: "Median duration against the period before" },
+    { key: "wait", label: "Wait", numeric: true, sort: true, tip: "95th percentile of the queue wait, and the job's limit" },
+    { key: "buildTime", label: "Build time", numeric: true, sort: true, tip: "Total time the job's builds ran, failed ones included" },
+    { key: "last", label: "Last build", sort: true },
+];
 
 export default {
-    components: { AnalyticsTabs, BandLegend, LineChart, OutcomeStrip, SearchSelect, SparkLine, StartsHeatmap, StatusBarsChart, StatusLegend },
+    components: {
+        AnalyticsTabs,
+        BandLegend,
+        BarList,
+        DeltaChip,
+        LineChart,
+        OutcomeStrip,
+        SearchSelect,
+        SparkLine,
+        StartsHeatmap,
+        StatTile,
+        StatusBarsChart,
+        StatusLegend,
+    },
+    // Everything the page shows is in its address: a reload or a link shows
+    // the same view
+    mixins: [
+        queryState({
+            days: { key: "days", default: 30, parse: oneOf(RANGES) },
+            job: { key: "job", default: "", parse: text },
+            trigger: { key: "trigger", default: "", parse: oneOf(Object.keys(TRIGGERS)) },
+            deleted: { key: "deleted", default: false, parse: flag, format: flagFormat },
+            chartJob: { key: "chart", default: "", parse: text },
+            sort: { key: "sort", default: "", parse: sortField(COLUMNS.filter((c) => c.sort).map((c) => c.key)) },
+            jobSearch: { key: "search", default: "", parse: text },
+        }),
+    ],
+    beforeRouteUpdate(to) {
+        this.readQuery(to.query);
+    },
     data() {
         return {
-            allPeople: false,
-            PEOPLE_SHOWN,
             ranges: RANGES,
-            triggers: TRIGGERS,
+            columns: COLUMNS,
+            PEOPLE_SHOWN,
+            FAILURES_SHOWN,
+            RATE_CHART_HEIGHT,
+            MIN_COMPARED,
             days: 30,
             job: "",
             trigger: "",
-            jobNames: [],
-            data: null,
-            // The job the duration chart shows, if picked there, and its days
-            durationJob: "",
-            durationData: null,
-            loading: false,
-            // The jobs table's order; null keeps the API's, least reliable first
-            sortKey: null,
-            sortAsc: true,
+            // Whether builds of deleted jobs count
+            deleted: false,
+            // The job the Speed charts show, if picked, and its days
+            chartJob: "",
+            chartData: null,
+            // The jobs table's order: a column key, "-" before it for
+            // descending; empty keeps the API's, least reliable first
+            sort: "",
             // Words the jobs table's names must all contain
             jobSearch: "",
+            jobNames: [],
+            sideBySide: false,
+            data: null,
+            loading: false,
             subscription: "build:update:",
-            columns: [
-                { key: "name", label: "Job", sort: true },
-                { key: "recent", label: "Last builds" },
-                { key: "successRate", label: "Success", numeric: true, sort: true },
-                { key: "builds", label: "Builds", numeric: true, sort: true },
-                { key: "p50", label: "Median", numeric: true, sort: true },
-                { key: "p95", label: "p95", numeric: true, sort: true },
-                {
-                    key: "buildTime",
-                    label: "Build time",
-                    title: "Total time the job's builds ran, failed ones included",
-                    numeric: true,
-                    sort: true,
-                },
-                { key: "last", label: "Last build", sort: true },
-            ],
         };
     },
     computed: {
-        // The ten who start most builds, the rest on request
-        shownPeople() {
-            return this.allPeople ? this.data.people : this.data.people.slice(0, PEOPLE_SHOWN);
-        },
         ...vuex.mapState(["ws"]),
+        // What the page asks the API for
+        params() {
+            const params = { days: this.days };
+            if (this.job) {
+                params.job = this.job;
+            }
+            if (this.trigger) {
+                params.trigger = this.trigger;
+            }
+            if (!this.deleted) {
+                params.existing = true;
+            }
+            return params;
+        },
+        paramsKey() {
+            return JSON.stringify(this.params);
+        },
         rangeText() {
             return `${dayLabel(this.data.from, true)} – ${dayLabel(this.data.today, true)}`;
         },
@@ -424,13 +611,21 @@ export default {
         sinceText() {
             return new Date(this.data.since).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
         },
+        vsPrevious() {
+            return `vs the previous ${this.days} days`;
+        },
         tiles() {
-            const t = this.data.totals;
-            const days = this.data.byDay;
-            let rateSub = `of ${plural(t.finished + t.failed + t.timedOut, "build")}, not counting aborted`;
-            if (t.successRate !== null && this.data.previousSuccessRate !== null) {
-                const diff = (t.successRate - this.data.previousSuccessRate) * 100;
-                rateSub = `${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff).toFixed(1)} percentage points vs the previous ${this.days} days`;
+            const d = this.data;
+            const t = d.totals;
+            const days = d.byDay;
+            let rateDelta = null;
+            if (t.successRate !== null && d.previousSuccessRate !== null) {
+                rateDelta = {
+                    change: t.successRate - d.previousSuccessRate,
+                    points: true,
+                    higherIsBetter: true,
+                    tip: `${formatRate(d.previousSuccessRate, 1)} ${this.vsPrevious}`,
+                };
             }
             return [
                 {
@@ -438,28 +633,32 @@ export default {
                     label: "Builds",
                     value: t.builds.toLocaleString(),
                     sub: perDay(t.builds, this.countedDays),
-                    spark: days.map((d) => d.finished + d.failed + d.timedOut + d.aborted),
+                    spark: days.map((day) => day.finished + day.failed + day.timedOut + day.aborted),
                 },
                 {
                     key: "success",
                     label: "Success rate",
                     value: formatRate(t.successRate, 1),
-                    sub: rateSub,
-                    spark: days.map((d) => d.successRate),
+                    delta: rateDelta,
+                    sub: `of ${plural(t.finished + t.failed + t.timedOut, "build")}, not counting aborted`,
+                    spark: days.map((day) => day.successRate),
+                    sparkMax: 1,
                 },
                 {
                     key: "duration",
                     label: "Median duration",
                     value: t.duration.count ? formatDuration(t.duration.p50) : "—",
+                    delta: this.percentileDelta(t.duration, d.previousDuration, "p50"),
                     sub: t.duration.count ? `p95 ${formatDuration(t.duration.p95)} · successful builds` : "no successful builds",
-                    spark: days.map((d) => (d.duration.count ? d.duration.p50 : null)),
+                    spark: days.map((day) => (day.duration.count ? day.duration.p50 : null)),
                 },
                 {
                     key: "wait",
-                    label: "Queue wait",
-                    value: t.wait.count ? formatDuration(t.wait.p50) : "—",
-                    sub: t.wait.count ? `median · p95 ${formatDuration(t.wait.p95)}` : "not recorded for these builds",
-                    spark: days.map((d) => (d.wait.count ? d.wait.p50 : null)),
+                    label: "Queue wait, p95",
+                    value: t.wait.count ? formatDuration(t.wait.p95) : "—",
+                    delta: this.percentileDelta(t.wait, d.previousWait, "p95"),
+                    sub: t.wait.count ? `95% started within it · median ${formatDuration(t.wait.p50)}` : "not recorded for these builds",
+                    spark: days.map((day) => (day.wait.count ? day.wait.p95 : null)),
                 },
             ];
         },
@@ -477,62 +676,85 @@ export default {
             }
             return Math.max(0, Math.min(0.9, Math.floor((Math.min(...rates) - 0.05) * 10) / 10));
         },
+        failureItems() {
+            return (this.data.failures || []).map((f) => ({
+                key: `${f.job}\n${f.task}`,
+                label: f.task || "outside a task",
+                meta: f.job,
+                value: f.failures,
+                text: plural(f.failures, "failure"),
+                share: ago(f.last.startedAt),
+                to: { name: "build", params: { id: f.last.id } },
+                tip: `${f.job} › ${f.task || "outside a task"}: ${plural(f.failures, "failed build")}, the last #${f.last.id} ${ago(f.last.startedAt)}`,
+                cy: "failure",
+            }));
+        },
         jobOptions() {
             return [{ value: "", label: "All jobs" }, ...this.jobNames.map((name) => ({ value: name, label: name }))];
         },
         triggerOptions() {
             return [{ value: "", label: "Anyone" }, ...Object.entries(TRIGGERS).map(([value, label]) => ({ value, label }))];
         },
-        durationOptions() {
+        chartOptions() {
             return this.jobsByBuildTime.map((row) => ({ value: row.name, label: row.name }));
         },
-        // The duration chart shows one job, since jobs of seconds and of
-        // hours make a median of all of them say little: the job filtered
-        // to, the one picked in the chart, or the one that runs longest
+        // The Speed charts show one job, since jobs of seconds and of hours
+        // make a median of all of them say little: the job filtered to, the
+        // one picked, or the one that runs longest
         jobsByBuildTime() {
             return [...this.data.jobs].sort((a, b) => b.buildTime - a.buildTime);
         },
-        durationTarget() {
+        chartTarget() {
             if (this.job) {
                 return this.job;
             }
-            if (this.data.jobs.some((j) => j.name === this.durationJob)) {
-                return this.durationJob;
+            if (this.data.jobs.some((j) => j.name === this.chartJob)) {
+                return this.chartJob;
             }
             return this.jobsByBuildTime.length ? this.jobsByBuildTime[0].name : "";
         },
-        durationDays() {
+        chartRow() {
+            return this.data.jobs.find((j) => j.name === this.chartTarget) || null;
+        },
+        chartDays() {
             if (this.job) {
                 return this.data.byDay;
             }
-            // Null until the days of this job, range and trigger came
-            if (!this.durationData || this.durationData.params !== this.durationParams) {
+            // Null until the days of this job and these filters came
+            if (!this.chartData || this.chartData.key !== this.chartKey) {
                 return null;
             }
-            return this.durationData.byDay;
+            return this.chartData.byDay;
         },
-        // What the duration chart asks for, as a key
-        durationParams() {
-            const params = { days: this.days, job: this.durationTarget };
-            if (this.trigger) {
-                params.trigger = this.trigger;
-            }
-            return JSON.stringify(params);
+        chartParams() {
+            return { ...this.params, job: this.chartTarget };
+        },
+        chartKey() {
+            return JSON.stringify(this.chartParams);
+        },
+        chartHasWaits() {
+            return this.chartDays.some((d) => d.wait.count > 0);
         },
         durationPoints() {
-            return this.bandPoints("duration", this.durationDays);
+            return this.bandPoints("duration", this.chartDays);
         },
         durationMax() {
-            return niceDurationMax(Math.max(1, ...this.durationDays.map((d) => d.duration.p95)));
+            return niceDurationMax(Math.max(1, ...this.chartDays.map((d) => d.duration.p95)));
         },
         waitPoints() {
-            return this.bandPoints("wait", this.data.byDay);
+            return this.bandPoints("wait", this.chartDays);
         },
         waitMax() {
-            return niceDurationMax(Math.max(1, ...this.data.byDay.map((d) => d.wait.p95)));
+            return niceDurationMax(Math.max(1, ...this.chartDays.map((d) => d.wait.p95)));
         },
         totalBuildTime() {
             return this.data.jobs.reduce((sum, job) => sum + job.buildTime, 0);
+        },
+        sortKey() {
+            return this.sort.replace(/^-/, "");
+        },
+        sortAsc() {
+            return !this.sort.startsWith("-");
         },
         sortedJobs() {
             if (!this.sortKey) {
@@ -542,8 +764,12 @@ export default {
                 switch (this.sortKey) {
                     case "p50":
                         return job.duration.count ? job.duration.p50 : -1;
-                    case "p95":
-                        return job.duration.count ? job.duration.p95 : -1;
+                    case "change": {
+                        const change = this.durationChange(job);
+                        return change === null ? -Infinity : change;
+                    }
+                    case "wait":
+                        return job.wait.count ? job.wait.p95 : -1;
                     case "last":
                         return this.lastStarted(job);
                     case "successRate":
@@ -564,12 +790,41 @@ export default {
             const words = this.jobSearch.toLowerCase().split(/\s+/).filter(Boolean);
             return this.sortedJobs.filter((job) => words.every((word) => job.name.toLowerCase().includes(word)));
         },
+        triggerItems() {
+            return this.data.triggers.map((item) => ({
+                key: item.kind,
+                label: TRIGGERS[item.kind] || item.kind,
+                value: item.builds,
+                text: item.builds.toLocaleString(),
+                share: formatShare(item.builds, this.data.totals.builds),
+            }));
+        },
+        // The ten who start most builds, the rest on request. A key shows
+        // its whole name, and its ID and creator under it: names often
+        // share a long start, such as CI_WAKE_KEY_, so cutting them to one
+        // line hid the part that told them apart
+        hasPeople() {
+            return this.data.showsPeople && this.data.people.length > 0;
+        },
+        peopleItems() {
+            return this.data.people.map((person) => {
+                const isKey = person.kind === "apikey";
+                const label = isKey ? person.keyName || "Revoked key" : person.user;
+                const meta = isKey ? [`key ${person.apiKey}`, person.user && `created by ${person.user}`].filter(Boolean).join(" · ") : "";
+                return {
+                    key: `${person.kind}\n${person.user}\n${person.apiKey}`,
+                    icon: PERSON_ICONS[person.kind] || "person",
+                    label,
+                    meta,
+                    value: person.builds,
+                    text: person.builds.toLocaleString(),
+                    tip: `${label}${meta ? ` (${meta})` : ""}: ${plural(person.builds, "build")}`,
+                    cy: "trigger-person",
+                };
+            });
+        },
     },
     watch: {
-        days: "changed",
-        job: "changed",
-        trigger: "changed",
-        durationJob: "fetchDuration",
         // Jobs the user may now read, and builds that ended while
         // disconnected
         "ws.reconnects"() {
@@ -582,21 +837,22 @@ export default {
     },
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "Analytics");
-        const query = this.$route.query;
-        const days = Number(query.days);
-        if (RANGES.includes(days)) {
-            this.days = days;
-        }
-        this.job = typeof query.job === "string" ? query.job : "";
-        this.trigger = typeof query.trigger === "string" && TRIGGERS[query.trigger] ? query.trigger : "";
+        this.sideBySideQuery = window.matchMedia(SIDE_BY_SIDE);
+        this.sideBySide = this.sideBySideQuery.matches;
+        this.onSideBySide = (event) => (this.sideBySide = event.matches);
+        this.sideBySideQuery.addEventListener("change", this.onSideBySide);
         this.fetch();
         this.fetchJobs();
+        // After the first fetch, which already has the address's filters
+        this.$watch("paramsKey", () => this.fetch());
+        this.$watch("chartJob", () => this.fetchChart());
         // Counted, since the notifications and the feed use the same topic; a
         // new connection subscribes again by itself
         this.$store.commit("SUBSCRIBE_TOPIC", this.subscription);
         this.emitter.on(this.subscription, this.onBuildUpdate);
     },
     unmounted() {
+        this.sideBySideQuery.removeEventListener("change", this.onSideBySide);
         this.refresh.cancel();
         this.emitter.off(this.subscription, this.onBuildUpdate);
         this.$store.commit("UNSUBSCRIBE_TOPIC", this.subscription);
@@ -605,44 +861,20 @@ export default {
         ago,
         barWidth,
         formatShare,
-        plural,
         axisDuration,
         formatDuration,
         formatRate,
-        changed() {
-            const query = {};
-            if (this.days !== 30) {
-                query.days = String(this.days);
-            }
-            if (this.job) {
-                query.job = this.job;
-            }
-            if (this.trigger) {
-                query.trigger = this.trigger;
-            }
-            if (this.$router.resolve({ query }).fullPath !== this.$route.fullPath) {
-                this.$router.replace({ query });
-            }
-            this.fetch();
-        },
         fetch() {
             this.loading = true;
-            const params = { days: this.days };
-            if (this.job) {
-                params.job = this.job;
-            }
-            if (this.trigger) {
-                params.trigger = this.trigger;
-            }
-            const asked = JSON.stringify(params);
+            const asked = this.paramsKey;
             this.asked = asked;
             axios
-                .get("/api/analytics/", { params })
+                .get("/api/analytics/", { params: this.params })
                 .then((response) => {
                     // An answer to an older choice of filters is dropped
                     if (this.asked === asked) {
                         this.data = response.data;
-                        this.fetchDuration();
+                        this.fetchChart();
                     }
                 })
                 .catch(() => {})
@@ -652,19 +884,19 @@ export default {
                     }
                 });
         },
-        // fetchDuration reads the days of the job the duration chart shows,
-        // unless the page is filtered to a job already
-        fetchDuration() {
-            if (this.job || !this.durationTarget) {
+        // fetchChart reads the days of the job the Speed charts show, unless
+        // the page is filtered to a job already
+        fetchChart() {
+            if (this.job || !this.data || !this.chartTarget) {
                 return;
             }
-            const params = this.durationParams;
+            const key = this.chartKey;
             axios
-                .get("/api/analytics/", { params: JSON.parse(params) })
+                .get("/api/analytics/", { params: this.chartParams })
                 .then((response) => {
                     // An answer for other choices is dropped
-                    if (params === this.durationParams) {
-                        this.durationData = { params, byDay: response.data.byDay };
+                    if (key === this.chartKey) {
+                        this.chartData = { key, byDay: response.data.byDay };
                     }
                 })
                 .catch(() => {});
@@ -691,17 +923,67 @@ export default {
                     value: p.count ? p.p50 : null,
                     upper: p.count ? p.p95 : null,
                     title: p.count
-                        ? `7 days to ${dayLabel(d.day, true)}: median ${formatDuration(p.p50)}, p95 ${formatDuration(p.p95)} (${p.count} builds)`
+                        ? `7 days to ${dayLabel(d.day, true)}: median ${formatDuration(p.p50)}, p95 ${formatDuration(p.p95)} (${plural(p.count, "build")})`
                         : `7 days to ${dayLabel(d.day, true)}: no builds`,
                 };
             });
         },
-        personName(person) {
-            if (person.kind === "apikey") {
-                const key = person.keyName || `revoked key ${person.apiKey}`;
-                return person.user ? `${key} (${person.user})` : key;
+        // relativeChange compares a percentile with the period before's, if
+        // both have enough measures
+        relativeChange(now, before, key) {
+            if (!now?.count || !before?.count || now.count < MIN_COMPARED || before.count < MIN_COMPARED || !before[key]) {
+                return null;
             }
-            return person.user;
+            return (now[key] - before[key]) / before[key];
+        },
+        percentileDelta(now, before, key) {
+            const change = this.relativeChange(now, before, key);
+            if (change === null) {
+                return null;
+            }
+            return { change, tip: `${formatDuration(before[key])} ${this.vsPrevious}` };
+        },
+        durationChange(job) {
+            return this.relativeChange(job.duration, job.previousDuration, "p50");
+        },
+        changeTip(job) {
+            return `Median ${formatDuration(job.duration.p50)}, ${formatDuration(job.previousDuration.p50)} in the ${this.days} days before`;
+        },
+        hasTrend(job) {
+            return (job.trend || []).filter((p) => p.duration.count).length > 1;
+        },
+        trendValues(job) {
+            return job.trend.map((p) => (p.duration.count ? p.duration.p50 : null));
+        },
+        trendUpper(job) {
+            return job.trend.map((p) => (p.duration.count ? p.duration.p95 : null));
+        },
+        trendTip(job) {
+            const points = job.trend.filter((p) => p.duration.count);
+            const first = points[0];
+            const last = points[points.length - 1];
+            return `Median ${formatDuration(first.duration.p50)} on ${dayLabel(first.day)}, ${formatDuration(last.duration.p50)} on ${dayLabel(last.day)}. Click to see it in the charts.`;
+        },
+        showInCharts(name) {
+            if (!this.job) {
+                this.chartJob = name;
+            }
+            this.$refs.speed?.scrollIntoView({ behavior: "smooth", block: "start" });
+        },
+        // limitText names the job's limit briefly, for the jobs table
+        limitText(job) {
+            if (job.concurrency > 0) {
+                return `limit ${job.concurrency}${job.concurrencyKey ? " per key" : ""}`;
+            }
+            return "no limit";
+        },
+        limitSentence(job) {
+            const slots = this.data.slots ? `${plural(this.data.slots, "build")} of all jobs` : "the builds of all jobs";
+            if (job.concurrency > 0) {
+                const key = job.concurrencyKey ? ` with the same concurrency key (${job.concurrencyKey})` : "";
+                return `At most ${plural(job.concurrency, "build")} of ${job.name}${key} run at once (concurrency), within the ${slots} that may run at once (Settings).`;
+            }
+            return `${job.name} has no limit of its own: its builds wait only while ${slots} run (concurrent builds in Settings).`;
         },
         lastStarted(job) {
             for (let i = job.recent.length - 1; i >= 0; i--) {
@@ -713,10 +995,9 @@ export default {
         },
         sortBy(key) {
             if (this.sortKey === key) {
-                this.sortAsc = !this.sortAsc;
+                this.sort = this.sortAsc ? `-${key}` : key;
             } else {
-                this.sortKey = key;
-                this.sortAsc = key === "name" || key === "successRate";
+                this.sort = key === "name" || key === "successRate" ? key : `-${key}`;
             }
         },
         insightsLink(name) {
@@ -727,168 +1008,112 @@ export default {
 </script>
 
 <style scoped>
-/* A fixed width; the picker cuts a long job name with an ellipsis */
-.filter-select {
-    inline-size: 14rem;
+.chart-job {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.chart-select {
+    flex: 0 1 18rem;
+    min-inline-size: 10rem;
     max-inline-size: 100%;
 }
 
-.spinner {
-    inline-size: 18px;
-    block-size: 18px;
-    --_c: var(--primary);
-}
-
-.note {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-2) var(--space-3);
-}
-
-/* The tiles share the row, however many fit */
-.tiles {
-    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-}
-
-.chart-grid {
-    --min: 26rem;
-}
-
-.panel {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    min-inline-size: 0;
-}
-
-.tile-label {
+.chart-title {
     font-size: var(--text-sm);
-}
-
-.tile-value {
-    font-size: 1.75rem;
     font-weight: 600;
-    line-height: 1.3;
+    color: var(--on-surface-variant);
 }
 
-.tile-sub {
-    font-size: 0.8rem;
-    min-block-size: 1.2rem;
+.jobs-search {
+    flex: 0 1 18rem;
+    min-inline-size: 10rem;
 }
 
-.people-more {
-    align-self: flex-start;
+/* A name breaks inside a word only if the word alone is wider than the
+   cell can be */
+.name-cell {
+    min-inline-size: 10rem;
+    max-inline-size: 18rem;
+    overflow-wrap: break-word;
 }
 
-.bar-row {
-    display: grid;
-    grid-template-columns: minmax(8rem, 12rem) 1fr 6rem;
-    gap: var(--space-3);
-    align-items: center;
-    padding: 0.2rem 0;
-    font-size: 0.9rem;
+.name-cell a {
+    font-weight: 500;
 }
 
-.bar,
+.badge {
+    display: inline-block;
+    margin-inline-start: var(--space-2);
+    padding: 0 0.4em;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-control);
+    color: var(--on-surface-variant);
+    font-size: 0.7rem;
+    line-height: 1.5;
+    vertical-align: 1px;
+}
+
+.cell-meta {
+    color: var(--on-surface-variant);
+    font-size: 0.75rem;
+}
+
+.trend {
+    display: inline-flex;
+    padding: 2px 4px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: none;
+    cursor: pointer;
+}
+
+.trend:hover {
+    border-color: var(--outline-variant);
+    background: var(--surface-container);
+}
+
+/* Under the time, as wide as the cell, so every row's bar starts and ends
+   in the same place, under the column's name */
 .share-bar {
-    block-size: 0.6rem;
-    border-radius: 0.2rem;
+    display: block;
+    inline-size: 100%;
+    min-inline-size: 4.5rem;
+    block-size: 4px;
+    margin-block-start: 3px;
+    border-radius: 2px;
     background: var(--surface-container-highest);
     overflow: hidden;
 }
 
-.bar > span,
 .share-bar > span {
     display: block;
     block-size: 100%;
     background: var(--chart-1);
 }
 
-.share-bar {
-    display: inline-block;
-    inline-size: 3.5rem;
-    vertical-align: middle;
-    margin-inline-end: 0.4rem;
-}
-/* As wide as the longest time, "87600h 00m", so the bars before it line up
-   whatever the time */
-.build-time {
-    display: inline-block;
-    min-width: 10ch;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.table-scroll {
-    overflow-x: auto;
-}
-
-.jobs-table {
-    inline-size: 100%;
-    border-collapse: collapse;
-}
-
-.jobs-table th,
-.jobs-table td {
-    padding: var(--space-2);
-    border-block-end: 1px solid var(--outline-variant);
-    text-align: start;
-}
-
-.jobs-table th {
-    color: var(--on-surface-variant);
-    font-weight: 600;
-    white-space: nowrap;
-}
-
-.jobs-table .right-align {
-    text-align: end;
-}
-
-th.sortable {
-    cursor: pointer;
-    user-select: none;
-}
-
-.nowrap {
-    white-space: nowrap;
-}
-
-.chart-loading {
+/* The heatmap and who starts builds on the left, the people and API keys
+   beside both, so neither column ends far above the other */
+.activity {
     display: grid;
-    place-items: center;
-    block-size: 160px;
+    grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+    gap: var(--space-4);
+    align-items: start;
 }
 
-.card-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
+@media (min-width: 60rem) {
+    .activity.with-people {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .activity.with-people .people {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
 }
 
-.card-head > h2 {
-    flex: 1 1 auto;
-}
-
-.card-head > :not(h2) {
-    flex: 0 1 16rem;
-    min-inline-size: 8rem;
-    max-inline-size: 100%;
-}
-
-.card-title {
-    font-size: var(--text-md);
-}
-
-.empty {
-    align-items: center;
-    padding: var(--space-8) var(--space-4);
-}
-
-.empty-body {
-    align-items: center;
-    text-align: center;
+/* The picker follows the title instead of the card's far end */
+.title-pick .card-title {
+    flex: 0 1 auto;
 }
 </style>

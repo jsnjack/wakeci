@@ -161,4 +161,248 @@
     font-size: 0.8rem;
     margin: 1rem 0 0;
   }
+
+  /* -- The analytics pages: AnalyticsView, UsageView, JobInsightsView ----- */
+
+  /* Only inside their root (class "ui analytics-page"): the jobs page loads
+     this file too, and the feed's build groups have a card-title of their
+     own, so a bare .ui .card-title would restyle them once a page loaded it */
+
+  /* Sections of a page under small headings, such as Reliability and Speed */
+  .ui.analytics-page .section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+  }
+
+  .ui.analytics-page .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    min-block-size: 2rem;
+  }
+
+  .ui.analytics-page .section-title {
+    flex: 1 1 auto;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--on-surface-variant);
+  }
+
+  /* A chart or list with its title, controls and notes */
+  .ui.analytics-page .card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    padding: var(--space-4);
+    background: var(--surface-container-low);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-container);
+  }
+
+  .ui.analytics-page .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .ui.analytics-page .card-title {
+    flex: 1 1 auto;
+    font-size: var(--text-md);
+    font-weight: 600;
+  }
+
+  .ui.analytics-page .card .chart-note {
+    margin: 0;
+  }
+
+  /* Tiles share a row, however many fit: two on a phone */
+  .ui.analytics-page .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+    gap: var(--space-3);
+  }
+
+  /* Two cards side by side, one under the other on a narrow screen. Each as
+     tall as its content: stretched to the taller one, a short list left a
+     block of empty card */
+  .ui.analytics-page .pair {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+
+  .ui.analytics-page .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .ui.analytics-page .toolbar .range-text {
+    margin-inline-start: auto;
+    color: var(--on-surface-variant);
+    font-size: var(--text-sm);
+  }
+
+  /* A fixed width; the picker cuts a long name with an ellipsis */
+  .ui.analytics-page .filter-select {
+    inline-size: 14rem;
+    max-inline-size: 100%;
+  }
+
+  .ui.analytics-page .spinner {
+    inline-size: 18px;
+    block-size: 18px;
+    --_c: var(--primary);
+  }
+
+  .ui.analytics-page .note {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    color: var(--on-surface-variant);
+    font-size: var(--text-sm);
+    background: var(--surface-container-low);
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--radius-container);
+  }
+
+  .ui.analytics-page .card.empty {
+    align-items: center;
+    padding: var(--space-8) var(--space-4);
+    text-align: center;
+  }
+
+  .ui.analytics-page .chart-loading {
+    display: grid;
+    place-items: center;
+    block-size: 160px;
+  }
+
+  /* An on and off switch: <label class="switch"><input type="checkbox"
+     role="switch"> Text</label> */
+  .ui.analytics-page .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .ui.analytics-page .switch input {
+    appearance: none;
+    position: relative;
+    flex: none;
+    inline-size: 32px;
+    block-size: 18px;
+    margin: 0;
+    border-radius: var(--radius-pill);
+    background: var(--surface-container-highest);
+    border: 1px solid var(--outline);
+    cursor: pointer;
+    transition: background-color 0.15s;
+  }
+
+  .ui.analytics-page .switch input::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-start: 2px;
+    inline-size: 12px;
+    block-size: 12px;
+    border-radius: 50%;
+    background: var(--outline);
+    transition: transform 0.15s;
+  }
+
+  .ui.analytics-page .switch input:checked {
+    background: var(--primary);
+    border-color: var(--primary);
+  }
+
+  .ui.analytics-page .switch input:checked::before {
+    background: var(--on-primary);
+    transform: translateX(14px);
+  }
+
+  /* Tables of the analytics pages: thin rule between rows, numbers to the
+     right in figures of one width, a tint under the row the pointer is on */
+  .ui.analytics-page .table-scroll {
+    overflow-x: auto;
+  }
+
+  .ui.analytics-page .data-table {
+    inline-size: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--text-sm);
+  }
+
+  .ui.analytics-page .data-table th,
+  .ui.analytics-page .data-table td {
+    padding: var(--space-2) var(--space-3);
+    text-align: start;
+    vertical-align: middle;
+    border-block-end: 1px solid
+      color-mix(in srgb, var(--outline-variant) 70%, transparent);
+  }
+
+  .ui.analytics-page .data-table th {
+    color: var(--on-surface-variant);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ui.analytics-page .data-table tbody tr:last-child > * {
+    border-block-end: none;
+  }
+
+  .ui.analytics-page .data-table tbody tr:hover > * {
+    background-image: linear-gradient(
+      color-mix(in srgb, var(--on-surface) 5%, transparent),
+      color-mix(in srgb, var(--on-surface) 5%, transparent)
+    );
+  }
+
+  .ui.analytics-page .data-table .num {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ui.analytics-page .data-table .nowrap {
+    white-space: nowrap;
+  }
+
+  /* The first column stays when the table scrolls sideways on a phone */
+  .ui.analytics-page .data-table .pinned {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    background-color: var(--surface-container-low);
+  }
+
+  .ui.analytics-page .data-table th.sortable {
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .ui.analytics-page .data-table th.sortable:hover {
+    color: var(--on-surface);
+  }
+
+  .ui.analytics-page .data-table th .icon {
+    vertical-align: -3px;
+  }
 }
