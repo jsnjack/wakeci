@@ -24,13 +24,22 @@ backfill simple. A record is about 250 bytes.
 ## What a record holds
 
 `buildStats`: ID, job, status, `queuedAt` (when `CreateBuild` made it),
-`startedAt`, duration, `ended`, `trigger` and `failedTask` (the main task that
-stopped it).
+`takenAt` (when the queue gave it a slot), `startedAt`, duration, `ended`,
+`trigger` and `failedTask` (the main task that stopped it).
 
 - **Written with the history entry.** `Build.records` builds the history
   entry, the stats record and the queue record from one locked read, and
   `BroadcastUpdate` saves them in one transaction, so they never disagree. A
   new measure goes there; older records won't have it.
+- **`takenAt`** is set at the start of `Build.Start`, which `Queue.Take`
+  and `TakeNow` run as they give the build a slot; not in `Take` itself,
+  which would take the build's mutex inside the queue's. `startedAt` comes
+  later, once the build's on_pending tasks ended, so the queue wait,
+  `takenAt − queuedAt`, no longer counts those tasks. Records from before
+  wakeci recorded `takenAt` have none, and their wait is
+  `startedAt − queuedAt`, on_pending tasks included (`buildStats.wait`). A
+  build that ran when wakeci stopped keeps it in its started record
+  (`startedBuild`).
 - **`ended`** is set by `setDuration`, once the on_* and finally tasks ran.
   The status turns final before that, with a duration of 0, so durations
   only count from ended records.
@@ -56,7 +65,7 @@ stopped it).
 
 ## The analytics page
 
-`GET /api/analytics/?days=&job=&trigger=` (`HandleAnalytics`,
+`GET /api/analytics/?days=&job=&trigger=&existing=` (`HandleAnalytics`,
 `computeAnalytics`) answers everything the page shows for 1 to 365 days, the
 last one today:
 
@@ -66,9 +75,32 @@ last one today:
   ones. Aborted builds are left out: a person or a restart stopped them.
 - **Each day's rate, duration and wait cover the 7 days up to it**
   (`rollingDays`), so they don't jump at weekends. Duration counts finished
-  builds that ended; wait is `startedAt − queuedAt`.
+  builds that ended; wait is from queued until the build got a slot
+  (`buildStats.wait`).
 - **The previous period** (as many days before the range) is compared only
-  if the stats reach back to its start.
+  if the stats reach back to its start: `previousSuccessRate`, and
+  `previousDuration` and `previousWait` for all jobs and in each job; zero
+  (count 0) when they can't be compared.
+- **Each job's `trend`** is its duration and wait over the range, at most 30
+  points (`maxTrendPoints`), so the page can draw every job's sparkline from
+  one answer: a point every `trendStep` days (the range's days over 30,
+  rounded up), the last one today, each covering the `trendWindow` days up
+  to it (7, or the step if longer, so no build falls between points). 30
+  days give a point a day over 7 days, like the charts; 365 give 29 points
+  of 13 days. Every job of the answer has every point, empty where it had no
+  builds. The records are read from the first point's window.
+- **`failures`** are the jobs' tasks that stopped the most builds in the
+  range: failed and timed out builds by job and `failedTask` (empty when a
+  build failed outside a main task), the most first, then the newest, at
+  most 10 (`maxAnalyticsFailures`), each with its newest build.
+- **Job limits**: each job has `concurrency` from its entry in the jobs
+  bucket (`putJobLimit` in `RegisterJob`, which the jobs list reads too),
+  and the answer has `slots`, the concurrent builds of the settings, so a
+  job's wait can be read against what limits it.
+- **Deleted jobs**: stats outlive jobs, so each job says whether its file
+  still `exists` (it is in the jobs bucket), and `existing=true` counts only
+  the builds of jobs that exist, in every total. Without it the answer
+  includes deleted jobs, as before, for API and MCP clients.
 - **`failing`**, in each job of the answer, is set when the job's last
   build that wasn't aborted failed or timed out; aborted builds don't end
   the streak. The page doesn't show it: with deleted and test jobs, whose
@@ -78,12 +110,25 @@ last one today:
   is older than the range by more than `statsOrderSlack` (2 days), since a
   build may wait in the queue and backfilled records are ordered by start.
 
-The page keeps the range, job and trigger in the address. The jobs table's
-own filter only hides rows whose name lacks one of the typed words: it
-fetches nothing, isn't kept in the address, and the build time shares stay
-those of all jobs. The duration chart shows one job: the one filtered to,
-the one picked in the chart, or the one with the most build time, since
-jobs of seconds and of hours make a median of all of them say little.
+The page keeps every choice in the address, so a reload or a shared link
+shows the same page: `days`, `job`, `trigger`, `deleted` (builds of deleted
+jobs count; otherwise the page sends `existing=true`), `chart` (the job of
+the Speed charts), and the jobs table's `sort` and `search`. The table's
+search only hides rows whose name lacks one of the typed words: it fetches
+nothing, and the build time shares stay those of all jobs. The Speed charts
+show one job, from a request of their own: the one filtered to, the one
+picked, or the one with the most build time, since jobs of seconds and of
+hours make a median of all of them say little. The jobs table gives every
+job's duration on one screen instead: the median and p95, a sparkline of
+`trend` (a click shows the job in the charts), the change against the
+period before, and the p95 wait next to the job's limit.
+
+The page is in sections: tiles (builds, success rate, median duration, p95
+queue wait, each with its change and a sparkline from zero), builds per
+day, Reliability (success rate and where builds fail), Speed, Jobs, and
+Activity (when builds start, who starts them, and the people and API keys).
+A change is shown only if both periods have at least 5 measures
+(`MIN_COMPARED`), so it isn't that of two builds.
 
 ## Job insights
 
@@ -179,6 +224,38 @@ its size on a phone. Colours are in `assets/charts.css`; failures are also
 hatched, outcome strips also use height (short finished, full failed), and
 every chart has a legend and a tooltip per mark (`<title>`), so colour
 never carries meaning alone.
+
+The three pages share their parts:
+
+- **`StatTile`**: a measure, a line under it, its change (`DeltaChip`) and
+  a `SparkLine`. Sparklines start at zero unless given `min`, so a change
+  of two seconds doesn't look like a cliff.
+- **`DeltaChip`**: a change as "▲ 12%" or "▼ 2.1 pts", green or red by
+  whether the measure is better higher, with the arrow and the words
+  carrying the meaning too.
+- **`BarList`**: ranked rows, the name and the count on one line, a line
+  under it (an API key's ID and creator, a failure's job), and the bar
+  across the row. The rows share one grid, so counts line up and never
+  wrap. A name gets the row's width, so a long API key name stays whole;
+  `limit` shows that many rows and a "Show all" button. Its `bar` slot
+  takes another bar, such as `OutcomeBar`'s outcomes.
+- **`charts.css`** also holds the pages' layout under `.analytics-page`:
+  `section`, `section-title`, `card`, `tiles` and `pair`. Cards are BeerCSS
+  `article`s with `padding no-margin`: BeerCSS drops a card's padding when
+  a child has a margin class, and adds a top margin to an `article` that
+  follows another element.
+
+Every choice is in the address (`queryState.js`): a page lists its fields
+with a key, a default and a parser, reads them in `created`, and writes
+them with `router.replace` when one changes, leaving defaults out. Vue
+Router keeps the component when only the query changes (the top bar's
+Analytics link, the tabs, Back), so each page also reads it again in its
+own `beforeRouteUpdate`: Vue Router reads that guard on the component
+only, not from a mixin. Pages watch their fetch parameters from `mounted`,
+after the first read, so a page fetches once when it opens. The API usage
+page keeps `days`, `via`, `who`, and each table's sort and search
+(`routesSort`, `routesSearch`, `toolsSort`, `toolsSearch`); job insights
+keep `builds` and the parameter shown (`param`).
 
 The builds' pages subscribe to `build:update:` and fetch again, at most every few
 seconds, when a build ends (final status and a duration), and when the
