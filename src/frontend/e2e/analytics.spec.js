@@ -170,6 +170,15 @@ test("the filters stay in the address", async ({ page, wake }) => {
     await expect(page).toHaveURL(/trigger=interval/);
     // The build was started with the password, not the schedule
     await expect(page.getByTestId("analytics-empty")).toBeVisible();
+
+    // The top bar's Analytics opens the page without filters, although the
+    // page stays the same
+    await page.getByTestId("nav-analytics").click();
+    await expect(page).toHaveURL("/analytics");
+    await expect(page.getByTestId("range-30")).toHaveClass(/active/);
+    await expect(page.getByTestId("job-filter")).toHaveValue("All jobs");
+    await expect(page.getByTestId("trigger-filter")).toHaveValue("Anyone");
+    await expect(page.getByTestId("status-bar")).toHaveCount(30);
 });
 
 test("analytics update when a build ends", async ({ page, wake }) => {

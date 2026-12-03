@@ -92,6 +92,11 @@ test("API usage shows a key's requests and MCP tool calls by route and tool", as
     await expect(page.getByTestId("tile-requests").getByTestId("tile-value")).toHaveText("2");
     await expect(page.getByTestId("interface")).toHaveCount(2);
 
+    // The tab opens the page without filters, although the page stays the same
+    await page.getByTestId("analytics-usage-tab").click();
+    await expect(page).toHaveURL("/analytics/usage");
+    await expect(page.getByTestId("via-filter")).toHaveValue("All");
+
     await page.getByTestId("analytics-builds-tab").click();
     await expect(page).toHaveURL("/analytics");
     await expect(page.getByTestId("analytics-builds-tab")).toHaveClass(/active/);

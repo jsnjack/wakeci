@@ -216,6 +216,11 @@ const PEOPLE_SHOWN = 10;
 
 export default {
     components: { AnalyticsTabs, OutcomeBar, SearchSelect, SparkLine, StatusBarsChart, StatusLegend, UsageTable },
+    // The page stays when only the address's query changes, as when the API
+    // usage tab is clicked on a filtered page; the filters follow it
+    beforeRouteUpdate(to) {
+        this.readQuery(to.query);
+    },
     data() {
         return {
             ranges: RANGES,
@@ -314,19 +319,21 @@ export default {
     },
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "Analytics");
-        const query = this.$route.query;
-        const days = Number(query.days);
-        if (RANGES.includes(days)) {
-            this.days = days;
-        }
-        this.via = typeof query.via === "string" && VIAS[query.via] ? query.via : "";
-        this.who = typeof query.who === "string" ? query.who : "";
+        this.readQuery(this.$route.query);
         this.fetch();
     },
     methods: {
         barWidth,
         dayLabel,
         formatShare,
+        // readQuery sets the filters from the address; a missing or unknown
+        // value is the default
+        readQuery(query) {
+            const days = Number(query.days);
+            this.days = RANGES.includes(days) ? days : 30;
+            this.via = typeof query.via === "string" && VIAS[query.via] ? query.via : "";
+            this.who = typeof query.who === "string" ? query.who : "";
+        },
         changed() {
             const query = {};
             if (this.days !== 30) {

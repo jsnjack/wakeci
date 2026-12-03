@@ -347,6 +347,11 @@ const FINAL = new Set(STATUSES.map((s) => s.status));
 
 export default {
     components: { AnalyticsTabs, BandLegend, LineChart, OutcomeStrip, SearchSelect, SparkLine, StartsHeatmap, StatusBarsChart, StatusLegend },
+    // The page stays when only the address's query changes, as when the top
+    // bar's Analytics is clicked on a filtered page; the filters follow it
+    beforeRouteUpdate(to) {
+        this.readQuery(to.query);
+    },
     data() {
         return {
             ranges: RANGES,
@@ -567,13 +572,7 @@ export default {
     },
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "Analytics");
-        const query = this.$route.query;
-        const days = Number(query.days);
-        if (RANGES.includes(days)) {
-            this.days = days;
-        }
-        this.job = typeof query.job === "string" ? query.job : "";
-        this.trigger = typeof query.trigger === "string" && TRIGGERS[query.trigger] ? query.trigger : "";
+        this.readQuery(this.$route.query);
         this.fetch();
         this.fetchJobs();
         this.subscribe();
@@ -592,6 +591,14 @@ export default {
         axisDuration,
         formatDuration,
         formatRate,
+        // readQuery sets the filters from the address; a missing or unknown
+        // value is the default
+        readQuery(query) {
+            const days = Number(query.days);
+            this.days = RANGES.includes(days) ? days : 30;
+            this.job = typeof query.job === "string" ? query.job : "";
+            this.trigger = typeof query.trigger === "string" && TRIGGERS[query.trigger] ? query.trigger : "";
+        },
         changed() {
             const query = {};
             if (this.days !== 30) {
