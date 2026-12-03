@@ -395,7 +395,7 @@ func readJobInfo(tx *bolt.Tx) map[string]jobInfo {
 	for key, _ := c.First(); key != nil; key, _ = c.Next() {
 		var info jobInfo
 		if jb := b.Bucket(key); jb != nil {
-			info.concurrency = jobLimit(jb)
+			info.concurrency = jobConcurrency(jb)
 		}
 		jobs[string(key)] = info
 	}

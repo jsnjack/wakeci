@@ -90,7 +90,7 @@ last one today:
   of 13 days. Every job of the answer has every point, empty where it had no
   builds. The records are read from the first point's window.
 - **`concurrency`**: each job has the `concurrency` of its job file, from
-  its entry in the jobs bucket (`putJobLimit` in `RegisterJob`, which
+  its entry in the jobs bucket (`putJobConcurrency` in `RegisterJob`, which
   the jobs list reads too), 0 if not set, so a job's wait can be read
   against it.
 - **Deleted jobs**: stats outlive jobs, so each job says whether its file
