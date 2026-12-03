@@ -95,6 +95,39 @@ test("the jobs table's build time bars line up whatever the time", async ({ page
     expect(Math.max(...lefts) - Math.min(...lefts)).toBeLessThan(1);
 });
 
+test("the jobs table marks low success rates", async ({ page, wake }) => {
+    const tag = randomUUID().slice(0, 8);
+    const rates = { good: 0.97, edge: 0.896, warn: 0.85, bad: 0.6 };
+    const names = {};
+    for (const key of Object.keys(rates)) {
+        names[key] = await wake.createJob("tasks:\n  - name: hi\n    run: echo hi\n", `rate-${tag}-${key}`);
+        const id = await wake.runJob(names[key]);
+        await wake.waitForBuild(id);
+        await waitForEnd(page, id);
+    }
+    await page.route("**/api/analytics/?*", async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        for (const job of json.jobs) {
+            const key = Object.keys(names).find((k) => names[k] === job.name);
+            if (key) {
+                job.successRate = rates[key];
+            }
+        }
+        await route.fulfill({ response, json });
+    });
+
+    await page.goto(`/analytics?search=${tag}`);
+    const rate = (key) => page.getByTestId(`job-row-${names[key]}`).getByTestId("job-success").locator(".rate");
+    await expect(rate("good")).toHaveText("97%");
+    await expect(rate("good")).not.toHaveAttribute("data-cy-tone", /.+/);
+    // 89.6% shows as 90%, so it stays plain like the number says
+    await expect(rate("edge")).toHaveText("90%");
+    await expect(rate("edge")).not.toHaveAttribute("data-cy-tone", /.+/);
+    await expect(rate("warn")).toHaveAttribute("data-cy-tone", "warn");
+    await expect(rate("bad")).toHaveAttribute("data-cy-tone", "bad");
+});
+
 test("analytics filter the jobs table by name", async ({ page, wake }) => {
     const tag = randomUUID().slice(0, 8);
     const deploy = await wake.createJob(`tasks:\n  - name: ok\n    run: "true"\n`, `deploy-${tag}`);

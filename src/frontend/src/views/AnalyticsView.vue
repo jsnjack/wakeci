@@ -253,7 +253,12 @@
                                         class="right-align nowrap"
                                         data-cy="job-success"
                                     >
-                                        {{ formatRate(row.successRate) }}
+                                        <span
+                                            class="rate"
+                                            :class="rateTone(row.successRate)"
+                                            :data-cy-tone="rateTone(row.successRate) || null"
+                                            >{{ formatRate(row.successRate) }}</span
+                                        >
                                     </td>
                                     <td class="right-align nowrap">{{ row.builds.toLocaleString() }}</td>
                                     <td
@@ -446,13 +451,23 @@ const PEOPLE_SHOWN = 5;
 // How many measures a period needs before the page compares it with the
 // period before, so a change isn't that of two builds
 const MIN_COMPARED = 5;
+// Success rates under these, in whole percents as shown, get an amber or a
+// red pill, so the jobs that need attention stand out and the rest stay plain
+const RATE_WARN = 90;
+const RATE_BAD = 75;
 // The icon of who started builds, by the kind of trigger
 const PERSON_ICONS = { apikey: "key", sso: "person", password: "person", build: "account_circle" };
 
 const COLUMNS = [
     { key: "name", label: "Job", sort: true },
     { key: "recent", label: "Last builds" },
-    { key: "successRate", label: "Success", numeric: true, sort: true },
+    {
+        key: "successRate",
+        label: "Success",
+        numeric: true,
+        sort: true,
+        tip: "Finished builds among finished, failed and timed out ones; amber under 90%, red under 75%",
+    },
     { key: "builds", label: "Builds", numeric: true, sort: true },
     { key: "p50", label: "Duration", numeric: true, sort: true, tip: "Median of successful builds, and their 95th percentile" },
     { key: "trend", label: "Trend", tip: "Median duration over these days; click to see the job in the charts" },
@@ -899,6 +914,16 @@ export default {
             }
             this.$refs.speed?.scrollIntoView({ behavior: "smooth", block: "start" });
         },
+        rateTone(rate) {
+            if (rate === null || rate === undefined) {
+                return "";
+            }
+            const percent = Math.round(rate * 100);
+            if (percent < RATE_BAD) {
+                return "bad";
+            }
+            return percent < RATE_WARN ? "warn" : "";
+        },
         lastStarted(job) {
             for (let i = job.recent.length - 1; i >= 0; i--) {
                 if (!isZeroTime(job.recent[i].startedAt)) {
@@ -1036,6 +1061,25 @@ th.sortable {
 }
 .nowrap {
     white-space: nowrap;
+}
+/* Every rate has the pill's padding, so the plain ones line up with those
+   in a pill */
+.rate {
+    display: inline-block;
+    padding: 0 0.45em;
+    border-radius: var(--radius-control);
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+}
+.rate.warn {
+    color: color-mix(in srgb, var(--chart-4) 55%, var(--on-surface));
+    background: color-mix(in srgb, var(--chart-4) 18%, transparent);
+    font-weight: 500;
+}
+.rate.bad {
+    color: var(--error);
+    background: color-mix(in srgb, var(--error) 12%, transparent);
+    font-weight: 500;
 }
 .muted {
     color: var(--on-surface-variant);

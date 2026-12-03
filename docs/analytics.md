@@ -118,7 +118,9 @@ hours make a median of all of them say little. The jobs table gives every
 job's duration on one screen instead: the median and p95, a sparkline of
 `trend` (a click shows the job in the charts), the change against the
 period before, and the p95 wait with the job's `concurrency` under it,
-if set.
+if set. A success rate under 90% gets an amber pill, under 75% a red
+one (`RATE_WARN`, `RATE_BAD`, on the whole percent shown), so the jobs
+that need attention stand out and the rest stay plain.
 
 The page is in sections: tiles (builds, success rate, median duration, p95
 queue wait, each with its change and a sparkline from zero), builds per
