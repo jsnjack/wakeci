@@ -91,44 +91,17 @@
 
             <section class="section no-margin">
                 <h2 class="section-title">Reliability</h2>
-                <div class="pair">
-                    <article class="border no-elevate padding no-margin card">
-                        <h6 class="small no-margin">Success rate, 7-day rolling</h6>
-                        <LineChart
-                            :points="ratePoints"
-                            :min="rateMin"
-                            :max="1"
-                            :format="(v) => formatRate(v)"
-                            :height="sideBySide ? RATE_CHART_HEIGHT : undefined"
-                            label="Success rate per day, over the 7 days up to it"
-                        />
-                        <p class="chart-note no-margin">Share of builds that succeeded. Aborted builds don't count.</p>
-                    </article>
-                    <article
-                        class="border no-elevate padding no-margin card"
-                        data-cy="failures"
-                    >
-                        <h6 class="small no-margin">Where builds fail</h6>
-                        <BarList
-                            v-if="failureItems.length"
-                            :items="failureItems"
-                            :limit="FAILURES_SHOWN"
-                            bar-class="s-failed"
-                        />
-                        <p
-                            v-else
-                            class="chart-note no-margin"
-                        >
-                            No build failed in these days.
-                        </p>
-                        <p
-                            v-if="failureItems.length"
-                            class="chart-note no-margin"
-                        >
-                            The task that stopped failed and timed-out builds, and when it last did. Click one to open that build.
-                        </p>
-                    </article>
-                </div>
+                <article class="border no-elevate padding no-margin card">
+                    <h6 class="small no-margin">Success rate, 7-day rolling</h6>
+                    <LineChart
+                        :points="ratePoints"
+                        :min="rateMin"
+                        :max="1"
+                        :format="(v) => formatRate(v)"
+                        label="Success rate per day, over the 7 days up to it"
+                    />
+                    <p class="chart-note no-margin">Share of builds that succeeded. Aborted builds don't count.</p>
+                </article>
             </section>
 
             <section
@@ -159,13 +132,6 @@
                             @update:model-value="chartJob = $event"
                         />
                     </div>
-                    <p
-                        v-if="chartRow"
-                        class="chart-note no-margin"
-                        data-cy="chart-limit"
-                    >
-                        {{ limitSentence(chartRow) }}
-                    </p>
                     <div class="pair">
                         <div class="chart-column">
                             <div class="chart-title">Duration, 7-day rolling</div>
@@ -347,11 +313,11 @@
                                     >
                                         <div>{{ row.wait.count ? formatDuration(row.wait.p95) : "—" }}</div>
                                         <div
+                                            v-if="row.concurrency > 0"
                                             class="cell-meta"
-                                            :title="limitSentence(row)"
-                                            data-cy="job-limit"
+                                            data-cy="job-concurrency"
                                         >
-                                            {{ limitText(row) }}
+                                            concurrency: {{ row.concurrency }}
                                         </div>
                                     </td>
                                     <td
@@ -380,7 +346,7 @@
                     <p class="chart-note no-margin">
                         Last builds: a short bar finished, a full one failed or timed out; click one to open it. Trend: the median duration over these days,
                         with the 95th percentile as a band; click it to see the job in the charts above. Change: the median against the {{ days }} days before.
-                        Wait: the 95th percentile of the queue wait, and the job's limit. Build time: the job's share of all jobs.
+                        Wait: the 95th percentile of the queue wait, and the job's concurrency if set. Build time: the job's share of all jobs.
                     </p>
                 </article>
             </section>
@@ -477,14 +443,6 @@ import vuex from "vuex";
 const RANGES = [7, 30, 90, 365];
 const FINAL = new Set(STATUSES.map((s) => s.status));
 const PEOPLE_SHOWN = 5;
-// How many of the tasks where builds fail the list shows before "Show all"
-const FAILURES_SHOWN = 5;
-// As tall as that list of five beside it, so the cards end together; one
-// above the other they keep the usual height
-const RATE_CHART_HEIGHT = 300;
-// The width at which .pair puts two cards of at least 26rem side by side,
-// the page's padding included
-const SIDE_BY_SIDE = "(min-width: 58rem)";
 // How many measures a period needs before the page compares it with the
 // period before, so a change isn't that of two builds
 const MIN_COMPARED = 5;
@@ -499,7 +457,7 @@ const COLUMNS = [
     { key: "p50", label: "Duration", numeric: true, sort: true, tip: "Median of successful builds, and their 95th percentile" },
     { key: "trend", label: "Trend", tip: "Median duration over these days; click to see the job in the charts" },
     { key: "change", label: "Change", numeric: true, sort: true, tip: "Median duration against the period before" },
-    { key: "wait", label: "Wait", numeric: true, sort: true, tip: "95th percentile of the queue wait, and the job's limit" },
+    { key: "wait", label: "Wait", numeric: true, sort: true, tip: "95th percentile of the queue wait, and the job's concurrency if set" },
     { key: "buildTime", label: "Build time", numeric: true, sort: true, tip: "Total time the job's builds ran, failed ones included" },
     { key: "last", label: "Last build", sort: true },
 ];
@@ -540,8 +498,6 @@ export default {
             ranges: RANGES,
             columns: COLUMNS,
             PEOPLE_SHOWN,
-            FAILURES_SHOWN,
-            RATE_CHART_HEIGHT,
             MIN_COMPARED,
             days: 30,
             job: "",
@@ -557,7 +513,6 @@ export default {
             // Words the jobs table's names must all contain
             jobSearch: "",
             jobNames: [],
-            sideBySide: false,
             data: null,
             loading: false,
             subscription: "build:update:",
@@ -665,19 +620,6 @@ export default {
             }
             return Math.max(0, Math.min(0.9, Math.floor((Math.min(...rates) - 0.05) * 10) / 10));
         },
-        failureItems() {
-            return (this.data.failures || []).map((f) => ({
-                key: `${f.job}\n${f.task}`,
-                label: f.task || "outside a task",
-                meta: f.job,
-                value: f.failures,
-                text: plural(f.failures, "failure"),
-                share: ago(f.last.startedAt),
-                to: { name: "build", params: { id: f.last.id } },
-                tip: `${f.job} › ${f.task || "outside a task"}: ${plural(f.failures, "failed build")}, the last #${f.last.id} ${ago(f.last.startedAt)}`,
-                cy: "failure",
-            }));
-        },
         jobOptions() {
             return [{ value: "", label: "All jobs" }, ...this.jobNames.map((name) => ({ value: name, label: name }))];
         },
@@ -701,9 +643,6 @@ export default {
                 return this.chartJob;
             }
             return this.jobsByBuildTime.length ? this.jobsByBuildTime[0].name : "";
-        },
-        chartRow() {
-            return this.data.jobs.find((j) => j.name === this.chartTarget) || null;
         },
         chartDays() {
             if (this.job) {
@@ -831,10 +770,6 @@ export default {
     },
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "Analytics");
-        this.sideBySideQuery = window.matchMedia(SIDE_BY_SIDE);
-        this.sideBySide = this.sideBySideQuery.matches;
-        this.onSideBySide = (event) => (this.sideBySide = event.matches);
-        this.sideBySideQuery.addEventListener("change", this.onSideBySide);
         this.fetch();
         this.fetchJobs();
         // After the first fetch, which already has the address's filters
@@ -844,7 +779,6 @@ export default {
         this.emitter.on(this.subscription, this.onBuildUpdate);
     },
     unmounted() {
-        this.sideBySideQuery.removeEventListener("change", this.onSideBySide);
         this.refresh.cancel();
         this.emitter.off(this.subscription, this.onBuildUpdate);
         this.$store.commit("WS_SEND", { type: "in:unsubscribe", data: { to: [this.subscription] } });
@@ -964,20 +898,6 @@ export default {
                 this.chartJob = name;
             }
             this.$refs.speed?.scrollIntoView({ behavior: "smooth", block: "start" });
-        },
-        // limitText names the job's limit briefly, for the jobs table
-        limitText(job) {
-            if (job.concurrency > 0) {
-                return `limit ${job.concurrency}`;
-            }
-            return "no limit";
-        },
-        limitSentence(job) {
-            const slots = this.data.slots ? `${plural(this.data.slots, "build")} of all jobs` : "the builds of all jobs";
-            if (job.concurrency > 0) {
-                return `At most ${plural(job.concurrency, "build")} of ${job.name} run at once (concurrency), within the ${slots} that may run at once (Settings).`;
-            }
-            return `${job.name} has no limit of its own: its builds wait only while ${slots} run (concurrent builds in Settings).`;
         },
         lastStarted(job) {
             for (let i = job.recent.length - 1; i >= 0; i--) {

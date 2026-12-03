@@ -20,7 +20,7 @@ const formBody = (fields) => {
 const contractJob = (id) => `desc: contract ${id}
 params:
   - TARGET: staging
-# A limit no test reaches, so the answers have it
+# A concurrency no test reaches, so the answers have it
 concurrency: 10
 artifacts:
   - artifacts/**

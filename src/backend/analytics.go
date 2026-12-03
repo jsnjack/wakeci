@@ -32,8 +32,6 @@ const (
 	recentOutcomes = 20
 	// maxAnalyticsPeople is how many people and keys the admin sees
 	maxAnalyticsPeople = 20
-	// maxAnalyticsFailures is how many jobs' tasks the failures list
-	maxAnalyticsFailures = 10
 	// maxTrendPoints is how many points a job's trend has at most
 	maxTrendPoints = 30
 	// statsOrderSlack is how much older than the range a record may be and
@@ -111,16 +109,10 @@ type AnalyticsData struct {
 	// in those days; zero if wakeci has no stats of all of them
 	PreviousDuration Percentiles `json:"previousDuration"`
 	PreviousWait     Percentiles `json:"previousWait"`
-	// Slots is how many builds may run at once (concurrent builds in the
-	// settings)
-	Slots int `json:"slots"`
 	// TrendStep is how many days are between the points of a job's trend,
 	// and TrendWindow how many days up to its day each point covers
 	TrendStep   int `json:"trendStep"`
 	TrendWindow int `json:"trendWindow"`
-	// Failures are the jobs' tasks that stopped the most builds in the
-	// range, at most 10, the most first
-	Failures []TaskFailures `json:"failures"`
 	// ByDay has every day of the range, oldest first
 	ByDay []AnalyticsDay `json:"byDay"`
 	// Starts counts the builds that started in the range by weekday, Monday
@@ -217,17 +209,6 @@ type JobPoint struct {
 	Day      string      `json:"day"`
 	Duration Percentiles `json:"duration"`
 	Wait     Percentiles `json:"wait"`
-}
-
-// TaskFailures is how many builds of a job a task stopped in the range
-type TaskFailures struct {
-	Job string `json:"job"`
-	// Task is the main task that failed or timed out, empty for builds that
-	// failed outside one
-	Task     string `json:"task"`
-	Failures int    `json:"failures"`
-	// Last is the newest of those builds
-	Last BuildOutcome `json:"last"`
 }
 
 // BuildOutcome is a build's result
@@ -441,7 +422,6 @@ func computeAnalytics(records []*buildStats, q analyticsQuery, now, since time.T
 		Jobs:        []JobAnalytics{},
 		TrendStep:   r.trendStep,
 		TrendWindow: r.trendWindow,
-		Failures:    []TaskFailures{},
 	}
 	if !since.IsZero() {
 		data.Since = &since
@@ -550,23 +530,8 @@ func computeAnalytics(records []*buildStats, q analyticsQuery, now, since time.T
 	type personKey struct{ kind, user, apiKey string }
 	people := map[personKey]int{}
 	jobs := map[string]*jobAccumulator{}
-	type failureKey struct{ job, task string }
-	failures := map[failureKey]*TaskFailures{}
-	// Where each one's last failure is in inRange, to put newer ones first
-	lastFailure := map[failureKey]int{}
-	for i, s := range inRange {
+	for _, s := range inRange {
 		data.Totals.add(s.Status)
-		if s.Status == StatusFailed || s.Status == StatusTimedOut {
-			key := failureKey{s.Job, s.FailedTask}
-			f := failures[key]
-			if f == nil {
-				f = &TaskFailures{Job: s.Job, Task: s.FailedTask}
-				failures[key] = f
-			}
-			f.Failures++
-			f.Last = outcomeOf(s)
-			lastFailure[key] = i
-		}
 		job := jobs[s.Job]
 		if job == nil {
 			job = &jobAccumulator{JobAnalytics: JobAnalytics{Name: s.Job}}
@@ -614,17 +579,6 @@ func computeAnalytics(records []*buildStats, q analyticsQuery, now, since time.T
 	})
 	if len(data.People) > maxAnalyticsPeople {
 		data.People = data.People[:maxAnalyticsPeople]
-	}
-
-	keys := make([]failureKey, 0, len(failures))
-	for key := range failures {
-		keys = append(keys, key)
-	}
-	slices.SortFunc(keys, func(a, b failureKey) int {
-		return cmp.Or(cmp.Compare(failures[b].Failures, failures[a].Failures), cmp.Compare(lastFailure[b], lastFailure[a]))
-	})
-	for _, key := range keys[:min(len(keys), maxAnalyticsFailures)] {
-		data.Failures = append(data.Failures, *failures[key])
 	}
 
 	for _, job := range jobs {
@@ -753,7 +707,7 @@ func addKeyNames(tx *bolt.Tx, people []PersonCount) {
 
 // HandleAnalytics returns what the analytics page shows
 // @Summary      Analytics of builds over a range of days
-// @Description  Builds by day and status, success rate, duration and queue wait (from queued until the build got a slot), when builds start, who starts them, the tasks that stopped the most builds, and each job's numbers: its trend of duration and wait, its concurrency limit, whether its file still exists, and whether it is failing now. Duration and wait are also given for as many days before the range. Only the jobs the caller may read count. Days are in the server's time zone; the success rate, duration and wait of each day cover the 7 days up to it. people (who started builds, by person and API key) is filled only with write or the admin password, which can read the database anyway. API key scope: read
+// @Description  Builds by day and status, success rate, duration and queue wait (from queued until the build got a slot), when builds start, who starts them, and each job's numbers: its trend of duration and wait, its concurrency, whether its file still exists, and whether it is failing now. Duration and wait are also given for as many days before the range. Only the jobs the caller may read count. Days are in the server's time zone; the success rate, duration and wait of each day cover the 7 days up to it. people (who started builds, by person and API key) is filled only with write or the admin password, which can read the database anyway. API key scope: read
 // @Tags         analytics
 // @Produce      json
 // @Param        days     query   integer   false  "How many days, the last one today, 1 to 365; 30 if not set"
@@ -784,11 +738,6 @@ func HandleAnalytics(w http.ResponseWriter, r *http.Request) {
 		records, since := readBuildStats(tx, rangeOf(q, now).earliest(), access)
 		data = computeAnalytics(records, q, now, since, withPeople, readJobInfo(tx))
 		addKeyNames(tx, data.People)
-		if gb := tx.Bucket(GlobalBucket); gb != nil {
-			if slots, err := ByteToInt(gb.Get([]byte("concurrentBuilds"))); err == nil {
-				data.Slots = slots
-			}
-		}
 		return nil
 	})
 	if err != nil {

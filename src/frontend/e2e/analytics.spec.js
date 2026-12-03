@@ -242,25 +242,22 @@ test("builds of deleted jobs count only when asked", async ({ page, wake }) => {
     await expect(page.getByTestId(`job-row-${kept}`).getByTestId("job-deleted")).toBeHidden();
 });
 
-test("the page shows a job's limit and where its builds fail", async ({ page, wake }) => {
-    const name = await wake.createJob("concurrency: 2\ntasks:\n  - name: compile\n    run: echo ok\n  - name: unit tests\n    run: exit 1\n");
-    const id = await wake.runJob(name);
-    await wake.waitForBuild(id, "failed");
-    await waitForEnd(page, id);
+test("the jobs table shows a job's concurrency, if set", async ({ page, wake }) => {
+    const tag = randomUUID().slice(0, 8);
+    const limited = await wake.createJob("concurrency: 2\ntasks:\n  - name: hi\n    run: echo hi\n", `concurrency-${tag}-limited`);
+    const free = await wake.createJob("tasks:\n  - name: hi\n    run: echo hi\n", `concurrency-${tag}-free`);
+    for (const name of [limited, free]) {
+        const id = await wake.runJob(name);
+        await wake.waitForBuild(id);
+        await waitForEnd(page, id);
+    }
 
-    await page.goto(`/analytics?job=${encodeURIComponent(name)}`);
-    const row = page.getByTestId(`job-row-${name}`);
-    await expect(row.getByTestId("job-limit")).toHaveText("limit 2");
+    await page.goto(`/analytics?search=${tag}`);
+    const row = page.getByTestId(`job-row-${limited}`);
+    await expect(row.getByTestId("job-concurrency")).toHaveText("concurrency: 2");
     await expect(row.getByTestId("job-wait")).toContainText(/<1s|\d+s/);
-    await expect(page.getByTestId("chart-limit")).toContainText(`At most 2 builds of ${name} run at once`);
-
-    const failure = page.getByTestId("failures").getByTestId("failure");
-    await expect(failure).toHaveCount(1);
-    await expect(failure).toContainText("unit tests");
-    await expect(failure).toContainText(name);
-    await expect(failure).toContainText("1 failure");
-    await failure.getByRole("link", { name: "unit tests" }).click();
-    await expect(page).toHaveURL(`/build/${id}`);
+    await expect(page.getByTestId(`job-row-${free}`).getByTestId("job-wait")).toBeVisible();
+    await expect(page.getByTestId(`job-row-${free}`).getByTestId("job-concurrency")).toHaveCount(0);
 });
 
 test("the jobs table shows how a job's duration went and changed", async ({ page, wake }) => {
@@ -300,27 +297,23 @@ test("long lists show the first rows, and all of them when asked", async ({ page
     const id = await wake.runJob(name);
     await wake.waitForBuild(id);
     await waitForEnd(page, id);
-    // More tasks where builds fail than a busy server's list shows at once
+    // More people than a busy server's list shows at once
     await page.route("**/api/analytics/?*", async (route) => {
         const response = await route.fetch();
         const json = await response.json();
-        json.failures = Array.from({ length: 7 }, (_, i) => ({
-            job: name,
-            task: `task ${i}`,
-            failures: 7 - i,
-            last: { id, startedAt: new Date().toISOString() },
-        }));
+        json.showsPeople = true;
+        json.people = Array.from({ length: 7 }, (_, i) => ({ kind: "sso", user: `person${i}@example.com`, builds: 7 - i }));
         await route.fulfill({ response, json });
     });
 
     await page.goto("/analytics");
-    const failures = page.getByTestId("failures");
-    await expect(failures.getByTestId("failure")).toHaveCount(5);
-    await failures.getByTestId("bar-more").click();
-    await expect(failures.getByTestId("failure")).toHaveCount(7);
-    await expect(failures.getByTestId("failure").last()).toContainText("task 6");
-    await failures.getByTestId("bar-more").click();
-    await expect(failures.getByTestId("failure")).toHaveCount(5);
+    const people = page.getByTestId("people");
+    await expect(people.getByTestId("trigger-person")).toHaveCount(5);
+    await people.getByTestId("bar-more").click();
+    await expect(people.getByTestId("trigger-person")).toHaveCount(7);
+    await expect(people.getByTestId("trigger-person").last()).toContainText("person6@example.com");
+    await people.getByTestId("bar-more").click();
+    await expect(people.getByTestId("trigger-person")).toHaveCount(5);
 });
 
 test("analytics update when a build ends", async ({ page, wake }) => {

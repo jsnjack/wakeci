@@ -89,14 +89,10 @@ last one today:
   days give a point a day over 7 days, like the charts; 365 give 29 points
   of 13 days. Every job of the answer has every point, empty where it had no
   builds. The records are read from the first point's window.
-- **`failures`** are the jobs' tasks that stopped the most builds in the
-  range: failed and timed out builds by job and `failedTask` (empty when a
-  build failed outside a main task), the most first, then the newest, at
-  most 10 (`maxAnalyticsFailures`), each with its newest build.
-- **Job limits**: each job has `concurrency` from its entry in the jobs
-  bucket (`putJobLimit` in `RegisterJob`, which the jobs list reads too),
-  and the answer has `slots`, the concurrent builds of the settings, so a
-  job's wait can be read against what limits it.
+- **`concurrency`**: each job has the `concurrency` of its job file, from
+  its entry in the jobs bucket (`putJobLimit` in `RegisterJob`, which
+  the jobs list reads too), 0 if not set, so a job's wait can be read
+  against it.
 - **Deleted jobs**: stats outlive jobs, so each job says whether its file
   still `exists` (it is in the jobs bucket), and `existing=true` counts only
   the builds of jobs that exist, in every total. Without it the answer
@@ -121,11 +117,12 @@ picked, or the one with the most build time, since jobs of seconds and of
 hours make a median of all of them say little. The jobs table gives every
 job's duration on one screen instead: the median and p95, a sparkline of
 `trend` (a click shows the job in the charts), the change against the
-period before, and the p95 wait next to the job's limit.
+period before, and the p95 wait with the job's `concurrency` under it,
+if set.
 
 The page is in sections: tiles (builds, success rate, median duration, p95
 queue wait, each with its change and a sparkline from zero), builds per
-day, Reliability (success rate and where builds fail), Speed, Jobs, and
+day, Reliability (success rate), Speed, Jobs, and
 Activity (when builds start, who starts them, and the people and API keys).
 A change is shown only if both periods have at least 5 measures
 (`MIN_COMPARED`), so it isn't that of two builds.
@@ -234,7 +231,7 @@ The three pages share their parts:
   whether the measure is better higher, with the arrow and the words
   carrying the meaning too.
 - **`BarList`**: ranked rows, the name and the count on one line, a line
-  under it (an API key's ID and creator, a failure's job), and the bar
+  under it (an API key's ID and creator), and the bar
   across the row. The rows share one grid, so counts line up and never
   wrap. A name gets the row's width, so a long API key name stays whole;
   `limit` shows that many rows and a "Show all" button. Its `bar` slot

@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -288,7 +287,7 @@ func TestAnalyticsAPI(t *testing.T) {
 		t.Errorf("API key: jobs %v", names)
 	}
 
-	// deploy gets a limit; nightly keeps its stats but is deleted
+	// deploy has a concurrency; nightly keeps its stats but is deleted
 	deployFile := Config.JobDir + "deploy" + Config.jobsExt
 	if err := os.WriteFile(deployFile, []byte("concurrency: 3\ntasks: []\n"), 0644); err != nil {
 		t.Fatal(err)
@@ -297,16 +296,13 @@ func TestAnalyticsAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := DB.Update(func(tx *bolt.Tx) error {
-		if err := tx.Bucket(JobsBucket).DeleteBucket([]byte("nightly")); err != nil {
-			return err
-		}
-		return tx.Bucket(GlobalBucket).Put([]byte("concurrentBuilds"), IntToByte(4))
+		return tx.Bucket(JobsBucket).DeleteBucket([]byte("nightly"))
 	}); err != nil {
 		t.Fatal(err)
 	}
 	all := get(t, adminRequest("GET", "/api/analytics/?days=30", nil))
-	if all.Slots != 4 || len(all.Jobs) != 2 {
-		t.Errorf("slots %d, jobs %v; want the 4 slots of the settings and both jobs", all.Slots, jobs(all))
+	if len(all.Jobs) != 2 {
+		t.Errorf("jobs %v, want both jobs", jobs(all))
 	}
 	for _, job := range all.Jobs {
 		if job.Exists != (job.Name == "deploy") {
@@ -437,58 +433,6 @@ func TestAnalyticsPreviousPeriod(t *testing.T) {
 	late := computeAnalytics(records, analyticsQuery{days: 7}, now, day(3), false, nil)
 	if late.PreviousDuration != (Percentiles{}) || late.PreviousWait != (Percentiles{}) || late.Jobs[0].PreviousDuration != (Percentiles{}) {
 		t.Errorf("with stats since Nov 3: %+v %+v %+v, want none", late.PreviousDuration, late.PreviousWait, late.Jobs[0].PreviousDuration)
-	}
-}
-
-// Failures group by job and task, the most first, then the newest; at most
-// ten
-func TestAnalyticsFailures(t *testing.T) {
-	now := time.Date(2026, 11, 12, 15, 0, 0, 0, time.UTC)
-	id := 0
-	build := func(job, task string, status ItemStatus) *buildStats {
-		id++
-		return &buildStats{ID: id, Job: job, Status: status, FailedTask: task, StartedAt: now.Add(time.Duration(id-100) * time.Minute), Ended: true}
-	}
-	var records []*buildStats
-	for range 3 {
-		records = append(records, build("a", "Test", StatusFailed))
-	}
-	records = append(records,
-		build("a", "Deploy", StatusTimedOut),
-		build("b", "", StatusFailed),
-		build("a", "Test", StatusAborted),
-	)
-	for range 3 {
-		records = append(records, build("b", "Lint", StatusFailed))
-	}
-	for i := range 10 {
-		records = append(records, build("c", "t"+strconv.Itoa(i), StatusFailed))
-	}
-	got := computeAnalytics(records, analyticsQuery{days: 1}, now, time.Time{}, false, nil).Failures
-	if len(got) != 10 {
-		t.Fatalf("%d failures, want 10", len(got))
-	}
-	if got[0].Job != "b" || got[0].Task != "Lint" || got[0].Failures != 3 || got[0].Last.ID != 9 {
-		t.Errorf("first = %+v, want b's Lint: as many as a's Test, newer", got[0])
-	}
-	if got[1].Job != "a" || got[1].Task != "Test" || got[1].Failures != 3 || got[1].Last.ID != 3 {
-		t.Errorf("second = %+v, want a's Test, the aborted build left out", got[1])
-	}
-	if got[2].Task != "t9" || got[9].Task != "t2" {
-		t.Errorf("then %s to %s, want the newest single failures t9 to t2", got[2].Task, got[9].Task)
-	}
-
-	a := computeAnalytics(records, analyticsQuery{days: 1, job: "a"}, now, time.Time{}, false, nil).Failures
-	want := []TaskFailures{{Job: "a", Task: "Test", Failures: 3, Last: outcomeOf(records[2])}, {Job: "a", Task: "Deploy", Failures: 1, Last: outcomeOf(records[3])}}
-	if !equalJSON(a, want) {
-		t.Errorf("job a's failures = %+v, want %+v", a, want)
-	}
-	b := computeAnalytics(records, analyticsQuery{days: 1, job: "b"}, now, time.Time{}, false, nil).Failures
-	if len(b) != 2 || b[1].Task != "" || b[1].Failures != 1 {
-		t.Errorf("job b's failures = %+v, want Lint, then the failure outside a task", b)
-	}
-	if none := computeAnalytics(nil, analyticsQuery{days: 1}, now, time.Time{}, false, nil); none.Failures == nil {
-		t.Error("failures = null without builds, want []")
 	}
 }
 
