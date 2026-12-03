@@ -93,6 +93,9 @@ type Build struct {
 	// started it, both for its stats. Guarded by mutex
 	queuedAt time.Time
 	trigger  buildTrigger
+	// takenAt is when the queue gave the build a slot (Start), for its
+	// stats; zero until then. Guarded by mutex
+	takenAt time.Time
 	// ended is set once the build's last tasks ran and Duration is final.
 	// Guarded by mutex
 	ended bool
@@ -245,6 +248,12 @@ func (b *Build) logAbort(scope *abortScope, bw *taskLogWriter, task *Task) {
 
 // Start starts execution of tasks in job
 func (b *Build) Start() {
+	// Before SetBuildStatus, which waits for the on_pending tasks: the wait
+	// in the queue ends here, not when they do. Set here rather than in
+	// Queue.Take, which would take b.mutex inside the queue's mutex
+	b.mutex.Lock()
+	b.takenAt = time.Now()
+	b.mutex.Unlock()
 	b.SetBuildStatus(StatusRunning)
 	for _, task := range b.Job.Tasks {
 		if task.Kind != KindMain {
@@ -910,6 +919,7 @@ func (b *Build) records() (data, queued, started, stats []byte, err error) {
 		Job:        b.Job.Name,
 		Status:     b.Status,
 		QueuedAt:   b.queuedAt,
+		TakenAt:    b.takenAt,
 		StartedAt:  b.StartedAt,
 		Duration:   b.Duration,
 		Ended:      b.ended,
@@ -943,7 +953,7 @@ func (b *Build) records() (data, queued, started, stats []byte, err error) {
 	// A build aborted while queued is pending until its on_pending tasks
 	// end, and has no record then
 	case b.Status != StatusPending && !b.ended:
-		record := startedBuild{queuedBuild: saved, Status: b.Status, StartedAt: b.StartedAt}
+		record := startedBuild{queuedBuild: saved, Status: b.Status, TakenAt: b.takenAt, StartedAt: b.StartedAt}
 		if b.failedTask != nil {
 			record.FailedTask = &b.failedTask.ID
 		}

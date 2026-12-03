@@ -167,8 +167,10 @@ type startedBuild struct {
 	queuedBuild
 	// Status is running, or the final status while the build's on_* and
 	// finally tasks run
-	Status    ItemStatus `json:"status"`
-	StartedAt time.Time  `json:"startedAt,omitzero"`
+	Status ItemStatus `json:"status"`
+	// TakenAt is when the queue gave the build a slot, for its stats
+	TakenAt   time.Time `json:"takenAt,omitzero"`
+	StartedAt time.Time `json:"startedAt,omitzero"`
 	// FailedTask is the ID of the main task that stopped the build
 	FailedTask *int `json:"failedTask,omitempty"`
 }
@@ -258,6 +260,7 @@ func restoreStartedBuild(id int, record []byte) (*Build, error) {
 	}
 	build.Status = saved.Status
 	build.StartedAt = saved.StartedAt
+	build.takenAt = saved.TakenAt
 	build.interrupted = true
 	switch {
 	case saved.FailedTask != nil:

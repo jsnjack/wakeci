@@ -122,8 +122,10 @@ func TestInterruptedBuildRunsItsHooks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateBuild: %v", err)
 	}
+	takenAt := time.Now().Add(-2 * time.Minute).Truncate(time.Second)
 	build.mutex.Lock()
 	build.Params[0]["TARGET"] = "custom"
+	build.takenAt = takenAt
 	build.mutex.Unlock()
 	interruptBuild(t, build, StatusRunning, []int{0}, 1, nil)
 	// The cut task wrote colours, so the log viewer shows its colour log
@@ -169,6 +171,10 @@ func TestInterruptedBuildRunsItsHooks(t *testing.T) {
 	}
 	if ids := startedRecordIDs(t); len(ids) != 0 {
 		t.Errorf("started records = %v, want none once the build ended", ids)
+	}
+	// Its stats keep when the queue gave it a slot before the restart
+	if got := readStats(t, build.ID); !got.TakenAt.Equal(takenAt) {
+		t.Errorf("stats taken at %v, want %v from before the restart", got.TakenAt, takenAt)
 	}
 	cutLog, err := os.ReadFile(build.taskLogPath(1))
 	if err != nil || !strings.HasPrefix(string(cutLog), "[ 1s] working\n") ||
