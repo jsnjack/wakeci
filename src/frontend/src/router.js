@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureType } from "vue-router";
 import { notify } from "@kyvg/vue3-notification";
 
-import { requireAdmin, requireAuth, requireUsageAccess } from "./auth";
+import { checkSession, requireAdmin, requireAuth, requireUsageAccess } from "./auth";
 import { store } from "./store/index";
 // Every full page load passes through /login while the session is checked,
 // so the login page is in the main chunk instead of one more request
@@ -113,6 +113,7 @@ const router = createRouter({
             path: "/help",
             name: "help",
             component: () => import("./views/HelpView.vue"),
+            beforeEnter: checkSession,
         },
     ],
 });
