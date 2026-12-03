@@ -1,5 +1,5 @@
 <template>
-    <div class="insights-page">
+    <div class="analytics-page insights-page">
         <div class="tabs left-align">
             <router-link
                 :to="{ name: 'jobEdit', params: { name } }"
@@ -69,22 +69,14 @@
                 >
             </article>
 
-            <div class="grid">
-                <article
+            <div class="tiles">
+                <StatTile
                     v-for="tile in tiles"
                     :key="tile.key"
-                    class="border no-elevate padding s6 l3"
+                    v-bind="tile"
+                    class="no-margin"
                     :data-cy="`insight-${tile.key}`"
-                >
-                    <div class="muted tile-label">{{ tile.label }}</div>
-                    <div
-                        class="tile-value"
-                        data-cy="tile-value"
-                    >
-                        {{ tile.value }}
-                    </div>
-                    <div class="muted tile-sub">{{ tile.sub }}</div>
-                </article>
+                />
             </div>
 
             <article class="border no-elevate padding chart-card">
@@ -124,7 +116,12 @@
                                 <th class="right-align">Skipped</th>
                                 <th class="right-align">Median</th>
                                 <th class="right-align">p95</th>
-                                <th class="right-align">Last 10 runs</th>
+                                <th
+                                    class="right-align"
+                                    title="Median of the last 10 finished runs against the runs before; needs 15"
+                                >
+                                    Change, last 10
+                                </th>
                             </tr>
                         </thead>
                         <tbody>
@@ -143,18 +140,34 @@
                                 <td class="right-align">{{ task.runs }}</td>
                                 <td
                                     class="right-align"
+                                    :class="{ muted: task.failed === 0, failed: task.failed > 0 }"
                                     data-cy="task-failed"
                                 >
                                     {{ task.failed }}
                                 </td>
-                                <td class="right-align">{{ task.skipped }}</td>
+                                <td
+                                    class="right-align"
+                                    :class="{ muted: task.skipped === 0 }"
+                                >
+                                    {{ task.skipped }}
+                                </td>
                                 <td class="right-align">{{ task.duration.count ? formatDuration(task.duration.p50) : "—" }}</td>
                                 <td class="right-align">{{ task.duration.count ? formatDuration(task.duration.p95) : "—" }}</td>
                                 <td
-                                    class="right-align nowrap"
-                                    :title="task.change === null ? 'Needs 15 finished runs' : 'Median of the last 10 finished runs against the runs before'"
+                                    class="right-align"
+                                    data-cy="task-change"
                                 >
-                                    {{ changeText(task.change) }}
+                                    <DeltaChip
+                                        v-if="task.change !== null"
+                                        :change="task.change"
+                                        tip="Median of the last 10 finished runs against the runs before"
+                                    />
+                                    <span
+                                        v-else
+                                        class="muted"
+                                        title="Needs 15 finished runs"
+                                        >—</span
+                                    >
                                 </td>
                             </tr>
                         </tbody>
@@ -168,17 +181,14 @@
                     data-cy="stopped-at"
                 >
                     <h6 class="small no-margin">Where failed builds stopped</h6>
-                    <div
-                        v-for="item in data.stoppedAt"
-                        :key="item.task"
-                        class="bar-row"
-                    >
-                        <span class="ellipsis">{{ item.task }}</span>
-                        <span class="bar"><span :style="{ width: percent(item.builds / failedBuilds) }"></span></span>
-                        <span class="muted right-align">{{ item.builds }} of {{ failedBuilds }}</span>
-                    </div>
+                    <BarList
+                        v-if="data.stoppedAt.length"
+                        :items="stoppedItems"
+                        :max="failedBuilds"
+                        bar-class="s-failed"
+                    />
                     <p
-                        v-if="!data.stoppedAt.length"
+                        v-else
                         class="chart-note"
                     >
                         None of these builds failed.
@@ -194,7 +204,10 @@
                             v-if="data.params.length > 1"
                             class="field label suffix border small round"
                         >
-                            <select v-model="paramName">
+                            <select
+                                v-model="shownParam"
+                                data-cy="param-pick"
+                            >
                                 <option
                                     v-for="p in data.params"
                                     :key="p.name"
@@ -209,14 +222,14 @@
                         <table class="small-text">
                             <thead>
                                 <tr>
-                                    <th>{{ param.name }}</th>
+                                    <th>{{ shownParamData.name }}</th>
                                     <th class="right-align">Builds</th>
                                     <th class="right-align">Success</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr
-                                    v-for="value in param.values"
+                                    v-for="value in shownParamData.values"
                                     :key="value.value"
                                 >
                                     <td class="ellipsis param-value">
@@ -256,8 +269,12 @@
 import "@/assets/charts.css";
 import { STATUSES, ago, formatDuration, formatRate } from "@/analytics";
 import BuildStatus from "@/components/BuildStatus.vue";
+import BarList from "@/components/charts/BarList.vue";
+import DeltaChip from "@/components/charts/DeltaChip.vue";
+import StatTile from "@/components/charts/StatTile.vue";
 import StatusLegend from "@/components/charts/StatusLegend.vue";
 import TaskBarsChart from "@/components/charts/TaskBarsChart.vue";
+import { oneOf, queryState, text } from "@/queryState";
 import axios from "axios";
 import debounce from "lodash/debounce";
 import vuex from "vuex";
@@ -268,7 +285,18 @@ const TASK_SERIES = 5;
 const FINAL = new Set(STATUSES.map((s) => s.status));
 
 export default {
-    components: { BuildStatus, StatusLegend, TaskBarsChart },
+    components: { BarList, BuildStatus, DeltaChip, StatTile, StatusLegend, TaskBarsChart },
+    // The builds counted and the parameter shown are in the address: a
+    // reload or a link shows the same view
+    mixins: [
+        queryState({
+            builds: { key: "builds", default: 40, parse: oneOf(COUNTS) },
+            paramName: { key: "param", default: "", parse: text },
+        }),
+    ],
+    beforeRouteUpdate(to) {
+        this.readQuery(to.query);
+    },
     props: {
         name: {
             type: String,
@@ -309,6 +337,8 @@ export default {
                     label: "Median duration",
                     value: d.duration.count ? formatDuration(d.duration.p50) : "—",
                     sub: d.duration.count ? `p95 ${formatDuration(d.duration.p95)} · successful builds` : "no successful builds",
+                    // Each finished build's duration, oldest first
+                    spark: d.duration.count > 1 ? d.builds.map((b) => (b.status === "finished" && b.duration > 0 ? b.duration : null)) : null,
                 },
             ];
         },
@@ -345,12 +375,29 @@ export default {
         failedBuilds() {
             return this.data.totals.failed + this.data.totals.timedOut;
         },
-        param() {
+        stoppedItems() {
+            return this.data.stoppedAt.map((item) => ({
+                key: item.task,
+                label: item.task,
+                value: item.builds,
+                text: `${item.builds} of ${this.failedBuilds}`,
+            }));
+        },
+        shownParamData() {
             return this.data.params.find((p) => p.name === this.paramName) || this.data.params[0];
+        },
+        // The select shows the parameter the table shows, the first until
+        // the user picks one
+        shownParam: {
+            get() {
+                return this.shownParamData?.name || "";
+            },
+            set(name) {
+                this.paramName = name === this.data.params[0]?.name ? "" : name;
+            },
         },
     },
     watch: {
-        builds: "fetch",
         name() {
             this.data = null;
             this.setPage();
@@ -370,11 +417,9 @@ export default {
     },
     mounted() {
         this.setPage();
-        const builds = Number(this.$route.query.builds);
-        if (COUNTS.includes(builds)) {
-            this.builds = builds;
-        }
         this.fetch();
+        // After the first fetch, which already has the address's count
+        this.$watch("builds", () => this.fetch());
         this.subscribe();
         this.emitter.on(this.subscription, this.onBuildUpdate);
     },
@@ -419,19 +464,6 @@ export default {
         seriesOf(name) {
             return this.series[name] || "series-other";
         },
-        percent(share) {
-            return `${Math.round((share || 0) * 100)}%`;
-        },
-        changeText(change) {
-            if (change === null) {
-                return "—";
-            }
-            const pct = Math.round(change * 100);
-            if (pct === 0) {
-                return "no change";
-            }
-            return `${pct > 0 ? "+" : "−"}${Math.abs(pct)}% ${pct > 0 ? "slower" : "faster"}`;
-        },
     },
 };
 </script>
@@ -447,20 +479,16 @@ export default {
     min-width: 0;
     white-space: normal;
 }
+/* Tinted, since it is the first thing to act on */
 .failing {
     gap: 0.75rem;
     align-items: center;
+    border-color: color-mix(in srgb, var(--error) 45%, var(--outline-variant));
+    background: color-mix(in srgb, var(--error) 8%, var(--surface-container-low));
 }
-.tile-label {
-    font-size: 0.85rem;
-}
-.tile-value {
-    font-size: 1.75rem;
+.failed {
+    color: var(--error);
     font-weight: 600;
-    line-height: 1.3;
-}
-.tile-sub {
-    font-size: 0.8rem;
 }
 .legend-swatch {
     display: inline-block;
@@ -469,25 +497,6 @@ export default {
     border-radius: 0.2rem;
     margin-right: 0.4rem;
     vertical-align: -0.05rem;
-}
-.bar-row {
-    display: grid;
-    grid-template-columns: minmax(6rem, 12rem) 1fr 5rem;
-    gap: 0.75rem;
-    align-items: center;
-    padding: 0.2rem 0;
-    font-size: 0.9rem;
-}
-.bar {
-    height: 0.6rem;
-    border-radius: 0.2rem;
-    background: var(--surface-container-highest);
-    overflow: hidden;
-}
-.bar > span {
-    display: block;
-    height: 100%;
-    background: var(--chart-1);
 }
 .table-scroll {
     overflow-x: auto;
@@ -505,11 +514,6 @@ export default {
 }
 .param-value {
     max-width: 16rem;
-}
-.insights-page {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
 }
 .insights-page > .grid {
     margin: 0;

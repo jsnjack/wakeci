@@ -1,7 +1,7 @@
 <template>
-    <span class="bar">
+    <span class="track">
         <span
-            class="stack"
+            class="parts"
             :style="{ width }"
         >
             <span
@@ -18,9 +18,11 @@
 <script>
 import { OUTCOMES } from "@/analytics";
 
-// OutcomeBar shows a count of requests as a bar split by outcome, failures
-// first like the stacks of StatusBarsChart, so they start at the same place
-// in every row. A part with any requests stays visible, however few
+// OutcomeBar shows a count of requests as a bar split by outcome: the
+// successful ones first, then the refused and failed ones as its end, so the
+// bar reads as one length with its failures at the tip. A part with any
+// requests stays visible, however few. The tooltip of its row names the
+// counts
 export default {
     props: {
         // The counts by outcome, as RequestOutcomes of the API
@@ -36,32 +38,34 @@ export default {
     },
     computed: {
         parts() {
-            return OUTCOMES.filter((outcome) => this.counts[outcome.key] > 0).map((outcome) => ({
-                key: outcome.key,
-                cls: outcome.cls,
-                count: this.counts[outcome.key],
-            }));
+            // OUTCOMES lists failures first, as StatusBarsChart stacks them
+            return [...OUTCOMES]
+                .reverse()
+                .filter((outcome) => this.counts[outcome.key] > 0)
+                .map((outcome) => ({ key: outcome.key, cls: outcome.cls, count: this.counts[outcome.key] }));
         },
     },
 };
 </script>
 
 <style scoped>
-.bar {
+.track {
     display: block;
-    height: 0.6rem;
-    border-radius: 0.2rem;
+    block-size: 6px;
+    border-radius: 4px;
     background: var(--surface-container-highest);
     overflow: hidden;
 }
-.stack {
+/* Not "stack", which is a layout class of the .ui scope (a column) */
+.parts {
     display: flex;
-    gap: 1px;
-    height: 100%;
+    block-size: 100%;
+    border-radius: 4px;
+    overflow: hidden;
 }
 /* flex-basis 0 makes the parts as wide as their counts */
-.stack > span {
+.parts > span {
     flex: 1 1 0;
-    min-width: 2px;
+    min-inline-size: 3px;
 }
 </style>

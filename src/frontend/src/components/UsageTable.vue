@@ -8,11 +8,12 @@
             >
                 <i>search</i>
                 <input
-                    v-model="search"
+                    :value="search"
                     type="search"
                     :aria-label="searchLabel"
                     :placeholder="searchLabel"
                     :data-cy="`${cy}-search`"
+                    @input="$emit('update:search', $event.target.value)"
                 />
             </div>
         </div>
@@ -27,12 +28,15 @@
                             class="sortable"
                             :title="column.title"
                             :aria-sort="sortKey === column.key ? (sortAsc ? 'ascending' : 'descending') : null"
+                            tabindex="0"
                             @click="sortBy(column.key)"
+                            @keydown.enter="sortBy(column.key)"
                         >
                             {{ column.label }}
                             <i
                                 v-if="sortKey === column.key"
                                 class="tiny"
+                                aria-hidden="true"
                                 >{{ sortAsc ? "arrow_upward" : "arrow_downward" }}</i
                             >
                         </th>
@@ -47,7 +51,11 @@
                         <td
                             v-for="column in columns"
                             :key="column.key"
-                            :class="{ 'right-align': column.numeric, nowrap: column.numeric }"
+                            :class="{
+                                'right-align': column.numeric,
+                                nowrap: column.numeric || column.nowrap,
+                                muted: column.numeric && column.value(row) === 0,
+                            }"
                         >
                             <code v-if="column.code && row[column.key]">{{ row[column.key] }}</code>
                             <template v-else>{{ column.format(row) }}</template>
@@ -70,9 +78,14 @@
 <script>
 import { formatLatency, formatRate } from "@/analytics";
 
+// The keys of the columns every table has, after its name columns; a page
+// that keeps the order in its address takes them with sortField
+export const USAGE_COLUMN_KEYS = ["count", "success", "refused", "clientError", "serverError", "p50", "p95", "max"];
+
 // UsageTable lists requests or MCP tool calls by what they went to, with
 // their outcomes and times, sortable by every column and filtered by the
-// words typed
+// words typed. The page holds the order and the words (v-model:sort,
+// v-model:search), so it can keep them in its address
 export default {
     props: {
         title: {
@@ -89,7 +102,7 @@ export default {
             type: Array,
             required: true,
         },
-        // The columns that name a row: { key, label, format, code }
+        // The columns that name a row: { key, label, format, code, nowrap }
         nameColumns: {
             type: Array,
             required: true,
@@ -107,15 +120,19 @@ export default {
             type: String,
             required: true,
         },
+        // A column key, "-" before it for descending; empty keeps the API's
+        // order, the most used first
+        sort: {
+            type: String,
+            default: "",
+        },
+        // Words the names must all contain
+        search: {
+            type: String,
+            default: "",
+        },
     },
-    data() {
-        return {
-            search: "",
-            // null keeps the API's order, the most used first
-            sortKey: null,
-            sortAsc: false,
-        };
-    },
+    emits: ["update:sort", "update:search"],
     computed: {
         columns() {
             const count = (row) => row[this.countKey];
@@ -180,14 +197,20 @@ export default {
                 },
             ];
         },
+        sortKey() {
+            return this.sort.replace(/^-/, "");
+        },
+        sortAsc() {
+            return !this.sort.startsWith("-");
+        },
         sortedRows() {
-            if (!this.sortKey) {
+            const column = this.columns.find((c) => c.key === this.sortKey);
+            if (!column) {
                 return this.rows;
             }
-            const { value } = this.columns.find((column) => column.key === this.sortKey);
             const sorted = [...this.rows].sort((a, b) => {
-                const x = value(a);
-                const y = value(b);
+                const x = column.value(a);
+                const y = column.value(b);
                 return typeof x === "string" ? x.localeCompare(y) : x - y;
             });
             return this.sortAsc ? sorted : sorted.reverse();
@@ -212,12 +235,14 @@ export default {
             return this.nameColumns.map((column) => column.format(row)).join("|");
         },
         sortBy(key) {
+            let sort;
             if (this.sortKey === key) {
-                this.sortAsc = !this.sortAsc;
+                sort = this.sortAsc ? `-${key}` : key;
             } else {
-                this.sortKey = key;
-                this.sortAsc = this.nameColumns.some((column) => column.key === key) || key === "success";
+                const ascending = this.nameColumns.some((column) => column.key === key) || key === "success";
+                sort = ascending ? key : `-${key}`;
             }
+            this.$emit("update:sort", sort);
         },
     },
 };

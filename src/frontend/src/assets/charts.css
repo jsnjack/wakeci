@@ -163,3 +163,86 @@ body.dark {
   font-size: 0.8rem;
   margin: 0.25rem 0 0;
 }
+
+/* -- The analytics pages: AnalyticsView, UsageView, JobInsightsView ----- */
+
+/* The spacing, type and corners their components (StatTile, BarList,
+   DeltaChip) use, which BeerCSS doesn't name */
+.analytics-page {
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --radius-container: 12px;
+  --radius-control: 8px;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+/* Sections of a page under small headings, such as Reliability and Speed */
+.analytics-page .section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.analytics-page .section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.analytics-page .section-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 2rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+
+/* Tiles share a row, however many fit: two on a phone */
+.analytics-page .tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+/* Two cards side by side where both fit, else one above the other */
+.analytics-page .pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+/* On BeerCSS's article: its parts a gap apart, and no margin of its own */
+.analytics-page .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.analytics-page .card .chart-note {
+  margin: 0;
+}
+
+.analytics-page .card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.analytics-page .card-head > h6 {
+  flex: 1 1 auto;
+}

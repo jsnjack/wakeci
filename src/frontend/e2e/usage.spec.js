@@ -63,26 +63,36 @@ test("API usage shows a key's requests and MCP tool calls by route and tool", as
     await expect(tools.filter({ hasText: "whoami" }).locator("td").nth(2)).toHaveText("100%");
     await expect(tools.filter({ hasText: "build_summary" }).locator("td").nth(4)).toHaveText("1");
 
-    await expect(page.getByTestId("people")).toContainText(name);
-    // A long key name is cut on the page; hovering shows it whole
-    await expect(page.getByTestId("person").filter({ hasText: "usage" })).toHaveAttribute("title", new RegExp(`^${name}\n`));
-    // The key's bar is split by outcome, failures first
-    const parts = page.getByTestId("person").filter({ hasText: "usage" }).locator("[data-cy-outcome]");
+    // A key shows its whole name, with its ID under it
+    const person = page.getByTestId("person").filter({ hasText: name });
+    await expect(person).toContainText(name);
+    await expect(person.getByTestId("bar-meta")).toHaveText(`key ${key.id}`);
+    await expect(person).toHaveAttribute("title", /^6 requests: 4 succeeded/);
+    // The key's bar is split by outcome, the successful requests first
+    const parts = person.locator("[data-cy-outcome]");
     await expect(parts).toHaveCount(3);
-    expect(await parts.evaluateAll((spans) => spans.map((s) => s.dataset.cyOutcome))).toEqual(["clientError", "refused", "success"]);
+    expect(await parts.evaluateAll((spans) => spans.map((s) => s.dataset.cyOutcome))).toEqual(["success", "refused", "clientError"]);
     await expect(page.getByTestId("people-legend")).toHaveText(/success.*refused.*client error/);
     await expect(page.getByTestId("interface")).toHaveCount(2);
     const keyParts = page.getByTestId("interface").filter({ hasText: "API with key" }).locator("[data-cy-outcome]");
-    expect(await keyParts.evaluateAll((spans) => spans.map((s) => s.dataset.cyOutcome))).toEqual(["clientError", "refused", "success"]);
+    expect(await keyParts.evaluateAll((spans) => spans.map((s) => s.dataset.cyOutcome))).toEqual(["success", "refused", "clientError"]);
+    // A count and its share stay on one line
+    const count = page.getByTestId("interface").filter({ hasText: "API with key" }).getByTestId("bar-count");
+    expect(await count.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(30);
     await expect(page.getByTestId("interface").filter({ hasText: "MCP" }).locator("[data-cy-outcome]")).toHaveCount(1);
     await expect(page.getByTestId("interfaces-legend")).toHaveText(/success.*refused.*client error/);
 
-    // The routes table sorts and filters
+    // The routes table sorts and filters, and keeps both in the address
     await page.getByTestId("routes-search").fill("mcp");
     await expect(routes).toHaveCount(1);
+    await expect(page).toHaveURL(/routesSearch=mcp/);
     await page.getByTestId("routes-search").fill("");
     await page.getByTestId("routes").getByRole("columnheader", { name: "Client errors" }).click();
+    await expect(page).toHaveURL(/routesSort=-clientError/);
     await expect(routes.first()).toContainText("GET /api/build/{id}");
+    await page.reload();
+    await expect(routes.first()).toContainText("GET /api/build/{id}");
+    await expect(page.getByTestId("routes").getByRole("columnheader", { name: "Client errors" })).toHaveAttribute("aria-sort", "descending");
 
     // The interface filter keeps the address and every way in
     await page.getByTestId("via-filter").click();
