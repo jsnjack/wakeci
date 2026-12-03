@@ -94,11 +94,7 @@
                         :format="(v) => formatRate(v)"
                         label="Success rate per day, over the 7 days up to it"
                     />
-                    <p class="chart-note">
-                        Share of builds that succeeded. Aborted builds don't count.<span v-if="rateMin > 0">
-                            The axis starts at {{ formatRate(rateMin) }}.</span
-                        >
-                    </p>
+                    <p class="chart-note">Share of builds that succeeded. Aborted builds don't count.</p>
                 </article>
                 <article class="border no-elevate padding s12 l6 chart-card">
                     <div class="card-head">
