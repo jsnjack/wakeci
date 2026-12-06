@@ -31,7 +31,10 @@ update this line.
 archives for Linux and macOS with `grm release`, so `grm install
 <owner>/<repo>` works. GitHub's asset digests serve as checksums. An RPM
 packages the binary `make build` produced and never compiles; pass
-`_topdir`, `srcdir` and the version to `rpmbuild` with `--define`.
+`_topdir`, `srcdir` and the version to `rpmbuild` with `--define`. A static
+binary resolves host names with Go's own resolver, which skips glibc's NSS:
+a program that must resolve `.local` names through mDNS keeps cgo and says
+so beside `CGO_ENABLED`.
 
 **Cancellation:** The root command wires `signal.NotifyContext` for SIGINT
 and SIGTERM into `cmd.Context()`. Every long operation takes that context and

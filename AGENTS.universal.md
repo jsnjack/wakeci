@@ -101,8 +101,9 @@ Two debug flags on every command that produces observable behaviour:
   every start**. Wire data, every state transition. Designed for agent
   self-diagnosis — when something breaks, run with `--trace` and read the log.
   Open the file without following symlinks (`O_NOFOLLOW`), because `/tmp` is
-  shared. A tool that can run as several copies at once (parallel tests, a
-  service with a private `/tmp`) also accepts `--trace-file PATH`.
+  shared, and stop at startup with an error when it cannot be opened. A tool
+  that can run as several copies at once (parallel tests, a service with a
+  private `/tmp`) also accepts `--trace-file PATH`.
 
 Default (no flags): warnings and errors only. Servers, daemons and commands
 that report progress may also print INFO lines by default, such as one line

@@ -18,7 +18,7 @@ linters:
         - fmt.Fprintln
   exclusions:
     rules:
-      # Close and Rollback on a cleanup path. AGENTS.go.md still requires
-      # checking Close on a file that was written; review enforces that.
+      # Close, CloseNow and Rollback on a cleanup path. AGENTS.go.md still
+      # requires checking Close on a file that was written; review enforces it.
       - linters: [errcheck]
-        text: "Error return value of `.*\\.(Close|Rollback)` is not checked"
+        text: "Error return value of `.*\\.(Close|CloseNow|Rollback)` is not checked"
