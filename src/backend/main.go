@@ -106,14 +106,11 @@ func initApp() func() {
 		os.Exit(0)
 	}
 
-	level, tracePath := "", ""
-	switch {
-	case *trace:
-		level, tracePath = "trace", TraceLogPath
-	case debug:
-		level = "debug"
+	tracePath := ""
+	if *trace {
+		tracePath = TraceLogPath
 	}
-	cleanup := initLogger(tracePath, level)
+	cleanup := initLogger(tracePath, debug)
 
 	var err error
 	Config, err = CreateWakeConfig(configFlag)
@@ -440,13 +437,13 @@ func run(cleanup func()) (tasksLeft bool) {
 		auxiliaryServers.Add(1)
 		go func() {
 			defer auxiliaryServers.Done()
-			L.Warn("Listening on :80")
+			announce("Listening on :80")
 			if err := serveUntilShutdown(ctx, redirectServer.ListenAndServe, redirectServer.Shutdown); err != nil {
 				L.Error("port 80 redirect listener stopped", "err", err)
 			}
 		}()
 
-		L.Warn("Listening on :443")
+		announce("Listening on :443")
 		server.TLSConfig = &tls.Config{
 			// https://ssl-config.mozilla.org/#server=golang&version=1.13.6&config=intermediate&guideline=5.4
 			MinVersion: tls.VersionTLS12,
@@ -463,7 +460,7 @@ func run(cleanup func()) (tasksLeft bool) {
 		serveName = "tls"
 		serve = func() error { return server.ServeTLS(listener, "", "") }
 	} else {
-		L.Warn("Listening on :" + Config.Port)
+		announce("Listening on :" + Config.Port)
 	}
 
 	// Requests that wait for a build would hold up the shutdown

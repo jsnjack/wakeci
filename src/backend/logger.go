@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"os"
+	"syscall"
 )
 
 // LevelTrace is the most verbose logging level, surfaced only via --trace.
@@ -65,14 +67,15 @@ func (f *fanoutHandler) WithGroup(name string) slog.Handler {
 }
 
 // initLogger wires the global logger L from the --debug/--trace flags.
-// tracePath is non-empty only when --trace is set, in which case every
-// record is additionally written to that file (truncated on start),
-// independently of the stderr level. It returns a cleanup func that closes
-// the trace file; callers must invoke it before every process exit path,
-// since os.Exit skips deferred calls.
-func initLogger(tracePath, level string) func() {
+// debug lowers the stderr level from warnings to debug. tracePath is
+// non-empty only when --trace is set, in which case every record is
+// additionally written to that file (truncated on start, never opened
+// through a symlink, since /tmp is shared), whatever stderr shows. It
+// returns a cleanup func that closes the trace file; callers must invoke it
+// before every process exit path, since os.Exit skips deferred calls.
+func initLogger(tracePath string, debug bool) func() {
 	stderrLevel := slog.LevelWarn
-	if level == "debug" {
+	if debug {
 		stderrLevel = slog.LevelDebug
 	}
 	handlers := []slog.Handler{
@@ -81,8 +84,9 @@ func initLogger(tracePath, level string) func() {
 	requestHandlers := []slog.Handler{slog.NewTextHandler(os.Stderr, nil)}
 
 	cleanup := func() {}
+	var traceErr error
 	if tracePath != "" {
-		f, err := os.OpenFile(tracePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+		f, err := os.OpenFile(tracePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o600)
 		if err == nil {
 			cleanup = func() {
 				if err := f.Close(); err != nil {
@@ -91,13 +95,26 @@ func initLogger(tracePath, level string) func() {
 			}
 			handlers = append(handlers, slog.NewTextHandler(f, &slog.HandlerOptions{Level: LevelTrace}))
 			requestHandlers = append(requestHandlers, slog.NewTextHandler(f, &slog.HandlerOptions{Level: LevelTrace}))
+		} else {
+			traceErr = err
 		}
 	}
 
 	L = slog.New(&fanoutHandler{handlers: handlers})
 	requestLog = slog.New(&fanoutHandler{handlers: requestHandlers})
 	slog.SetDefault(L)
+	if traceErr != nil {
+		L.Error("open trace log; running without it", "path", tracePath, "err", traceErr)
+	}
 	return cleanup
+}
+
+// announce prints a line that must always be visible, such as the listening
+// address: to stderr whatever --debug says, and to the trace log with
+// --trace.
+func announce(line string) {
+	fmt.Fprintln(os.Stderr, line)
+	L.Log(context.Background(), LevelTrace, line)
 }
 
 // writeBody writes data to an HTTP response, logging failures at trace
