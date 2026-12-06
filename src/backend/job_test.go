@@ -35,7 +35,9 @@ func TestJobNameParamDecodesOneSafePathSegment(t *testing.T) {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
-		_, _ = w.Write([]byte(name))
+		if _, err := w.Write([]byte(name)); err != nil {
+			t.Errorf("write response: %v", err)
+		}
 	})
 
 	for _, tt := range tests {

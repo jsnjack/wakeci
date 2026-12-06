@@ -340,7 +340,11 @@ func TestBackupForNewVersionRecordsTheVersionWhenTheCopyFails(t *testing.T) {
 	if err := os.Chmod(dir, 0500); err != nil {
 		t.Fatalf("chmod: %v", err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0700) })
+	t.Cleanup(func() {
+		if err := os.Chmod(dir, 0700); err != nil {
+			t.Errorf("restore the mode of %s: %v", dir, err)
+		}
+	})
 
 	path, err := backupForNewVersion(db, "2.68.0", time.Now())
 	if err == nil || path != "" {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -303,7 +304,9 @@ func writeDBBackup(db *bolt.DB, version string, now time.Time) (string, error) {
 		err = os.Rename(tmp, path)
 	}
 	if err != nil {
-		_ = os.Remove(tmp)
+		if removeErr := os.Remove(tmp); removeErr != nil {
+			L.Log(context.Background(), LevelTrace, "remove unfinished backup", "path", tmp, "err", removeErr)
+		}
 		return "", fmt.Errorf("write backup: %w", err)
 	}
 	if err := pruneDBBackups(db.Path()); err != nil {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -146,8 +147,7 @@ func TestTriggerOf(t *testing.T) {
 }
 
 func httpRequest() *http.Request {
-	r, _ := http.NewRequest("GET", "/", nil)
-	return r
+	return httptest.NewRequest(http.MethodGet, "/", nil)
 }
 
 // Each way of starting a build records who started it

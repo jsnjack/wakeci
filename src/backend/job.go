@@ -506,6 +506,14 @@ func putJobConcurrency(jb *bolt.Bucket, job *Job) error {
 // before wakeci saved it, until the job is registered again (every start
 // does)
 func jobConcurrency(jb *bolt.Bucket) int {
-	concurrency, _ := strconv.Atoi(string(jb.Get([]byte("concurrency"))))
+	saved := jb.Get([]byte("concurrency"))
+	if saved == nil {
+		return 0
+	}
+	concurrency, err := strconv.Atoi(string(saved))
+	if err != nil {
+		L.Log(context.Background(), LevelTrace, "read job concurrency", "value", string(saved), "err", err)
+		return 0
+	}
 	return concurrency
 }

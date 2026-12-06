@@ -115,11 +115,11 @@ func TestComputeAnalytics(t *testing.T) {
 	}
 
 	wantTriggers := []TriggerCount{{TriggerUnknown, 2}, {TriggerInterval, 1}, {TriggerPassword, 1}, {TriggerSSO, 1}, {TriggerAPIKey, 1}}
-	if !equalJSON(data.Triggers, wantTriggers) {
+	if !equalJSON(t, data.Triggers, wantTriggers) {
 		t.Errorf("triggers = %+v, want %+v", data.Triggers, wantTriggers)
 	}
 	wantPeople := []PersonCount{{Kind: TriggerSSO, User: "sam@example.com", Builds: 1}, {Kind: TriggerAPIKey, User: "sam@example.com", APIKey: "k1", Builds: 1}}
-	if !data.ShowsPeople || !equalJSON(data.People, wantPeople) {
+	if !data.ShowsPeople || !equalJSON(t, data.People, wantPeople) {
 		t.Errorf("people = %+v, want %+v", data.People, wantPeople)
 	}
 
@@ -196,25 +196,40 @@ func TestAnalyticsDaysAcrossSummerTime(t *testing.T) {
 	}
 }
 
-func equalJSON(a, b any) bool {
-	x, _ := json.Marshal(a)
-	y, _ := json.Marshal(b)
+func equalJSON(t *testing.T, a, b any) bool {
+	t.Helper()
+	x, err := json.Marshal(a)
+	if err != nil {
+		t.Fatalf("encode %+v: %v", a, err)
+	}
+	y, err := json.Marshal(b)
+	if err != nil {
+		t.Fatalf("encode %+v: %v", b, err)
+	}
 	return string(x) == string(y)
+}
+
+func parseQuery(t *testing.T, query string) url.Values {
+	t.Helper()
+	values, err := url.ParseQuery(query)
+	if err != nil {
+		t.Fatalf("parse %q: %v", query, err)
+	}
+	return values
 }
 
 func TestAnalyticsQuery(t *testing.T) {
 	for _, bad := range []string{"days=0", "days=366", "days=x", "trigger=robot"} {
-		values, _ := url.ParseQuery(bad)
-		if _, err := analyticsQueryFrom(values); err == nil {
+		if _, err := analyticsQueryFrom(parseQuery(t, bad)); err == nil {
 			t.Errorf("%s: no error", bad)
 		}
 	}
-	values, _ := url.ParseQuery("days=90&job=deploy&trigger=apikey")
+	values := parseQuery(t, "days=90&job=deploy&trigger=apikey")
 	if q, err := analyticsQueryFrom(values); err != nil || q != (analyticsQuery{days: 90, job: "deploy", trigger: TriggerAPIKey}) {
 		t.Errorf("query = %+v, %v", q, err)
 	}
-	if q, _ := analyticsQueryFrom(url.Values{}); q.days != defaultAnalyticsDays {
-		t.Errorf("default days = %d", q.days)
+	if q, err := analyticsQueryFrom(url.Values{}); err != nil || q.days != defaultAnalyticsDays {
+		t.Errorf("default days = %d, %v", q.days, err)
 	}
 }
 
@@ -469,8 +484,7 @@ func TestAnalyticsExistingJobs(t *testing.T) {
 
 func TestAnalyticsQueryExisting(t *testing.T) {
 	for query, want := range map[string]bool{"existing=true": true, "existing=1": true, "existing=yes": false, "existing=false": false, "": false} {
-		values, _ := url.ParseQuery(query)
-		if q, err := analyticsQueryFrom(values); err != nil || q.existing != want {
+		if q, err := analyticsQueryFrom(parseQuery(t, query)); err != nil || q.existing != want {
 			t.Errorf("%q: existing %t, %v; want %t", query, q.existing, err, want)
 		}
 	}

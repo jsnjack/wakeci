@@ -135,7 +135,11 @@ func auditListAttrs(key string, names []string) []any {
 		size += len(encoded) + len(",")
 		list = append(list, name)
 	}
-	encoded, _ := json.Marshal(list)
+	encoded, err := json.Marshal(list)
+	if err != nil {
+		L.Log(context.Background(), LevelTrace, "encode audit list", "key", key, "err", err)
+		encoded = []byte("[]")
+	}
 	attrs := []any{key, string(encoded)}
 	if omitted := len(names) - len(list); omitted > 0 {
 		attrs = append(attrs, key+"Omitted", omitted)

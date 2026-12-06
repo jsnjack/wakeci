@@ -118,7 +118,10 @@ func TestMCPTools(t *testing.T) {
 		{"job_insights", map[string]any{"job": "nightly"}, true, "doesn't cover that job"},
 	}
 	for _, tt := range tests {
-		args, _ := json.Marshal(tt.args)
+		args, err := json.Marshal(tt.args)
+		if err != nil {
+			t.Fatalf("encode %+v: %v", tt.args, err)
+		}
 		t.Run(tt.tool+" "+string(args), func(t *testing.T) {
 			text, isError := callTool(t, session, tt.tool, tt.args)
 			if isError != tt.wantError {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -260,8 +261,14 @@ func TestImportSettingsFile(t *testing.T) {
 	}
 	if err := db.View(func(tx *bolt.Tx) error {
 		gb := tx.Bucket(GlobalBucket)
-		concurrent, _ := ByteToInt(gb.Get([]byte("concurrentBuilds")))
-		history, _ := ByteToInt(gb.Get([]byte("buildHistorySize")))
+		concurrent, err := ByteToInt(gb.Get([]byte("concurrentBuilds")))
+		if err != nil {
+			return fmt.Errorf("read concurrentBuilds: %w", err)
+		}
+		history, err := ByteToInt(gb.Get([]byte("buildHistorySize")))
+		if err != nil {
+			return fmt.Errorf("read buildHistorySize: %w", err)
+		}
 		if concurrent != 4 || history != 200 || gb.Get([]byte("password")) == nil ||
 			tx.Bucket(SSOGroupsBucket).Get(ssoGroupKey("dev")) == nil {
 			t.Errorf("after the first start: %d concurrent builds, %d kept, password %t", concurrent, history, gb.Get([]byte("password")) != nil)

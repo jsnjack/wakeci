@@ -571,7 +571,9 @@ func TestTouchAPIKey(t *testing.T) {
 	if err := touchAPIKey(key, now); err != nil {
 		t.Fatalf("touchAPIKey: %v", err)
 	}
-	if stored, _ := verifyAPIKey(token, now); stored.LastUsedAt != nil {
+	if stored, err := verifyAPIKey(token, now); err != nil {
+		t.Fatalf("verifyAPIKey: %v", err)
+	} else if stored.LastUsedAt != nil {
 		t.Errorf("recorded a use %s after the last one", apiKeyTouchInterval/2)
 	}
 
@@ -579,7 +581,9 @@ func TestTouchAPIKey(t *testing.T) {
 	if err := touchAPIKey(key, now); err != nil {
 		t.Fatalf("touchAPIKey: %v", err)
 	}
-	if stored, _ := verifyAPIKey(token, now); stored.LastUsedAt == nil || !stored.LastUsedAt.Equal(now) {
+	if stored, err := verifyAPIKey(token, now); err != nil {
+		t.Fatalf("verifyAPIKey: %v", err)
+	} else if stored.LastUsedAt == nil || !stored.LastUsedAt.Equal(now) {
 		t.Errorf("LastUsedAt = %v, want %v", stored.LastUsedAt, now)
 	}
 
@@ -1006,7 +1010,9 @@ func TestTouchAPIKeyRechecksStoredTime(t *testing.T) {
 	if err := touchAPIKey(stale, now.Add(-time.Second)); err != nil {
 		t.Fatalf("touchAPIKey: %v", err)
 	}
-	if stored, _ := verifyAPIKey(token, now); stored.LastUsedAt == nil || !stored.LastUsedAt.Equal(now) {
+	if stored, err := verifyAPIKey(token, now); err != nil {
+		t.Fatalf("verifyAPIKey: %v", err)
+	} else if stored.LastUsedAt == nil || !stored.LastUsedAt.Equal(now) {
 		t.Errorf("LastUsedAt = %v, want the first recorded use %v", stored.LastUsedAt, now)
 	}
 }

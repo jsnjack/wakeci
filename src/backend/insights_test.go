@@ -56,7 +56,7 @@ func TestComputeInsights(t *testing.T) {
 		t.Errorf("failing = %+v, want 4 and 6, aborted 5 skipped", data.Failing)
 	}
 	// The aborted build doesn't count
-	if !equalJSON(data.StoppedAt, []TaskCount{{"test", 2}, {"checkout", 1}}) {
+	if !equalJSON(t, data.StoppedAt, []TaskCount{{"test", 2}, {"checkout", 1}}) {
 		t.Errorf("stopped at = %+v", data.StoppedAt)
 	}
 	if len(data.Tasks) != 2 || data.Tasks[0].Name != "checkout" || data.Tasks[1].Name != "test" {
@@ -77,7 +77,7 @@ func TestComputeInsights(t *testing.T) {
 		{Value: "master", StatusCounts: StatusCounts{Builds: 4, Finished: 1, Failed: 2, Aborted: 1, SuccessRate: ptr(1.0 / 3)}},
 		{Value: "feat", StatusCounts: StatusCounts{Builds: 2, Finished: 1, Failed: 1, SuccessRate: ptr(0.5)}},
 	}}}
-	if !equalJSON(data.Params, wantParams) {
+	if !equalJSON(t, data.Params, wantParams) {
 		t.Errorf("params = %+v, want %+v", data.Params, wantParams)
 	}
 	// Hooks that ran are listed with their kind, tasks that didn't run aren't
@@ -139,7 +139,7 @@ func TestJobInsightsAPI(t *testing.T) {
 	if data.Job != "deploy" || data.InHistory != 3 || len(data.Builds) != 2 || data.Builds[0].ID != 10 || data.Builds[1].ID != 11 {
 		t.Errorf("insights: job %s, in history %d, builds %+v", data.Job, data.InHistory, data.Builds)
 	}
-	if !equalJSON(data.StoppedAt, []TaskCount{{"Ship", 1}}) {
+	if !equalJSON(t, data.StoppedAt, []TaskCount{{"Ship", 1}}) {
 		t.Errorf("stopped at = %+v, want the name from the plan", data.StoppedAt)
 	}
 

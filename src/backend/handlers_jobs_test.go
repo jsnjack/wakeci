@@ -188,7 +188,10 @@ func TestJobListBoard(t *testing.T) {
 			return err
 		}
 		for i, status := range []ItemStatus{StatusFinished, StatusFailed, StatusAborted, StatusFailed} {
-			record, _ := json.Marshal(buildStats{ID: 100 + i, Job: "deploy", Status: status})
+			record, err := json.Marshal(buildStats{ID: 100 + i, Job: "deploy", Status: status})
+			if err != nil {
+				return err
+			}
 			if err := b.Put(Itob(100+i), record); err != nil {
 				return err
 			}
@@ -271,7 +274,10 @@ func TestJobListBoardStreakPastTheShownBuilds(t *testing.T) {
 				return err
 			}
 			for i, status := range statuses {
-				record, _ := json.Marshal(buildStats{ID: from + i, Job: job, Status: status})
+				record, err := json.Marshal(buildStats{ID: from + i, Job: job, Status: status})
+				if err != nil {
+					return err
+				}
 				if err := b.Put(Itob(from+i), record); err != nil {
 					return err
 				}

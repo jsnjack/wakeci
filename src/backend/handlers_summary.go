@@ -226,7 +226,9 @@ func HandleTaskLog(w http.ResponseWriter, r *http.Request) {
 	// build has ended, and its tasks wrote their logs out. Tests may run
 	// without a queue.
 	if GlobalQueue != nil {
-		_ = GlobalQueue.FlushLogs(id)
+		if err := GlobalQueue.FlushLogs(id); err != nil {
+			logger.Log(r.Context(), LevelTrace, "flush task logs", "build", id, "err", err)
+		}
 	}
 	path := taskLogFile(id, task)
 	if _, err := os.Stat(path); err != nil {
