@@ -6,6 +6,11 @@ MONOVA:=$(shell which monova dot 2> /dev/null)
 
 export PATH := $(PATH):$(shell go env GOPATH)/bin
 
+# These targets depend on their prerequisites running in the listed order:
+# the backend embeds the frontend build, and a release checks before it
+# publishes. Not the whole file, because run starts runf and runb with -j2.
+.NOTPARALLEL: build check release
+
 version:
 ifdef MONOVA
 override VERSION=$(shell monova)
@@ -24,7 +29,7 @@ src/backend/wakeci: version src/backend/*.go
 	mkdir -p docs
 	touch docs/swagger.json
 	go tool swag init --parseInternal --parseDepth 1 || exit 99
-	CGO_ENABLED=0 go build -ldflags="-X main.Version=${VERSION}" -o ${BINARY}
+	CGO_ENABLED=0 go build -trimpath -ldflags="-X main.Version=${VERSION}" -o ${BINARY}
 
 # -f replaces bin/wakeci even while a server runs it ("Text file busy"):
 # cp deletes the file and writes a new one, and the server keeps its copy
@@ -163,9 +168,29 @@ buildf:
 
 build: buildf bin/wakeci
 
-# Releases only what passes the Go tests and the full E2E suite against the
-# production build (testprod builds it)
-release: test testprod
+RELEASE_BRANCH := master
+
+# grm tags the commit that origin's release branch points to, so a release
+# from a dirty or unpushed checkout would publish different code. The checks
+# are a variable rather than a second `$(MAKE) release-preflight` because
+# under .ONESHELL `make -n` runs every recipe that calls $(MAKE) in full,
+# grm included. Each check exits, since one shell runs the whole recipe.
+define RELEASE_PREFLIGHT
+command -v grm >/dev/null 2>&1 || { echo "grm is not installed. Install it from https://github.com/jsnjack/grm"; exit 1; }
+test -z "$$(git status --porcelain)" || { echo "Commit your changes before make release."; exit 1; }
+test "$$(git branch --show-current)" = "$(RELEASE_BRANCH)" || { echo "Switch to $(RELEASE_BRANCH) before make release."; exit 1; }
+test "$$(git rev-parse HEAD)" = "$$(git ls-remote origin refs/heads/$(RELEASE_BRANCH) | cut -f1)" || { echo "Push this commit to origin/$(RELEASE_BRANCH) before make release."; exit 1; }
+endef
+
+release-preflight:
+	@$(RELEASE_PREFLIGHT)
+
+# Releases only what passes make check, which runs the Go tests and the full
+# E2E suite against the production build (testprod builds it). The second
+# preflight catches files that check reformatted or regenerated. The asset
+# stays the bare binary, because self-update downloads it by that name.
+release: release-preflight check
+	@$(RELEASE_PREFLIGHT)
 	grm release jsnjack/wakeci -f bin/${BINARY} -t "v`monova`"
 
 .ONESHELL:
@@ -183,4 +208,4 @@ viewdb:
 	cp wakeci.db view.db
 	bolter -f view.db
 
-.PHONY: run runb runf version clean clean_jobs testprod testdev testreport screens test_go test vet fmt lint lintf check agents-size standards buildf build release
+.PHONY: run runb runf version clean clean_jobs testprod testdev testreport screens test_go test vet fmt lint lintf check agents-size standards buildf build release release-preflight
