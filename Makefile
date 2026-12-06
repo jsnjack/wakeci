@@ -130,7 +130,7 @@ lint: vet
 	  echo "  grm install golangci/golangci-lint"; \
 	  exit 1; \
 	}
-	cd src/backend && golangci-lint run
+	cd src/backend && golangci-lint run --config $(CURDIR)/.golangci.yml
 
 # Checks the frontend without changing it; `npm run lint:fix` and
 # `npm run format` fix what they report
@@ -150,11 +150,13 @@ agents-size:
 check: fmt vet build test lint lintf testprod agents-size
 	@echo "==> make check: all green"
 
+# --fail keeps an HTTP error page from replacing a convention file.
+STANDARDS_URL := https://raw.githubusercontent.com/jsnjack/standards/master
+STANDARDS     := AGENTS.universal.md AGENTS.go.md .golangci.yml
 standards:
-	curl -sL https://raw.githubusercontent.com/jsnjack/standards/master/AGENTS.universal.md \
-	    -o AGENTS.universal.md
-	curl -sL https://raw.githubusercontent.com/jsnjack/standards/master/AGENTS.go.md \
-	    -o AGENTS.go.md
+	@for f in $(STANDARDS); do \
+	  curl -fsSL "$(STANDARDS_URL)/$$f" -o "$$f.tmp" && mv "$$f.tmp" "$$f" || { rm -f "$$f.tmp"; exit 1; }; \
+	done
 
 buildf:
 	cd src/frontend && npm run build

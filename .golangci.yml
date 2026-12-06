@@ -1,0 +1,24 @@
+# Shared golangci-lint configuration from https://github.com/jsnjack/standards.
+# `make standards` overwrites this file: justify a project exception in place
+# with `//nolint:<linter> // <reason>` instead of editing it here.
+version: "2"
+
+linters:
+  # errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  settings:
+    errcheck:
+      # `_ = f()` and `v, _ := f()` count as unchecked errors (AGENTS.go.md,
+      # "Never ignore errors").
+      check-blank: true
+      # Printing to the terminal: a failed write has no better place to go.
+      exclude-functions:
+        - fmt.Fprint
+        - fmt.Fprintf
+        - fmt.Fprintln
+  exclusions:
+    rules:
+      # Close and Rollback on a cleanup path. AGENTS.go.md still requires
+      # checking Close on a file that was written; review enforces that.
+      - linters: [errcheck]
+        text: "Error return value of `.*\\.(Close|Rollback)` is not checked"

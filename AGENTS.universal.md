@@ -23,8 +23,8 @@ change. It must pass before reporting the task as complete.
   code, not in the reasoning.
 - **Keep the build current.** After a change compiles, run `make build` —
   don't wait for the full `make check` gate at the end. The user should
-  always have an up-to-date binary on disk to try, not just a change that
-  passed tests.
+  always have an up-to-date build of the project's primary artifact (binary,
+  APK, package) on disk to try, not just a change that passed tests.
 - Never report work as done until all requirements are met and `make check`
   passes. If requirements cannot be met, say so explicitly.
 - When something is unclear, read the existing code first — match its patterns.
@@ -39,10 +39,15 @@ change. It must pass before reporting the task as complete.
 ## Build & validate
 
 Every project exposes a single validation command (typically `make check`) that
-runs in order: format → vet → build → test → lint → AGENTS.md size. All steps
-must pass.
+runs in order: format → static checks → build → test → lint → AGENTS.md size.
+All steps must pass. Each language file names the tools for each step.
+`make check` covers every language in the repository, including embedded
+JavaScript, CSS and shell scripts.
 
 Missing tools print an install command and exit — never auto-install silently.
+A toolchain that a build tool downloads from a version pinned in the
+repository (the Gradle wrapper, Go's `toolchain` directive) is not a silent
+install.
 
 ```bash
 make check      # full validation gate — run after every change
@@ -50,6 +55,12 @@ make test       # tests only
 make build      # compile only
 make standards  # refresh all applicable convention files from the standards repo (if present)
 ```
+
+`make standards` downloads each file with `curl --fail` into a temporary file
+and then moves it into place, so an HTTP error page never replaces a
+convention file. The Makefile template in
+[y-convert-to-standards](https://github.com/jsnjack/standards/blob/master/.claude/skills/y-convert-to-standards/SKILL.md)
+has the recipe.
 
 ---
 
@@ -61,7 +72,8 @@ and `make check` fails when it is over (`make agents-size`).
 
 - `AGENTS.md` holds what every session needs: the overview, the package map
   (one line per package, not per file), the rules that cross packages, the
-  commands, and the traps.
+  commands, and the traps. The template in `y-convert-to-standards` puts them
+  under Overview, Architecture, Design Decisions, Build & Run and Gotchas.
 - The detail of a feature or flow goes in `docs/<area>.md`. `AGENTS.md` lists
   those files in a "Where the details are" table that says which file to read
   before working on which area.
@@ -74,6 +86,8 @@ and `make check` fails when it is over (`make agents-size`).
 - When `AGENTS.md` is over the limit, move whole sections to `docs/` word for
   word, so nothing is lost, and leave a short summary with a link in their
   place. Never delete a rule to make it fit.
+- Split a `docs/` file by topic once it grows past about 50,000 bytes, so an
+  agent can read only the part it needs.
 
 ---
 
@@ -86,14 +100,28 @@ Two debug flags on every command that produces observable behaviour:
 - `--trace` — maximum detail written to `/tmp/<binary>.log`, **truncated on
   every start**. Wire data, every state transition. Designed for agent
   self-diagnosis — when something breaks, run with `--trace` and read the log.
+  Open the file without following symlinks (`O_NOFOLLOW`), because `/tmp` is
+  shared. A tool that can run as several copies at once (parallel tests, a
+  service with a private `/tmp`) also accepts `--trace-file PATH`.
 
-Default (no flags): warnings and errors only.
+Default (no flags): warnings and errors only. Servers, daemons and commands
+that report progress may also print INFO lines by default, such as one line
+per request or job.
 
-The two flags are independent and composable.
+The two flags are independent and composable: `--trace` adds the file and
+never changes what stderr shows. The one exception: a GTK app under `--trace`
+also sends GLib's own warnings to the trace file (`AGENTS.gtk.md`).
 
 **TUI applications:** the TUI owns the terminal. Never write logs to stderr —
 it corrupts the UI. Route all diagnostic output to the trace file. Surface
 errors through the UI itself.
+
+**Desktop GUI applications** take the same flags. Nobody sees their stderr
+when the desktop starts them, so an error the user must act on also appears
+in the UI.
+
+Platforms with their own log (Android's logcat, the GNOME Shell journal)
+follow their language file instead of these flags.
 
 ---
 
@@ -118,6 +146,51 @@ errors through the UI itself.
   justification is explicit and agreed.
 - **Flag breaking changes.** If a change alters existing behaviour (API,
   config format, output format, CLI flags), say so before implementing it.
+- **Untrusted input has limits.** Data from the network, from files the user
+  did not write, or from other programs is read with a size limit, parsed by
+  code that has a fuzz test, and stripped of terminal control characters
+  before it is printed.
+- **Writes are atomic.** Write a temporary file in the same directory and
+  rename it over the old one, so a crash never leaves half a file. Files with
+  private data get mode `0600`.
+
+---
+
+## Secrets
+
+- Read secrets from the keyring, an environment variable or a systemd
+  credential. Never keep one in plain text in a config file, and never take
+  one as a command-line flag, which other users can read in the process list.
+- Never write a secret to a log or trace file. Redact tokens, passwords,
+  cookies and `Authorization` headers before logging wire data.
+- Show a stored secret masked, with at most its last four characters visible.
+- A secret that must live in Git is encrypted (gpg, ansible-vault).
+
+---
+
+## Command-line behaviour
+
+- Results go to stdout. Progress, prompts and diagnostics go to stderr, so
+  the output can be piped.
+- A command whose output another program may read offers `--json`.
+- Use colour and other terminal styling only when the output is a terminal
+  and `NO_COLOR` is unset.
+- Exit status 0 means success and 1 means failure; document any other code.
+  A failure the command has already explained exits non-zero without
+  printing a second message.
+- Prompt only when stdin is a terminal. Without one, fail with a message that
+  names the flag that answers the prompt. Destructive steps need an explicit
+  flag or a confirmation.
+
+---
+
+## Configuration files
+
+- Use one format per project; new projects use TOML.
+- An unknown key is an error that names the key and the file, so a typo never
+  falls back to a default unnoticed.
+- Built-in defaults come first, then the config file, then environment
+  variables, then flags; each later source overrides the earlier ones.
 
 ---
 
@@ -187,6 +260,24 @@ m Add --trace flag to the server command
 p Fix panic when the config file is empty
 ```
 
+The rule applies to every repository, including ones that publish no
+releases. Merge commits that GitHub creates, and other people's commits in a
+shared repository, may lack the prefix.
+
+Never add AI attribution: no `Co-Authored-By` trailer for an AI tool, and no
+"Generated with …" line in commits, pull requests, issues or comments.
+
+---
+
+## Releases
+
+`make release` publishes only what is pushed. Before it builds anything, it
+refuses a dirty tree, a branch other than the release branch, and a commit
+that differs from the remote release branch. It then runs `make check`,
+repeats those checks, builds the artifacts and uploads them to the GitHub
+release `v<monova version>`. The user runs releases; an agent runs `make
+release` only when asked.
+
 ---
 
 ## Testing
@@ -194,13 +285,22 @@ p Fix panic when the config file is empty
 Tests exist to catch regressions — a test that doesn't fail when behaviour
 breaks has no value.
 
-- Tests live next to the code they test.
+- Tests live where the language's tooling expects them: next to the code they
+  test, or in the build tool's test source set (Gradle's `src/test`).
 - A good test is readable, deterministic, and isolated — it should be
   understandable without reading the implementation, produce the same result on
   every run, and not depend on external state or other tests.
 - Tests are structured as named cases run independently — one assertion failure
   should not block others.
-- Every new exported function gets a test. Every bug fix gets a regression test.
+- Every new exported function that contains logic gets a test; plain accessors
+  and wiring need none. Every bug fix gets a regression test.
+- Tests that need the network, real hardware, external tools or more than a
+  few seconds sit behind a build tag or an environment variable and run from
+  their own make target (`make e2e`, `make integration`), not from
+  `make check`.
+- Fixtures taken from real systems are anonymised before they are committed:
+  no real names, addresses, tokens or message content. Private evaluation
+  data stays outside the repository.
 
 ### GUI tests
 
@@ -235,8 +335,8 @@ temporary and ad hoc launchers too.
   directory on success and failure. It fails the run when `/run/user/$UID/doc`
   was mounted before the run and is gone after it.
 - A run that needs the desktop's session bus, for example for the keyring,
-  starts no bus of its own and still uses a private display with
-  `WAYLAND_DISPLAY` unset.
+  uses the wrapper's `HEADLESS_DESKTOP_BUS=1` mode: it starts no bus of its
+  own and still uses a private display with `WAYLAND_DISPLAY` unset.
 - Browser tests run headless. A headed run is an explicit opt-in target, never
   the default.
 - Never unmount the desktop's document portal or restart its services as part
@@ -251,6 +351,8 @@ temporary and ad hoc launchers too.
 - Never skip `make check` before reporting the task as complete.
 - Never run a GUI test or app on the user's desktop, and never start
   `dbus-run-session` by hand; use the project's GUI wrapper.
+- Never drive, restart or kill the user's running applications, or operate
+  their phone, unless they ask for it.
 - Never swallow errors silently — always log or return with context.
 - Never log to stderr in TUI applications.
 - Never auto-install missing tools — print the install command and exit.
@@ -261,3 +363,6 @@ temporary and ad hoc launchers too.
 - Never change existing behaviour silently — always flag it first.
 - Never commit or push on behalf of the user unless they explicitly ask for it.
 - Never write a commit message without an `M`/`m`/`p` version prefix.
+- Never add AI attribution to commits, pull requests, issues or comments.
+- Never put a secret in plain text in a config file, or in a command-line flag,
+  a log or a trace.
