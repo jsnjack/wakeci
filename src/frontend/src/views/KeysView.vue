@@ -140,6 +140,15 @@
                         </span>
                         ·
                         <span :title="formatDate(key.createdAt)">Created {{ ago(key.createdAt) }}</span>
+                        <template v-if="key.updatedAt">
+                            ·
+                            <span
+                                :title="formatDate(key.updatedAt)"
+                                data-cy="key-updated"
+                            >
+                                Changed {{ ago(key.updatedAt) }} {{ key.updatedBy ? "by " + key.updatedBy : "with the admin password" }}
+                            </span>
+                        </template>
                         ·
                         <span
                             :title="formatDate(key.expiresAt)"
@@ -171,6 +180,15 @@
                 >
                     Expired
                 </span>
+                <router-link
+                    :to="'/keys/' + encodeURIComponent(key.id) + '/edit'"
+                    class="button border small-round edit"
+                    :aria-label="'Edit ' + key.name"
+                    data-cy="edit-key"
+                >
+                    <i>edit</i>
+                    <span class="m l">Edit</span>
+                </router-link>
                 <button
                     class="border small-round revoke"
                     :aria-label="'Revoke ' + key.name"
@@ -358,6 +376,7 @@ export default {
 .chips {
     flex-wrap: wrap;
 }
+.edit,
 .revoke {
     flex: none;
 }

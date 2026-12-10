@@ -142,6 +142,51 @@ test("should revoke a key", async ({ page, backend, playwright }) => {
     }
 });
 
+test("should change a key's jobs and drop a scope, keeping its token", async ({ page, wake, backend, playwright }) => {
+    const first = await wake.createJob(jobContent("first"), `keyfirst-${randomUUID()}`);
+    const second = await wake.createJob(jobContent("second"), `keysecond-${randomUUID()}`);
+    const name = `edit ${randomUUID()}`;
+    const fields = [
+        ["name", name],
+        ["scope", "read"],
+        ["scope", "run"],
+        ["job", first],
+        ["expiresInDays", "30"],
+    ];
+    const created = await backend.api.post("/api/keys/", {
+        data: new URLSearchParams(fields).toString(),
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    });
+    await expect(created).toBeOK();
+    const api = await keyAPI(playwright, backend, (await created.json()).token);
+    try {
+        await page.goto("/keys");
+        const card = page.getByTestId(`key-${name}`);
+        await expect(card.getByTestId("key-jobs")).toHaveText(first);
+        await expect(card.getByTestId("key-updated")).toHaveCount(0);
+        await card.getByTestId("edit-key").click();
+        await expect(page).toHaveURL(/\/keys\/[0-9a-f]{12}\/edit$/);
+        await expect(page.getByTestId("key-name")).toHaveValue(name);
+        // Only the key's own scopes can be kept; none can be added
+        await expect(page.getByTestId("scope-write")).toHaveCount(0);
+        await page.getByTestId("scope-run").uncheck({ force: true });
+        await page.getByTestId(`key-job-${first}`).locator("input").uncheck({ force: true });
+        await page.getByTestId(`key-job-${second}`).locator("input").check({ force: true });
+        await page.getByTestId("save-key").click();
+
+        await expect(page).toHaveURL(/\/keys$/);
+        await expect(card.getByTestId("key-jobs")).toHaveText(second);
+        await expect(card.locator(".chip")).toHaveText(["read"]);
+        await expect(card.getByTestId("key-updated")).toContainText("with the admin password");
+        // The same token, with the new grant
+        expect((await api.get(`/api/job/${second}`)).status()).toBe(200);
+        expect((await api.get(`/api/job/${first}`)).status()).toBe(403);
+        expect((await api.post(`/api/job/${second}/run`)).status()).toBe(403);
+    } finally {
+        await api.dispose();
+    }
+});
+
 test("should let the admin password revoke the access of a person", async ({ page }) => {
     const revoked = [];
     await page.route(

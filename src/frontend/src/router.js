@@ -110,6 +110,13 @@ const router = createRouter({
             beforeEnter: requireAuth,
         },
         {
+            path: "/keys/:id/edit",
+            name: "keyEdit",
+            component: () => import("./views/KeyEditView.vue"),
+            beforeEnter: requireAuth,
+            props: (route) => ({ keyId: route.params.id }),
+        },
+        {
             path: "/help",
             name: "help",
             component: () => import("./views/HelpView.vue"),
