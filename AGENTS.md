@@ -278,9 +278,10 @@ AGENTS.universal.md for the general contract.
   revoke).
 - **API key scopes**: `read` (lists, job files, builds, logs, artifacts),
   `run` (run, abort, start, flush), `write` (create, edit, delete, enable).
-  They don't include each other. `write` requires all jobs (`AllJobs`),
-  checked at creation and again in `HasScope`, because a job runs commands on
-  the server and can reach every other job and secret.
+  They don't include each other; an edit keeps the token and can't add one.
+  `write` requires all jobs (`AllJobs`), checked at creation and again in
+  `HasScope`, because a job runs commands on the server and can reach every
+  other job and secret.
 - **The admin password manages every key and alone changes the password;
   an SSO user manages only their own keys.** An SSO user who could set the
   password would log in with it and be the admin, so `HandleSettingsPost`

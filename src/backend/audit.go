@@ -249,6 +249,7 @@ var auditedRoutes = map[string]auditedRoute{
 	"POST /api/build/{id}/flush":      {event: "build.flush", attrs: buildOfURL},
 	"POST /api/settings":              {event: "settings.change"},
 	"POST /api/keys/":                 {event: "key.create"},
+	"POST /api/keys/{id}":             {event: "key.change", attrs: keyOfURL},
 	"DELETE /api/keys/{id}":           {event: "key.revoke", attrs: keyOfURL},
 	"DELETE /api/keys/":               {event: "access.revoke", attrs: personOfURL},
 	"POST /api/groups/":               {event: "group.create"},

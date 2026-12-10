@@ -84,10 +84,15 @@ type APIKey struct {
 	// settings, [] included, allow what "People in no group" allows, which is
 	// nothing while it is off. Stored with the key, so null and [] must stay
 	// apart.
-	CreatorGroups []string   `json:"creatorGroups" extensions:"x-nullable"`
-	CreatedAt     time.Time  `json:"createdAt"`
-	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
-	LastUsedAt    *time.Time `json:"lastUsedAt,omitempty"`
+	CreatorGroups []string  `json:"creatorGroups" extensions:"x-nullable"`
+	CreatedAt     time.Time `json:"createdAt"`
+	// UpdatedAt is when the key's name or grant last changed, if ever, and
+	// UpdatedBy who changed it: a single sign-on email, empty for the admin
+	// password, like CreatedBy
+	UpdatedAt  *time.Time `json:"updatedAt,omitempty"`
+	UpdatedBy  string     `json:"updatedBy"`
+	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	// Uses counts the requests made with the key that got past its checks;
 	// an MCP tool call counts once
 	Uses int64 `json:"uses"`
@@ -262,16 +267,14 @@ func flushAPIKeyUses() error {
 // apiKeyFromForm validates a request to create a key and returns the key,
 // without its ID
 func apiKeyFromForm(form url.Values, now time.Time) (*APIKey, error) {
+	name, err := apiKeyNameFromForm(form)
+	if err != nil {
+		return nil, err
+	}
 	key := &APIKey{
-		Name:      strings.TrimSpace(form.Get("name")),
+		Name:      name,
 		CreatedAt: now,
 		UsesByDay: []DayUses{},
-	}
-	if key.Name == "" {
-		return nil, fmt.Errorf("give the key a name")
-	}
-	if utf8.RuneCountInString(key.Name) > maxAPIKeyNameLength {
-		return nil, fmt.Errorf("the name is longer than %d characters", maxAPIKeyNameLength)
 	}
 	grant, err := grantFromForm(form)
 	if err != nil {
@@ -288,6 +291,18 @@ func apiKeyFromForm(form url.Values, now time.Time) (*APIKey, error) {
 		key.ExpiresAt = &expires
 	}
 	return key, nil
+}
+
+// apiKeyNameFromForm validates the name field of a form
+func apiKeyNameFromForm(form url.Values) (string, error) {
+	name := strings.TrimSpace(form.Get("name"))
+	if name == "" {
+		return "", fmt.Errorf("give the key a name")
+	}
+	if utf8.RuneCountInString(name) > maxAPIKeyNameLength {
+		return "", fmt.Errorf("the name is longer than %d characters", maxAPIKeyNameLength)
+	}
+	return name, nil
 }
 
 // refreshKeyCreatorGroups records groups as the creator groups of the keys
@@ -532,7 +547,7 @@ func HandleAPIKeyCreate(w http.ResponseWriter, r *http.Request) {
 			writePlainText(w, logger, http.StatusForbidden, "Forbidden")
 			return
 		}
-		if err := access.checkWithin(&key.Grant); err != nil {
+		if err := access.checkWithin(&key.Grant, "your groups"); err != nil {
 			writePlainText(w, logger, http.StatusForbidden, "The key can't do more than you: "+err.Error())
 			return
 		}
@@ -620,6 +635,207 @@ func HandleAPIKeysRevokeBy(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, logger, result)
 }
 
+// errAPIKeyNotFound is a key that doesn't exist or, to a single sign-on
+// user, someone else's key, which they don't see either
+var errAPIKeyNotFound = errors.New("no such API key")
+
+// HandleAPIKeyUpdate renames an API key, changes the jobs it covers and
+// removes scopes. The token stays the same, so the change reaches whatever
+// uses the key without handing out a new one. That is why a change can't
+// add a scope: a key handed out for reading must not start running jobs, or
+// with write, any command, without a new token. The expiry stays too.
+// @Summary      Change an API key
+// @Description  Renames the key, changes the jobs it covers and removes scopes. It can't add a scope or change the expiry: that needs a new key. The token stays the same and the change applies to the key's next request. The admin password may change any key, a single sign-on user only their own, and a job added to a key made by a single sign-on user must be one its creator's groups allow. Not available with an API key. All parameters are available as query parameters and as formData
+// @Tags         keys
+// @Produce      json
+// @Param        id       path      string    true   "ID of the key"
+// @Param        name     formData  string    true   "Name of the key"
+// @Param        scope    formData  []string  true   "Scopes the key keeps, of those it has: read, run or write; repeat for several"  collectionFormat(multi)
+// @Param        allJobs  formData  boolean   false  "Cover all jobs, including jobs added later; required for write"
+// @Param        job      formData  []string  false  "Job the key covers; repeat for several"  collectionFormat(multi)
+// @Param        pattern  formData  []string  false  "Job name pattern the key covers, * matches anything; repeat for several"  collectionFormat(multi)
+// @Success      200      {object}   APIKey
+// @Failure      400      {string}   string
+// @Failure      401      {string}   string
+// @Failure      403      {string}   string
+// @Failure      404      {string}   string
+// @Failure      429      {string}   string
+// @Failure      500      {string}   string
+// @Router       /api/keys/{id} [post]
+func HandleAPIKeyUpdate(w http.ResponseWriter, r *http.Request) {
+	logger := requestLogger(r)
+	if err := r.ParseForm(); err != nil {
+		writePlainText(w, logger, http.StatusBadRequest, err.Error())
+		return
+	}
+	name, err := apiKeyNameFromForm(r.Form)
+	if err != nil {
+		writePlainText(w, logger, http.StatusBadRequest, err.Error())
+		return
+	}
+	grant, err := grantFromForm(r.Form)
+	if err != nil {
+		writePlainText(w, logger, http.StatusBadRequest, err.Error())
+		return
+	}
+	// As when a key is created: a person's revoke and the creator groups a
+	// login records wait until the change is saved, and so does another
+	// change, so the key's grant can't change between the check and the save
+	apiKeyOwnersMu.Lock()
+	defer apiKeyOwnersMu.Unlock()
+	user, err := requestUser(r)
+	if err != nil {
+		logger.Warn("find who changes an api key", "err", err)
+		writePlainText(w, logger, http.StatusForbidden, "Forbidden")
+		return
+	}
+	id := chi.URLParam(r, "id")
+	before, err := readAPIKey(id)
+	// An SSO user doesn't see other people's keys, so to them someone
+	// else's key doesn't exist either
+	if errors.Is(err, errAPIKeyNotFound) || (err == nil && user != "" && !strings.EqualFold(before.CreatedBy, user)) {
+		writePlainText(w, logger, http.StatusNotFound, errAPIKeyNotFound.Error())
+		return
+	}
+	if err != nil {
+		logger.Error("read api key", "apiKey", id, "err", err)
+		writePlainText(w, logger, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if before.CreatedBy != "" {
+		addAuditAttrs(r, "createdBy", before.CreatedBy)
+	}
+	// What limits the jobs a change adds: the groups of the SSO user who
+	// changes their key, or for the admin password, the groups of the key's
+	// creator, which limit the key on every request anyway
+	bound, whose, than := accessFromContext(r.Context()), "your groups", "you"
+	if user == "" {
+		access, err := apiKeyAccess(before)
+		if err != nil {
+			logger.Error("find api key access", "apiKey", id, "err", err)
+			writePlainText(w, logger, http.StatusInternalServerError, err.Error())
+			return
+		}
+		bound, whose, than = access.Within, "the groups of "+before.CreatedBy, "its creator"
+	} else if bound == nil {
+		writePlainText(w, logger, http.StatusForbidden, "Forbidden")
+		return
+	}
+	if status, err := checkAPIKeyChange(before, &grant, bound, whose); err != nil {
+		message := err.Error()
+		if status == http.StatusForbidden {
+			message = "The key can't do more than " + than + ": " + message
+		}
+		writePlainText(w, logger, status, message)
+		return
+	}
+
+	var after APIKey
+	err = DB.Update(func(tx *bolt.Tx) error {
+		b := tx.Bucket(APIKeysBucket)
+		data := b.Get([]byte(id))
+		// Revoked since it was read: writing it would bring it back
+		if data == nil {
+			return errAPIKeyNotFound
+		}
+		// Read again for the uses recorded meanwhile
+		var stored storedAPIKey
+		if err := json.Unmarshal(data, &stored); err != nil {
+			return fmt.Errorf("decode api key: %w", err)
+		}
+		now := time.Now()
+		stored.Name = name
+		stored.Grant = grant
+		stored.UpdatedAt = &now
+		stored.UpdatedBy = user
+		updated, err := json.Marshal(stored)
+		if err != nil {
+			return err
+		}
+		after = stored.APIKey
+		return b.Put([]byte(id), updated)
+	})
+	switch {
+	case errors.Is(err, errAPIKeyNotFound):
+		writePlainText(w, logger, http.StatusNotFound, err.Error())
+		return
+	case err != nil:
+		logger.Error("change api key", "apiKey", id, "err", err)
+		writePlainText(w, logger, http.StatusInternalServerError, err.Error())
+		return
+	}
+	logger.Info("api key changed", "apiKey", id, "name", name, "scopes", grant.Scopes, "by", user)
+	addAuditAttrs(r, apiKeyChangeAuditAttrs(before, &after)...)
+	// With the uses not saved yet, as the list shows the key
+	apiKeyUses.peek(id).addTo(&after)
+	pruneUsage(&after, time.Now())
+	writeJSON(w, logger, &after)
+}
+
+// readAPIKey returns the key stored under id, without its secret
+func readAPIKey(id string) (*APIKey, error) {
+	var stored storedAPIKey
+	err := DB.View(func(tx *bolt.Tx) error {
+		data := tx.Bucket(APIKeysBucket).Get([]byte(id))
+		if data == nil {
+			return errAPIKeyNotFound
+		}
+		if err := json.Unmarshal(data, &stored); err != nil {
+			return fmt.Errorf("decode api key: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &stored.APIKey, nil
+}
+
+// checkAPIKeyChange returns the status and error that refuse changing key to
+// grant: a scope the key doesn't have (400), or a job the key didn't cover
+// that bound doesn't allow with the scopes kept (403). Patterns and all jobs
+// are left to the key's Within on every request, as when a key is created.
+// A nil bound allows every job.
+func checkAPIKeyChange(key *APIKey, grant *Grant, bound *Access, whose string) (int, error) {
+	for _, scope := range grant.Scopes {
+		if !slices.Contains(key.Scopes, scope) {
+			return http.StatusBadRequest, fmt.Errorf("a key can't gain a scope; create a new key with %s", scope)
+		}
+	}
+	if bound == nil {
+		return 0, nil
+	}
+	added := Grant{Scopes: grant.Scopes}
+	for _, job := range grant.Jobs {
+		if !key.CoversJob(job) {
+			added.Jobs = append(added.Jobs, job)
+		}
+	}
+	if len(added.Jobs) == 0 {
+		return 0, nil
+	}
+	if err := bound.checkWithin(&added, whose); err != nil {
+		return http.StatusForbidden, err
+	}
+	return 0, nil
+}
+
+// apiKeyChangeAuditAttrs describe a change of a key in the audit log: its
+// name and grant after the change, and the grant before it as old*
+func apiKeyChangeAuditAttrs(before, after *APIKey) []any {
+	attrs := []any{"name", after.Name}
+	if before.Name != after.Name {
+		attrs = append(attrs, "oldName", before.Name)
+	}
+	attrs = append(attrs, ssoGrantAuditAttrs(after.Grant)...)
+	old := ssoGrantAuditAttrs(before.Grant)
+	for i := 0; i < len(old); i += 2 {
+		name := old[i].(string)
+		old[i] = "old" + strings.ToUpper(name[:1]) + name[1:]
+	}
+	return append(attrs, old...)
+}
+
 // HandleAPIKeyRevoke deletes an API key, which stops working at once. The
 // admin password may revoke any key, an SSO user only their own.
 // @Summary      Revoke an API key
@@ -643,12 +859,11 @@ func HandleAPIKeyRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := chi.URLParam(r, "id")
-	errNotFound := errors.New("no such API key")
 	err = DB.Update(func(tx *bolt.Tx) error {
 		b := tx.Bucket(APIKeysBucket)
 		data := b.Get([]byte(id))
 		if data == nil {
-			return errNotFound
+			return errAPIKeyNotFound
 		}
 		var stored storedAPIKey
 		decodeErr := json.Unmarshal(data, &stored)
@@ -659,7 +874,7 @@ func HandleAPIKeyRevoke(w http.ResponseWriter, r *http.Request) {
 			// An SSO user doesn't see other people's keys, so to them
 			// someone else's key doesn't exist either
 			if !strings.EqualFold(stored.CreatedBy, user) {
-				return errNotFound
+				return errAPIKeyNotFound
 			}
 		}
 		// The admin password can delete a key that can't be read, which
@@ -670,7 +885,7 @@ func HandleAPIKeyRevoke(w http.ResponseWriter, r *http.Request) {
 		return b.Delete([]byte(id))
 	})
 	switch {
-	case errors.Is(err, errNotFound):
+	case errors.Is(err, errAPIKeyNotFound):
 		writePlainText(w, logger, http.StatusNotFound, err.Error())
 	case err != nil:
 		logger.Error("revoke api key", "apiKey", id, "err", err)

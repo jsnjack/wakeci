@@ -149,7 +149,7 @@ func TestAccessCheckWithin(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := groups.checkWithin(&tt.grant)
+			err := groups.checkWithin(&tt.grant, "your groups")
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Errorf("checkWithin() = %v, want nil", err)
@@ -161,7 +161,7 @@ func TestAccessCheckWithin(t *testing.T) {
 			}
 		})
 	}
-	if err := fullAccess.checkWithin(&Grant{Scopes: []string{ScopeWrite}, AllJobs: true}); err != nil {
+	if err := fullAccess.checkWithin(&Grant{Scopes: []string{ScopeWrite}, AllJobs: true}, "your groups"); err != nil {
 		t.Errorf("full access: checkWithin() = %v, want nil", err)
 	}
 }

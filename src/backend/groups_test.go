@@ -346,9 +346,10 @@ func TestEveryAPIRouteChecksAccess(t *testing.T) {
 		// The state of the server, for the banner, and the user's own access
 		"GET /api/queue/": true,
 		"GET /api/whoami": true,
-		// Their own keys; creating one checks the user's access itself
+		// Their own keys; creating or changing one checks the user's access itself
 		"GET /api/keys/":        true,
 		"POST /api/keys/":       true,
+		"POST /api/keys/{id}":   true,
 		"DELETE /api/keys/{id}": true,
 	}
 	router := chi.NewRouter()

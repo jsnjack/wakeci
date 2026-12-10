@@ -581,6 +581,7 @@ func apiRoutes(router chi.Router) {
 		router.Get("/", HandleAPIKeysList)
 		router.Post("/", HandleAPIKeyCreate)
 		router.Delete("/", HandleAPIKeysRevokeBy)
+		router.Post("/{id}", HandleAPIKeyUpdate)
 		router.Delete("/{id}", HandleAPIKeyRevoke)
 	})
 

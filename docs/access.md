@@ -179,6 +179,42 @@ log (`abortedBy`): the single sign-on email, the API key's name and ID, or
 "with the admin password". Everyone who may read the build sees it, unlike
 the people on the analytics page, which only the admin password sees.
 
+## Changing a key
+
+`POST /api/keys/{id}` (`HandleAPIKeyUpdate`) renames a key, changes the
+jobs it covers and removes scopes; Edit on the Keys page opens
+`KeyEditView.vue` with the same picker as a new key. The token stays the
+same, so whatever uses the key gets the change without a new token, at its
+next request: `verifyAPIKey` reads the key on every request, an MCP tool
+call is a request, and keys can't open a WebSocket.
+
+- **Scopes only shrink.** The token may be kept somewhere chosen for what
+  it could do when it was handed out, so a change can't add a scope: a
+  read key in a dashboard must not start running jobs, or with `write`,
+  any command. A key that needs more is a new key with a new token. The
+  expiry stays as created too.
+- **Who.** The admin password changes any key, a single sign-on user only
+  their own; someone else's key is a 404 to them, as with revoke.
+- **Added jobs stay within the groups.** A job the key didn't cover before
+  must be one the kept scopes are allowed on (`checkAPIKeyChange`): by the
+  groups of the single sign-on user who changes their key, or, when the
+  admin password changes a single sign-on user's key, by the creator's
+  groups, which limit the key on every request anyway, so the admin isn't
+  shown a change that does nothing. Patterns and all jobs are left to
+  `Within`, as when a key is created. What the key already had isn't
+  checked again, so a person whose groups lost a scope can still rename
+  their key.
+- **Same lock as creating.** The change holds `apiKeyOwnersMu`, so a
+  revoke of the person, another change or the creator groups a login
+  records can't come between the check and the save. It reads the key
+  again in the transaction that saves it, keeping the uses recorded
+  meanwhile, and answers 404 for a key revoked meanwhile instead of
+  writing it back.
+- **Audit.** `key.change` names the key, its creator, the new name and
+  grant, and the old ones as `oldName`, `oldScopes`, `oldAllJobs`,
+  `oldJobs` and `oldPatterns`. The Keys page shows when and by whom a key
+  last changed (`UpdatedAt`, `UpdatedBy`).
+
 ## Revoking a person
 
 The admin password (password login or Basic auth) lists and revokes every

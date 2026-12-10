@@ -76,18 +76,19 @@ func (a *Access) Allows(scope, name string) bool {
 
 // checkWithin returns an error if grant has a scope the access lacks, or a
 // scope on a job the access doesn't cover. Patterns and all jobs are left to
-// Within, which limits them to the access on every request.
-func (a *Access) checkWithin(grant *Grant) error {
+// Within, which limits them to the access on every request. whose names the
+// groups the access comes from in the error, e.g. "your groups".
+func (a *Access) checkWithin(grant *Grant, whose string) error {
 	if a.Full {
 		return nil
 	}
 	for _, scope := range grant.Scopes {
 		if !a.HasScope(scope) {
-			return fmt.Errorf("your groups don't have the %s scope", scope)
+			return fmt.Errorf("%s don't have the %s scope", whose, scope)
 		}
 		for _, job := range grant.Jobs {
 			if !a.Allows(scope, job) {
-				return fmt.Errorf("your groups don't allow %s on %s", scope, job)
+				return fmt.Errorf("%s don't allow %s on %s", whose, scope, job)
 			}
 		}
 	}
