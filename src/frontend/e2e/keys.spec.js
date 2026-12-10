@@ -247,16 +247,35 @@ test("should search the keys of many people", async ({ page }) => {
         (url) => url.pathname === "/api/keys/",
         (route) =>
             route.fulfill({
-                json: { admin: true, people, signedIn: [], keys: people.map((person, i) => fakeKey(`00000000000${i}`, `${person.split("@")[0]}-ci`, person)) },
+                json: {
+                    admin: true,
+                    people,
+                    signedIn: [],
+                    keys: [
+                        ...people.map((person, i) => fakeKey(`00000000000${i}`, `${person.split("@")[0]}-ci`, person)),
+                        fakeKey("000000000010", "zed-deploy", "zed@example.com"),
+                        fakeKey("000000000011", "COBRO_TESTS", ""),
+                        fakeKey("000000000012", "WAKESYNC", ""),
+                    ],
+                },
             }),
     );
     await page.goto("/keys");
-    await page.getByTestId("key-search").fill("zed");
-    await expect(page.getByTestId("key-group-zed@example.com")).toBeVisible();
+    // A person who matches shows all their keys
+    await page.getByTestId("key-search").fill("zed@");
+    await expect(page.getByTestId("key-group-zed@example.com").getByTestId("key-zed-ci")).toBeVisible();
+    await expect(page.getByTestId("key-group-zed@example.com").getByTestId("key-zed-deploy")).toBeVisible();
     await expect(page.getByTestId("key-group-ann@example.com")).toHaveCount(0);
-    // Key names match too
+    // Key names match too, and only the keys that match are shown
     await page.getByTestId("key-search").fill("ben-ci");
     await expect(page.getByTestId("key-group-ben@example.com")).toBeVisible();
+    await page.getByTestId("key-search").fill("cobro");
+    await expect(page.getByTestId("key-group-admin-password").getByTestId("key-COBRO_TESTS")).toBeVisible();
+    await expect(page.getByTestId("key-WAKESYNC")).toHaveCount(0);
+    await expect(page.getByTestId("key-group-zed@example.com")).toHaveCount(0);
+    await page.getByTestId("key-search").fill("deploy");
+    await expect(page.getByTestId("key-zed-deploy")).toBeVisible();
+    await expect(page.getByTestId("key-zed-ci")).toHaveCount(0);
     // And key IDs, which logs name keys by; each key shows its ID
     await page.getByTestId("key-search").fill("000000000003");
     await expect(page.getByTestId("key-group-dan@example.com").getByTestId("key-id")).toHaveText("000000000003");

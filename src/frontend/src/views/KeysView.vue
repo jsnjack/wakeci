@@ -280,11 +280,12 @@ export default {
             if (search === "") {
                 return sections;
             }
-            return sections.filter(
-                (section) =>
-                    section.title.toLowerCase().includes(search) ||
-                    section.keys.some((key) => key.name.toLowerCase().includes(search) || key.id.includes(search)),
-            );
+            // A person who matches keeps all their keys; otherwise only the
+            // keys that match are shown, and sections without one go
+            const keyMatches = (key) => key.name.toLowerCase().includes(search) || key.id.includes(search);
+            return sections
+                .map((section) => (section.person.toLowerCase().includes(search) ? section : { ...section, keys: section.keys.filter(keyMatches) }))
+                .filter((section) => section.person.toLowerCase().includes(search) || section.keys.length > 0);
         },
     },
     mounted() {
