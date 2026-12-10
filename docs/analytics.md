@@ -129,6 +129,18 @@ Activity (when builds start, who starts them, and the people and API keys).
 A change is shown only if both periods have at least 5 measures
 (`MIN_COMPARED`), so it isn't that of two builds.
 
+Loading: until the first answer comes, the analytics, API usage and
+Insights pages show the shape of their tiles and charts
+(`AnalyticsLoading`), or a Try again button if it failed. A later answer
+the user asked for (filters, range) dims the old numbers under a bar below
+the filters; a refresh for builds that ended or a reconnection doesn't, so
+a busy server doesn't make the page flicker. The analytics page keeps its
+last 8 answers in memory and shows one at once when the filters go back to
+it, while it asks again; they go with the page, and with a reconnection,
+whose access may differ. The jobs table draws the first 25 rows
+(`JOBS_SHOWN`) until "Show all" or a search: each row is about a hundred
+elements, and with 80 jobs the table took 220 ms of the first render.
+
 ## Job insights
 
 `GET /api/job/{name}/insights?builds=` (`HandleJobInsights`,

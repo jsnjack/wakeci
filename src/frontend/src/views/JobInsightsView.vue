@@ -1,5 +1,8 @@
 <template>
-    <div class="analytics-page insights-page">
+    <div
+        class="analytics-page insights-page"
+        :class="{ stale: loading && data }"
+    >
         <div class="tabs left-align">
             <router-link
                 :to="{ name: 'jobEdit', params: { name } }"
@@ -34,10 +37,6 @@
                     Last {{ count }}
                 </button>
             </nav>
-            <progress
-                v-show="loading"
-                class="circle small"
-            ></progress>
             <small
                 v-if="data"
                 class="muted"
@@ -46,7 +45,21 @@
                 {{ data.inHistory }} {{ data.inHistory === 1 ? "build" : "builds" }} of {{ name }} in the history, which keeps the last builds of all jobs
                 (Settings)
             </small>
+            <div
+                v-if="loading && data"
+                class="reload-bar"
+                role="progressbar"
+                aria-label="Loading insights"
+                data-cy="insights-reloading"
+            ></div>
         </nav>
+
+        <AnalyticsLoading
+            v-if="!data"
+            what="insights"
+            :failed="failed"
+            @retry="fetch"
+        />
 
         <template v-if="data && data.builds.length">
             <article
@@ -269,6 +282,7 @@
 import "@/assets/charts.css";
 import { STATUSES, ago, formatDuration, formatRate } from "@/analytics";
 import BuildStatus from "@/components/BuildStatus.vue";
+import AnalyticsLoading from "@/components/charts/AnalyticsLoading.vue";
 import BarList from "@/components/charts/BarList.vue";
 import DeltaChip from "@/components/charts/DeltaChip.vue";
 import StatTile from "@/components/charts/StatTile.vue";
@@ -285,7 +299,7 @@ const TASK_SERIES = 5;
 const FINAL = new Set(STATUSES.map((s) => s.status));
 
 export default {
-    components: { BarList, BuildStatus, DeltaChip, StatTile, StatusLegend, TaskBarsChart },
+    components: { AnalyticsLoading, BarList, BuildStatus, DeltaChip, StatTile, StatusLegend, TaskBarsChart },
     // The builds counted and the parameter shown are in the address: a
     // reload or a link shows the same view
     mixins: [
@@ -309,6 +323,8 @@ export default {
             builds: 40,
             data: null,
             loading: false,
+            // Whether the last answer failed, shown while there is no data
+            failed: false,
             paramName: "",
             subscription: "build:update:",
         };
@@ -409,11 +425,11 @@ export default {
             }
         },
         "ws.reconnects"() {
-            this.fetch();
+            this.fetch(true);
         },
     },
     created() {
-        this.refresh = debounce(() => this.fetch(), 3000, { maxWait: 15000 });
+        this.refresh = debounce(() => this.fetch(true), 3000, { maxWait: 15000 });
     },
     mounted() {
         this.setPage();
@@ -435,8 +451,13 @@ export default {
         setPage() {
             this.$store.commit("SET_CURRENT_PAGE", `Insights: ${this.name}`);
         },
-        fetch() {
-            this.loading = true;
+        // fetch asks for the job's insights. quiet, for builds that ended
+        // and reconnections, doesn't dim the page while it waits
+        fetch(quiet = false) {
+            if (!quiet) {
+                this.loading = true;
+            }
+            this.failed = false;
             const asked = `${this.name}/${this.builds}`;
             this.asked = asked;
             axios
@@ -446,7 +467,11 @@ export default {
                         this.data = response.data;
                     }
                 })
-                .catch(() => {})
+                .catch(() => {
+                    if (this.asked === asked) {
+                        this.failed = true;
+                    }
+                })
                 .finally(() => {
                     if (this.asked === asked) {
                         this.loading = false;

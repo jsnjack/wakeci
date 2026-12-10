@@ -1,5 +1,8 @@
 <template>
-    <div class="analytics-page">
+    <div
+        class="analytics-page"
+        :class="{ stale: loading && data }"
+    >
         <AnalyticsTabs />
 
         <nav
@@ -47,10 +50,6 @@
                 />
                 <span>Deleted jobs</span>
             </label>
-            <progress
-                v-show="loading"
-                class="circle small"
-            ></progress>
             <div class="max"></div>
             <small
                 v-if="data"
@@ -59,7 +58,21 @@
             >
                 {{ rangeText }}
             </small>
+            <div
+                v-if="loading && data"
+                class="reload-bar"
+                role="progressbar"
+                aria-label="Loading analytics"
+                data-cy="analytics-reloading"
+            ></div>
         </nav>
+
+        <AnalyticsLoading
+            v-if="!data"
+            what="analytics"
+            :failed="failed"
+            @retry="fetch"
+        />
 
         <article
             v-if="data && startsLate"
@@ -239,7 +252,7 @@
                             </thead>
                             <tbody>
                                 <tr
-                                    v-for="row in shownJobs"
+                                    v-for="row in visibleJobs"
                                     :key="row.name"
                                     :data-cy="`job-row-${row.name}`"
                                 >
@@ -363,6 +376,20 @@
                             </tbody>
                         </table>
                     </div>
+                    <nav
+                        v-if="visibleJobs.length < shownJobs.length"
+                        class="no-margin"
+                    >
+                        <button
+                            type="button"
+                            class="border small-round"
+                            data-cy="jobs-show-all"
+                            @click="allJobs = true"
+                        >
+                            <i>expand_more</i>
+                            <span>Show all {{ shownJobs.length }} jobs</span>
+                        </button>
+                    </nav>
                     <StatusLegend />
                     <p class="chart-note no-margin">
                         Last builds: a short bar finished, a full one failed or timed out; click one to open it. Trend: the median duration over these days,
@@ -446,6 +473,7 @@ import {
     plural,
 } from "@/analytics";
 import AnalyticsTabs from "@/components/AnalyticsTabs.vue";
+import AnalyticsLoading from "@/components/charts/AnalyticsLoading.vue";
 import BandLegend from "@/components/charts/BandLegend.vue";
 import BarList from "@/components/charts/BarList.vue";
 import DeltaChip from "@/components/charts/DeltaChip.vue";
@@ -465,6 +493,13 @@ import vuex from "vuex";
 const RANGES = [7, 30, 90, 365];
 const FINAL = new Set(STATUSES.map((s) => s.status));
 const PEOPLE_SHOWN = 5;
+// How many rows the jobs table shows before "Show all": each row draws a
+// hundred elements, so all of a large server's jobs made the page slow to
+// appear; the least reliable come first, and a filter shows all it matches
+const JOBS_SHOWN = 25;
+// How many answers the page keeps, to show at once when the filters go
+// back to them while it asks again
+const CACHED_ANSWERS = 8;
 // How many measures a period needs before the page compares it with the
 // period before, so a change isn't that of two builds
 const MIN_COMPARED = 5;
@@ -502,6 +537,7 @@ const COLUMNS = [
 
 export default {
     components: {
+        AnalyticsLoading,
         AnalyticsTabs,
         BandLegend,
         BarList,
@@ -551,8 +587,12 @@ export default {
             // Words the jobs table's names must all contain
             jobSearch: "",
             jobNames: [],
+            // Whether the jobs table shows more than JOBS_SHOWN rows
+            allJobs: false,
             data: null,
             loading: false,
+            // Whether the last answer failed, shown while there is no data
+            failed: false,
             subscription: "build:update:",
         };
     },
@@ -760,6 +800,9 @@ export default {
             const words = this.jobSearch.toLowerCase().split(/\s+/).filter(Boolean);
             return this.sortedJobs.filter((job) => words.every((word) => job.name.toLowerCase().includes(word)));
         },
+        visibleJobs() {
+            return this.allJobs || this.jobSearch.trim() !== "" ? this.shownJobs : this.shownJobs.slice(0, JOBS_SHOWN);
+        },
         triggerItems() {
             return this.data.triggers.map((item) => ({
                 key: item.kind,
@@ -801,14 +844,18 @@ export default {
             }
         },
         // Jobs the user may now read, and builds that ended while
-        // disconnected
+        // disconnected; earlier answers may show jobs they no longer may
         "ws.reconnects"() {
-            this.fetch();
+            this.answers.clear();
+            this.fetch(true);
         },
     },
     created() {
         // Builds end in bursts; one fetch covers them
-        this.refresh = debounce(() => this.fetch(), 3000, { maxWait: 15000 });
+        this.refresh = debounce(() => this.fetch(true), 3000, { maxWait: 15000 });
+        // Answers by paramsKey, oldest first; not reactive, and gone with
+        // the page, so another login never sees them
+        this.answers = new Map();
     },
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "Analytics");
@@ -832,20 +879,41 @@ export default {
         axisDuration,
         formatDuration,
         formatRate,
-        fetch() {
-            this.loading = true;
+        // fetch asks for the analytics of the filters. quiet, for builds that
+        // ended and reconnections, doesn't dim the page while it waits
+        fetch(quiet = false) {
+            if (!quiet) {
+                this.loading = true;
+            }
+            this.failed = false;
             const asked = this.paramsKey;
             this.asked = asked;
+            // Filters the page had before show at once, dimmed until the
+            // new answer comes
+            const earlier = this.answers.get(asked);
+            if (earlier && this.data !== earlier) {
+                this.data = earlier;
+                this.fetchChart();
+            }
             axios
                 .get("/api/analytics/", { params: this.params })
                 .then((response) => {
+                    this.answers.delete(asked);
+                    this.answers.set(asked, response.data);
+                    if (this.answers.size > CACHED_ANSWERS) {
+                        this.answers.delete(this.answers.keys().next().value);
+                    }
                     // An answer to an older choice of filters is dropped
                     if (this.asked === asked) {
                         this.data = response.data;
                         this.fetchChart();
                     }
                 })
-                .catch(() => {})
+                .catch(() => {
+                    if (this.asked === asked) {
+                        this.failed = true;
+                    }
+                })
                 .finally(() => {
                     if (this.asked === asked) {
                         this.loading = false;

@@ -182,6 +182,61 @@ body.dark {
   gap: 1.5rem;
 }
 
+/* While new numbers load over old ones (the class stale on the page): a
+   bar under the filters, and the old numbers dimmed. Both wait a moment,
+   so a quick answer doesn't flicker; the first load has AnalyticsLoading */
+.analytics-page .analytics-filters,
+.analytics-page .insight-filters {
+  position: relative;
+}
+.analytics-page .reload-bar {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -0.875rem;
+  block-size: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-container-highest);
+  animation: reload-bar-in 0.2s 0.15s both;
+}
+.analytics-page .reload-bar::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inline-size: 30%;
+  background: var(--primary);
+  animation: reload-bar-run 1.1s ease-in-out infinite;
+}
+@keyframes reload-bar-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes reload-bar-run {
+  from {
+    inset-inline-start: -30%;
+  }
+  to {
+    inset-inline-start: 100%;
+  }
+}
+.analytics-page > .section,
+.analytics-page > article {
+  transition: opacity 0.2s;
+}
+.analytics-page.stale > .section,
+.analytics-page.stale > article {
+  opacity: 0.45;
+  transition-delay: 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .analytics-page .reload-bar::after {
+    inline-size: 100%;
+    opacity: 0.6;
+    animation: none;
+  }
+}
+
 /* Sections of a page under small headings, such as Reliability and Speed */
 .analytics-page .section {
   display: flex;

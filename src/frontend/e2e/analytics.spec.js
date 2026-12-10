@@ -497,3 +497,83 @@ test("the page works while the duration chart's request is on its way", async ({
     await expect(page.getByTestId("jobs-container")).toBeVisible();
     expect(errors).toEqual([]);
 });
+
+// The first answer has the page's shape while it loads and a way to ask
+// again when it fails; a later one dims the numbers under a bar
+test("analytics show their loading and failed states", async ({ page, wake }) => {
+    const name = await wake.createJob("tasks:\n  - name: ok\n    run: echo ok\n");
+    const id = await wake.runJob(name);
+    await wake.waitForBuild(id);
+    await waitForEnd(page, id);
+
+    let hold = null;
+    let fail = true;
+    await page.route(
+        (url) => url.pathname === "/api/analytics/" && !url.searchParams.has("job"),
+        async (route) => {
+            if (fail) {
+                return route.fulfill({ status: 500, body: "down" });
+            }
+            await hold;
+            return route.fallback();
+        },
+    );
+    await page.goto("/analytics");
+    await expect(page.getByTestId("analytics-failed")).toContainText("Couldn't load analytics");
+
+    let release;
+    hold = new Promise((resolve) => (release = resolve));
+    fail = false;
+    await page.getByTestId("analytics-retry").click();
+    await expect(page.getByTestId("analytics-loading")).toContainText("Loading analytics…");
+    release();
+    await expect(page.getByTestId("tile-builds")).toBeVisible();
+    await expect(page.getByTestId("analytics-loading")).toHaveCount(0);
+
+    hold = new Promise((resolve) => (release = resolve));
+    await page.getByTestId("range-7").click();
+    await expect(page.getByTestId("analytics-reloading")).toBeVisible();
+    await expect(page.locator(".analytics-page")).toHaveClass(/stale/);
+    // The old numbers stay while the new ones load
+    await expect(page.getByTestId("tile-builds")).toBeVisible();
+    release();
+    await expect(page.getByTestId("analytics-reloading")).toHaveCount(0);
+    await expect(page.locator(".analytics-page")).not.toHaveClass(/stale/);
+
+    // Back to filters the page had: their answer shows before the new one
+    hold = new Promise((resolve) => (release = resolve));
+    await page.getByTestId("range-30").click();
+    await expect(page.getByTestId("analytics-range")).toBeVisible();
+    await expect(page.getByTestId("analytics-reloading")).toBeVisible();
+    await expect(page.getByTestId("tile-builds")).toBeVisible();
+    release();
+    await expect(page.getByTestId("analytics-reloading")).toHaveCount(0);
+});
+
+test("the jobs table shows the least reliable 25 jobs until asked for all", async ({ page, wake }) => {
+    const name = await wake.createJob("tasks:\n  - name: ok\n    run: echo ok\n");
+    const id = await wake.runJob(name);
+    await wake.waitForBuild(id);
+    await waitForEnd(page, id);
+    await page.route(
+        (url) => url.pathname === "/api/analytics/" && !url.searchParams.has("job"),
+        async (route) => {
+            const response = await route.fetch();
+            const data = await response.json();
+            const template = data.jobs.find((job) => job.name === name);
+            data.jobs = Array.from({ length: 30 }, (_, i) => ({ ...template, name: `many-${String(i).padStart(2, "0")}` }));
+            return route.fulfill({ response, json: data });
+        },
+    );
+    await page.goto("/analytics");
+    const rows = page.getByTestId("jobs-table").locator("tbody tr");
+    await expect(rows).toHaveCount(25);
+    // A filter shows all it matches
+    await page.getByTestId("jobs-table-search").fill("many-2");
+    await expect(rows).toHaveCount(10);
+    await page.getByTestId("jobs-table-search").fill("");
+    await expect(rows).toHaveCount(25);
+    await page.getByTestId("jobs-show-all").click();
+    await expect(rows).toHaveCount(30);
+    await expect(page.getByTestId("jobs-show-all")).toHaveCount(0);
+});

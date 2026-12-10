@@ -1,5 +1,8 @@
 <template>
-    <div class="analytics-page">
+    <div
+        class="analytics-page"
+        :class="{ stale: loading && data }"
+    >
         <AnalyticsTabs />
 
         <nav
@@ -36,10 +39,6 @@
                 class="filter-select"
                 data-cy="who-filter"
             />
-            <progress
-                v-show="loading"
-                class="circle small"
-            ></progress>
             <div class="max"></div>
             <small
                 v-if="data"
@@ -48,7 +47,21 @@
             >
                 {{ rangeText }} · server time
             </small>
+            <div
+                v-if="loading && data"
+                class="reload-bar"
+                role="progressbar"
+                aria-label="Loading API usage"
+                data-cy="usage-reloading"
+            ></div>
         </nav>
+
+        <AnalyticsLoading
+            v-if="!data"
+            what="API usage"
+            :failed="failed"
+            @retry="fetch"
+        />
 
         <article
             v-if="data && startsLate"
@@ -195,6 +208,7 @@
 import "@/assets/charts.css";
 import { OUTCOMES, VIAS, barWidth, dayLabel, formatRate, formatShare, perDay, plural } from "@/analytics";
 import AnalyticsTabs from "@/components/AnalyticsTabs.vue";
+import AnalyticsLoading from "@/components/charts/AnalyticsLoading.vue";
 import BarList from "@/components/charts/BarList.vue";
 import OutcomeBar from "@/components/charts/OutcomeBar.vue";
 import SearchSelect from "@/components/SearchSelect.vue";
@@ -213,7 +227,7 @@ const PEOPLE_SHOWN = 10;
 const PERSON_ICONS = { apikey: "key", sso: "person", password: "person" };
 
 export default {
-    components: { AnalyticsTabs, BarList, OutcomeBar, SearchSelect, StatTile, StatusBarsChart, StatusLegend, UsageTable },
+    components: { AnalyticsLoading, AnalyticsTabs, BarList, OutcomeBar, SearchSelect, StatTile, StatusBarsChart, StatusLegend, UsageTable },
     // Everything the page shows is in its address: a reload or a link shows
     // the same view
     mixins: [
@@ -243,6 +257,8 @@ export default {
             toolsSearch: "",
             data: null,
             loading: false,
+            // Whether the last answer failed, shown while there is no data
+            failed: false,
             routeColumns: [
                 { key: "via", label: "Interface", nowrap: true, format: (row) => VIAS[row.via] || row.via },
                 { key: "route", label: "Route", code: true, format: (row) => row.route || "No matching route" },
@@ -365,7 +381,7 @@ export default {
     watch: {
         // Requests made while disconnected
         "ws.reconnects"() {
-            this.fetch();
+            this.fetch(true);
         },
     },
     mounted() {
@@ -378,8 +394,13 @@ export default {
         barWidth,
         dayLabel,
         formatShare,
-        fetch() {
-            this.loading = true;
+        // fetch asks for the usage of the filters. quiet, for reconnections,
+        // doesn't dim the page while it waits
+        fetch(quiet = false) {
+            if (!quiet) {
+                this.loading = true;
+            }
+            this.failed = false;
             const asked = this.paramsKey;
             this.asked = asked;
             axios
@@ -390,7 +411,11 @@ export default {
                         this.data = response.data;
                     }
                 })
-                .catch(() => {})
+                .catch(() => {
+                    if (this.asked === asked) {
+                        this.failed = true;
+                    }
+                })
                 .finally(() => {
                     if (this.asked === asked) {
                         this.loading = false;
