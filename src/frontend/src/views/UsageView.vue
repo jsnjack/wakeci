@@ -100,7 +100,7 @@
 
             <section class="section">
                 <div class="section-head">
-                    <h2 class="section-title">Who uses wakeci, and how</h2>
+                    <h2 class="section-title">Who uses wakeci</h2>
                 </div>
                 <div class="pair">
                     <article

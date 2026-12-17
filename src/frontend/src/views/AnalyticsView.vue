@@ -51,7 +51,7 @@
                         class="small"
                         data-cy="deleted-jobs"
                     />
-                    Deleted jobs
+                    Include deleted jobs
                 </label>
                 <span
                     v-if="data"
@@ -82,7 +82,7 @@
             class="note"
             data-cy="analytics-since"
         >
-            <i class="icon small">info</i> wakeci keeps analytics since {{ sinceText }}, so the days before have no builds.
+            <i class="icon small">info</i> Analytics start on {{ sinceText }}.
         </div>
 
         <template v-if="data && data.totals.builds > 0">
@@ -160,7 +160,7 @@
                                 :points="durationPoints"
                                 :max="durationMax"
                                 :format="axisDuration"
-                                label="Median and 95th percentile of build duration"
+                                label="Median and p95 of build duration"
                             />
                             <div
                                 v-else
@@ -192,9 +192,9 @@
                                     :points="waitPoints"
                                     :max="waitMax"
                                     :format="axisDuration"
-                                    label="Median and 95th percentile of the time builds waited for a slot"
+                                    label="Median and p95 of the time builds waited for a slot"
                                 />
-                                <p class="chart-note">From queued until a slot was free. A rising 95th percentile means builds wait for a slot.</p>
+                                <p class="chart-note">From queued until a slot was free. A rising p95 means builds wait for a slot.</p>
                             </template>
                             <div
                                 v-else-if="!chartDays"
@@ -391,12 +391,6 @@
                         </button>
                     </div>
                     <StatusLegend />
-                    <p class="chart-note">
-                        Last builds: a short bar finished, a full one failed or timed out; click one to open it. Trend: the median duration over these days,
-                        with the 95th percentile as a band; click it to see the job in the charts above. Change: the median against the {{ days }} days before.
-                        Wait: the 95th percentile of the queue wait; click it to see the job's wait and concurrency in the charts above. Build time: the job's
-                        share of all jobs.
-                    </p>
                 </article>
             </section>
 
@@ -513,7 +507,7 @@ const PERSON_ICONS = { apikey: "key", sso: "person", password: "person", build: 
 
 const COLUMNS = [
     { key: "name", label: "Job", sort: true },
-    { key: "recent", label: "Last builds" },
+    { key: "recent", label: "Last builds", tip: "A short bar finished, a full one failed or timed out. Click one to open it" },
     {
         key: "successRate",
         label: "Success",
@@ -522,15 +516,15 @@ const COLUMNS = [
         tip: "Finished builds among finished, failed and timed out ones; amber under 90%, red under 75%",
     },
     { key: "builds", label: "Builds", numeric: true, sort: true },
-    { key: "p50", label: "Duration", numeric: true, sort: true, tip: "Median of successful builds, and their 95th percentile" },
-    { key: "trend", label: "Trend", tip: "Median duration over these days; click to see the job in the charts" },
+    { key: "p50", label: "Duration", numeric: true, sort: true, tip: "Median of successful builds, and p95: 95% took less" },
+    { key: "trend", label: "Trend", tip: "Median duration over these days, with p95 as a band. Click it to see the job in the charts" },
     { key: "change", label: "Change", numeric: true, sort: true, tip: "Median duration against the period before" },
     {
         key: "wait",
         label: "Wait",
         numeric: true,
         sort: true,
-        tip: "95th percentile of the queue wait; click it to see the job's wait and concurrency in the charts above",
+        tip: "p95 of the queue wait: 95% waited less. Click it to see the job in the charts",
     },
     { key: "buildTime", label: "Build time", numeric: true, sort: true, tip: "Total time the job's builds ran, failed ones included" },
     { key: "last", label: "Last build", sort: true },
@@ -672,6 +666,7 @@ export default {
                 {
                     key: "duration",
                     label: "Median duration",
+                    tip: "Half of the builds took less. p95: 95% took less",
                     value: t.duration.count ? formatDuration(t.duration.p50) : "—",
                     delta: this.percentileDelta(t.duration, d.previousDuration, "p50"),
                     sub: t.duration.count ? `p95 ${formatDuration(t.duration.p95)} · successful builds` : "no successful builds",
@@ -680,9 +675,10 @@ export default {
                 {
                     key: "wait",
                     label: "Queue wait, p95",
+                    tip: "95% of the builds waited less",
                     value: t.wait.count ? formatDuration(t.wait.p95) : "—",
                     delta: this.percentileDelta(t.wait, d.previousWait, "p95"),
-                    sub: t.wait.count ? `95% started within it · median ${formatDuration(t.wait.p50)}` : "not recorded for these builds",
+                    sub: t.wait.count ? `median ${formatDuration(t.wait.p50)}` : "not recorded for these builds",
                     spark: days.map((day) => (day.wait.count ? day.wait.p95 : null)),
                 },
             ];

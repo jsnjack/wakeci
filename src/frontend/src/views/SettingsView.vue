@@ -121,7 +121,7 @@
                         ><i class="icon small">key</i><span>Manage API keys</span></router-link
                     >
                 </div>
-                <p class="muted">Each key has its own limits. A key that goes over them gets 429 and waits as long as Retry-After says.</p>
+                <p class="muted">Limits apply to each key. Over them, requests get 429 with a Retry-After header.</p>
                 <div class="cols">
                     <div class="form-field">
                         <label
@@ -207,7 +207,7 @@
                             <span
                                 id="password-help"
                                 class="hint"
-                                >For password login and Basic auth. Leave it empty to keep the current one</span
+                                >Leave empty to keep the current password. Basic auth uses it too.</span
                             >
                         </div>
                     </div>
@@ -324,11 +324,7 @@ export default {
                 return "";
             }
             const requests = burst === 1 ? "1 request" : `${burst} requests`;
-            return (
-                `With these values, a script can send ${requests} as fast as it can, even all within one second, then ${rate} a second. ` +
-                `The burst isn't reset on a timer: every second gives ${rate} of it back and every request uses one. ` +
-                `So ${duration(burst / rate)} without requests fill it again, and a key that keeps sending ${rate} a second never gets any back.`
-            );
+            return `A key can send ${requests} at once, then ${rate} a second. After ${duration(burst / rate)} of quiet, it can send ${burst} again.`;
         },
         // Not while stopping: the banner says what happens next
         canUpdate: function () {

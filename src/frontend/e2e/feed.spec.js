@@ -11,7 +11,7 @@ test("should open the builds page", async ({ page }) => {
 test("should filter builds", async ({ page, wake }) => {
     const name = await wake.createJob();
     await wake.showFeed(name);
-    await expect(page.getByTestId("no-builds-found")).toContainText("No builds found");
+    await expect(page.getByTestId("no-builds-found")).toContainText(/No builds (yet|match)/);
     await page.getByTestId("filter").fill("");
     await wake.runJob(name);
     await page.getByTestId("filter").fill(name);
@@ -233,7 +233,7 @@ tasks:
     await expect(page).toHaveURL(/\/\?q=/);
     await expect(builds).toHaveCount(1);
     await page.getByTestId("start-job-confirm").click();
-    await expect(page.locator(".notification-content")).toContainText(`${name} has been scheduled`);
+    await expect(page.locator(".notification-content")).toContainText(/ #\d+ is queued/);
     await expect(builds).toHaveCount(2);
     await expect(builds.first().getByTestId("tag-value")).toHaveText(["prod"]);
     // A finished build can't be aborted, nor a running one run again

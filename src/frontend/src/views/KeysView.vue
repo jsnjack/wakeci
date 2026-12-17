@@ -233,7 +233,7 @@ export default {
             const sections = [];
             const byPassword = this.keys.filter((key) => key.createdBy === "");
             if (byPassword.length > 0) {
-                sections.push({ id: "admin-password", person: "", title: "Made with the admin password", keys: byPassword });
+                sections.push({ id: "admin-password", person: "", title: "Created with the admin password", keys: byPassword });
             }
             for (const person of this.people) {
                 const lower = person.toLowerCase();

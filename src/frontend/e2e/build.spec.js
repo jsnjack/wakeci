@@ -370,5 +370,5 @@ tasks:
     await expect(page.getByTestId("run-param-TARGET")).toHaveValue("prod");
     await page.getByTestId("run-param-TARGET").fill("test");
     await page.getByTestId("start-job-confirm").click();
-    await expect(page.locator(".notification-content")).toContainText(`${name} has been scheduled`);
+    await expect(page.locator(".notification-content")).toContainText(/ #\d+ is queued/);
 });

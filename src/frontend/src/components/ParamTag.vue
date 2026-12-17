@@ -88,7 +88,7 @@ export default {
                     clearTimeout(this.timer);
                     this.timer = setTimeout(() => (this.copied = false), 1500);
                 },
-                () => this.$notify({ text: "The browser didn't let the page copy", type: "error" }),
+                () => this.$notify({ text: "Couldn't copy: the browser blocked it", type: "error" }),
             );
         },
     },

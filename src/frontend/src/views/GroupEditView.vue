@@ -38,11 +38,11 @@
             >
         </div>
         <p v-else-if="noGroup">
-            What people in <b data-cy="group-title">none of the groups</b> may do when they sign in with single sign-on. Members of a group get only their
-            groups' permissions. A change applies to their next request.
+            What <b data-cy="group-title">everyone else</b> may do: people who sign in with SSO and are in none of your groups. Changes apply from their next
+            request.
         </p>
         <p v-else>
-            What members of <b data-cy="group-title">{{ name }}</b> may do. A change applies to their next request.
+            What members of <b data-cy="group-title">{{ name }}</b> may do. Changes apply from their next request.
         </p>
 
         <AccessPicker
@@ -57,7 +57,7 @@
             class="warning"
             data-cy="no-group-write-warning"
         >
-            With write, anyone the identity provider lets in who is in none of the groups can change jobs, and so run commands on this server.
+            With write, anyone your identity provider lets in can change jobs, and so run commands on this server.
         </p>
 
         <SaveBar
@@ -83,7 +83,7 @@
                 data-cy="save-group"
                 :disabled="saving"
             >
-                {{ isNew ? "Add group" : "Allow" }}
+                {{ isNew ? "Create group" : "Allow" }}
             </button>
         </div>
     </form>
@@ -202,7 +202,7 @@ export default {
             axios
                 .post(url, data)
                 .then((response) => {
-                    const text = this.noGroup ? "People in no group can sign in" : `${escapeHtml(response.data.name)} saved`;
+                    const text = this.noGroup ? "Everyone else can sign in" : `${escapeHtml(response.data.name)} saved`;
                     this.$notify({ text, type: "primary" });
                     this.markSaved(values);
                     if (!this.existed) {

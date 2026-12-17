@@ -1,5 +1,5 @@
 desc: Ask a cow to say something smart
-# 'params' are injected as environmetal variables
+# 'params' are injected as environment variables
 # The feed shows the params a build changed from these defaults, labels first
 params:
   - SLEEP: 5
@@ -126,7 +126,7 @@ on_pending:
 finally:
   - name: List all files
     run: ls -alh
-# Default environmetal variables, inject by wake:
+# Default environment variables, inject by wake:
 # "WAKE_BUILD_ID" - current build id, e.g. 169
 # "WAKE_BUILD_STATUS" - status of the build when the task starts: `pending` in
 #                       on_pending tasks, `running` in main and on_running tasks

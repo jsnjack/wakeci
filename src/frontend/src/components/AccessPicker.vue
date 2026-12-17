@@ -105,7 +105,7 @@
                 <span
                     v-else
                     class="hint"
-                    >For example test_*, vrec_*. Jobs added later that match are included</span
+                    >For example test_*, deploy_*. Includes matching jobs added later</span
                 >
             </div>
             <div class="cluster between gap-2">

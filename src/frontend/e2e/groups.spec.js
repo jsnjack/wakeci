@@ -80,7 +80,7 @@ test("should hide the groups from anyone but the admin password", async ({ page 
 test("should say that single sign-on isn't set up yet", async ({ page }) => {
     // The test servers have no identity provider
     await page.goto("/settings");
-    await expect(page.getByTestId("sso-not-set-up")).toContainText("Single sign-on isn't set up on this server");
+    await expect(page.getByTestId("sso-not-set-up")).toContainText("SSO isn't set up");
     await expect(page.getByTestId("add-group")).toBeVisible();
 });
 
@@ -102,7 +102,7 @@ test("should show how many members of a group are signed in", async ({ page }) =
 test("should show an empty list of groups", async ({ page }) => {
     await page.route("**/api/groups/", (route) => route.fulfill({ json: { ssoEnabled: true, groups: [] } }));
     await page.goto("/settings");
-    await expect(page.getByTestId("no-groups")).toContainText("Nobody can sign in with single sign-on until you add one");
+    await expect(page.getByTestId("no-groups")).toContainText("Nobody can sign in with SSO until you add one");
 });
 
 test("should only offer a group member what their groups allow", async ({ page, wake }) => {
@@ -223,7 +223,7 @@ test("should let the admin allow people in no group, and warn about write", asyn
         await expect(row.getByTestId("no-group-off")).toContainText("Can't sign in");
         await row.getByTestId("allow-no-group").click();
         await expect(page).toHaveURL(/\/settings\/no-group$/);
-        await expect(page.getByTestId("group-title")).toHaveText("none of the groups");
+        await expect(page.getByTestId("group-title")).toHaveText("everyone else");
 
         // Read on all jobs to start with; write gets a warning
         await expect(page.getByTestId("save-group")).toHaveText("Allow");

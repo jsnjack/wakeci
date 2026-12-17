@@ -17,7 +17,7 @@
                 class="panel cluster between text-sm"
                 data-cy="filtered-updates"
             >
-                <span>{{ filteredUpdates }} new {{ filteredUpdates === 1 ? "build doesn't" : "builds don't" }} match the search</span>
+                <span>{{ filteredUpdates }} new {{ filteredUpdates === 1 ? "build" : "builds" }} hidden by your search</span>
                 <button
                     type="button"
                     class="btn btn-sm"
@@ -64,7 +64,8 @@
                 data-cy="no-builds-found"
             >
                 <i class="icon large">water</i>
-                <span>No builds found</span>
+                <span v-if="filter.trim()">No builds match "{{ filter.trim() }}"</span>
+                <span v-else>No builds yet. <router-link to="/jobs">Run a job</router-link> to see it here.</span>
             </div>
 
             <div

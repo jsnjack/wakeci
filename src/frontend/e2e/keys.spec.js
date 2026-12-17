@@ -220,7 +220,7 @@ test("should let the admin password revoke the access of a person", async ({ pag
 
     // Keys made with the admin password come first and are revoked one by one
     const password = page.getByTestId("key-group-admin-password");
-    await expect(password).toContainText("Made with the admin password");
+    await expect(password).toContainText("Created with the admin password");
     await expect(password.getByTestId("key-shared")).toBeVisible();
     await expect(password.getByTestId("revoke-person")).toHaveCount(0);
 

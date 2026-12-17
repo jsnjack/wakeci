@@ -23,10 +23,7 @@
             <div class="prose stack gap-3">
                 <p>Search for builds by <b>ID</b>, <b>name</b>, <b>parameters</b>, or <b>status</b>. Keywords are separated by spaces.</p>
 
-                <p>
-                    Use <code>+</code> to require a keyword, <code>-</code> to exclude it, or quotes for exact phrases. Keywords use OR logic: if any match, the
-                    build is returned.
-                </p>
+                <p>Use <code>+</code> to require a keyword, <code>-</code> to exclude it, or quotes for exact phrases. A build matches if any word does.</p>
 
                 <p>Specific attributes can be targeted using <code>key:value</code> syntax, e.g., <code>status:failed</code> or <code>name:myjob</code>.</p>
 

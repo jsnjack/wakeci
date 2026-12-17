@@ -57,7 +57,7 @@
                             data-cy="start-build-button"
                             @click="startNow"
                         >
-                            <i class="icon">play_arrow</i> Start now
+                            <i class="icon">play_arrow</i> Start now and skip the queue
                         </button>
                         <button
                             type="button"

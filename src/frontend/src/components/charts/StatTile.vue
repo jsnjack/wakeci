@@ -1,7 +1,11 @@
 <template>
     <article class="stat-tile">
         <div class="head">
-            <span class="label">{{ label }}</span>
+            <span
+                class="label"
+                :data-tip="tip || null"
+                >{{ label }}</span
+            >
             <DeltaChip
                 v-if="delta"
                 v-bind="delta"
@@ -50,6 +54,11 @@ export default {
         value: {
             type: String,
             required: true,
+        },
+        // Explains the name under the pointer
+        tip: {
+            type: String,
+            default: "",
         },
         sub: {
             type: String,

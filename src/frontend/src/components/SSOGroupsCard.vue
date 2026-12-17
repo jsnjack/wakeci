@@ -15,16 +15,13 @@
                 <span>New group</span>
             </router-link>
         </div>
-        <p class="muted">
-            People sign in with single sign-on if the identity provider says they are in one of these groups. Names are matched ignoring case, and someone in
-            several groups gets the permissions of all of them. People in none of them can sign in only if you allow it below.
-        </p>
+        <p class="muted">People in these groups can sign in with SSO. Someone in several groups gets the permissions of all of them.</p>
         <p
             v-if="!ssoEnabled"
             class="notice"
             data-cy="sso-not-set-up"
         >
-            Single sign-on isn't set up on this server. Groups take effect once <code>sso.idpmetadata</code> is set in Wakefile.yaml.
+            SSO isn't set up. Set <code>sso.idpmetadata</code> in Wakefile.yaml to use these groups.
         </p>
 
         <div class="rows">
@@ -113,8 +110,8 @@
                 <p class="muted">
                     {{
                         noGroup
-                            ? "Everyone who signs in gets the permissions of people in no group."
-                            : "Nobody can sign in with single sign-on until you add one or allow people in no group."
+                            ? "Everyone who signs in with SSO gets the permissions below."
+                            : "Nobody can sign in with SSO until you add one or allow everyone else."
                     }}
                 </p>
             </div>
@@ -173,7 +170,7 @@
                         v-else
                         class="muted"
                         data-cy="no-group-off"
-                        >Can't sign in. Allow it to give people whose groups match none above permissions of their own.</small
+                        >Can't sign in</small
                     >
                 </div>
                 <div class="row-actions">
@@ -288,7 +285,7 @@ export default {
             axios
                 .delete("/api/nogroup")
                 .then(() => {
-                    this.$notify({ text: "People in no group can no longer sign in", type: "primary" });
+                    this.$notify({ text: "Everyone else can no longer sign in", type: "primary" });
                     this.fetch();
                 })
                 .catch(() => {});

@@ -174,7 +174,7 @@ router.afterEach((to, from, failure) => {
 const versionCheckTimeout = 5000;
 
 function cantLoad() {
-    notify({ type: "error", text: "This page couldn't be loaded. Reload the page to try again." });
+    notify({ type: "error", text: "Couldn't load this page. Reload to try again." });
 }
 
 async function runningVersion() {

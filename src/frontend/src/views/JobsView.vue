@@ -216,7 +216,8 @@
                 class="jobs-empty stack muted"
             >
                 <i class="icon large">water</i>
-                <span>No jobs found</span>
+                <span v-if="filter">No jobs match "{{ filter }}"</span>
+                <span v-else>{{ canAny("write") ? "No jobs yet. Create your first one." : "No jobs yet" }}</span>
             </div>
             <div
                 v-if="!fetchingDone"
@@ -259,7 +260,7 @@
                         name="new-job-name"
                         required
                     />
-                    <span class="hint">Also the job file's name, in the job directory</span>
+                    <span class="hint">Also names the job file</span>
                 </div>
             </form>
             <template #actions>
@@ -500,7 +501,7 @@ export default {
                 .post("/api/jobs/create", data)
                 .then(() => {
                     this.createOpen = false;
-                    this.$notify({ text: "New job created", type: "primary" });
+                    this.$notify({ text: `${escapeHtml(this.newJobName)} created`, type: "primary" });
                     this.fetch();
                 })
                 .catch(() => {});

@@ -106,12 +106,12 @@ tasks:
     await expect(form.locator(".label-text")).toHaveText([/BRANCH_LABEL/, /TARGET/, /CLEANUP/]);
     await expect(form).toContainText("Where it deploys");
     await page.getByTestId("run-param-TARGET").fill("");
-    await expect(page.getByTestId("run-empty-default")).toHaveText("Empty runs the default, staging");
+    await expect(page.getByTestId("run-empty-default")).toHaveText("Leave empty to use the default: staging");
     await page.getByTestId("run-param-TARGET").fill("prod");
     await page.getByTestId("run-param-CLEANUP").check();
     await expect(page.getByTestId("run-changed")).toHaveCount(2);
     await page.getByTestId("start-job-confirm").click();
-    await expect(page.locator(".notification-content")).toContainText(`${name} has been scheduled`);
+    await expect(page.locator(".notification-content")).toContainText(/ #\d+ is queued/);
 
     // The next run starts from the job's defaults again: the browser keeps
     // no values, since they can hold secrets and artifacts can read them

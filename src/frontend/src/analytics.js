@@ -26,7 +26,7 @@ export function statusOf(status) {
 export const TRIGGERS = {
     interval: "Schedule (interval)",
     password: "Password (web or API)",
-    sso: "Single sign-on",
+    sso: "SSO",
     apikey: "API keys (REST or MCP)",
     unknown: "Not recorded (older builds)",
 };

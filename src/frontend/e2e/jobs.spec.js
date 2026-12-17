@@ -5,7 +5,7 @@ async function createJob(page, name) {
     await page.getByTestId("create-job").click();
     await page.locator("input[name=new-job-name]").fill(name);
     await page.getByTestId("create-job-button").click();
-    await expect(page.locator(".notification-content")).toContainText("New job created");
+    await expect(page.locator(".notification-content")).toContainText(`${name} created`);
 }
 
 // row is the jobs page's row of the job name
@@ -33,7 +33,7 @@ test("should handle API network errors without crashing", async ({ page }) => {
     await page.goto("/jobs");
     await expect(page).toHaveURL(/\/jobs$/);
     await expect(page.locator(".notification-content")).toContainText("Network Error");
-    await expect(page.getByTestId("jobs-container")).toContainText("No jobs found");
+    await expect(page.getByTestId("jobs-container")).toContainText(/No jobs (yet|match)/);
 });
 
 test("should create a new job", async ({ page, wake }) => {
@@ -62,8 +62,8 @@ test("should escape HTML in a job name shown in notifications", async ({ page, w
     await createJob(page, name);
     await row(page, name).getByTestId("run-job-button").click();
     await page.getByTestId("start-job-confirm").click();
-    const notification = page.locator(".notification-content").filter({ hasText: "has been scheduled" });
-    await expect(notification).toContainText(`${name} has been scheduled`);
+    const notification = page.locator(".notification-content").filter({ hasText: "is queued" });
+    await expect(notification).toContainText(/ #\d+ is queued/);
     await expect(notification.locator("img")).toHaveCount(0);
     expect(await page.evaluate(() => window.__xssTriggered)).toBeUndefined();
 });
@@ -73,7 +73,7 @@ test("should handle reserved URL characters in a job name", async ({ page, wake 
     await page.goto("/jobs");
     await row(page, name).getByTestId("run-job-button").click();
     await page.getByTestId("start-job-confirm").click();
-    await expect(page.locator(".notification-content")).toContainText(`${name} has been scheduled`);
+    await expect(page.locator(".notification-content")).toContainText(/ #\d+ is queued/);
     const build = page.locator(".notification-content a[href^='/build/']");
     await expect(build).toHaveAttribute("href", /^\/build\/\d+\/$/);
     await build.click();
@@ -112,7 +112,7 @@ test("should start a job", async ({ page, wake }) => {
     await createJob(page, name);
     await page.getByTestId(name).getByTestId("run-job-button").click();
     await page.getByTestId("start-job-confirm").click();
-    await expect(page.locator(".notification-content").last()).toContainText(`${name} has been scheduled`);
+    await expect(page.locator(".notification-content").last()).toContainText(/ #\d+ is queued/);
     await page.goto("/");
     await expect(page.locator("body")).toContainText(name);
 });
@@ -136,7 +136,7 @@ test("should filter jobs", async ({ page, wake }) => {
     const name = await wake.createJob();
     await page.goto("/jobs");
     await page.getByTestId("filter").fill(`${name}bad`);
-    await expect(page.getByTestId("jobs-container")).toContainText("No jobs found");
+    await expect(page.getByTestId("jobs-container")).toContainText(/No jobs (yet|match)/);
     await page.getByTestId("filter").fill(name);
     await expect(page.getByTestId("jobs-container")).toHaveCount(1);
     await expect(page.getByTestId(name)).toBeVisible();

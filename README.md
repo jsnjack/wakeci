@@ -164,7 +164,7 @@ wakeci --config Wakefile.yaml --import-settings settings.yaml
 An import sets what the file has and leaves the rest: a file with only
 `ssoGroups` changes only the groups, and they replace all groups
 (`ssoGroups: []` removes them all; an empty `ssoGroups:` is refused);
-`ssoNoGroup: null` turns off "People in no group". The whole file is checked
+`ssoNoGroup: null` turns off "Everyone else". The whole file is checked
 first, so a file with a mistake changes nothing.
 
 #### Restarts and updates
@@ -227,7 +227,7 @@ console (Apps, Web and mobile apps, Add app, Add custom SAML app):
 
 Only accounts of your own Workspace can sign in to a custom SAML app, and of
 those only members of a group listed in wakeci's settings can log in, unless
-you allow people in no group (below); a rejected login logs the groups
+you allow everyone else (below); a rejected login logs the groups
 wakeci received. With the admin password, the
 settings page lists the groups and what their members may do: read, run or
 write, on all jobs or on selected jobs and name patterns, as for API keys.
@@ -237,7 +237,7 @@ sign in with SSO, and wakeci says so in a warning at startup. Opening wakeci fro
 starts a normal login. SSO sessions last 12 hours, password sessions 5 days.
 API calls use an API key (see below) or Basic auth with the password.
 
-"People in no group", at the end of the groups, is off by default. When you
+"Everyone else", at the end of the groups, is off by default. When you
 allow it, anyone the identity provider lets in whose groups match none in
 the settings, or who has no groups, signs in with the permissions you give
 it. Members of a listed group get only their groups' permissions. It can
@@ -284,7 +284,7 @@ curl -X POST -H "Authorization: Bearer wk_..." https://<hostname>/api/job/deploy
 
 | Scope | Allows |
 |---|---|
-| `read` | the job list, job files, the feed, builds, task logs and artifacts |
+| `read` | the job list, job files, builds, task logs and artifacts |
 | `run` | running jobs, and aborting, starting or flushing their builds |
 | `write` | creating, editing, deleting, enabling and disabling jobs |
 
@@ -394,7 +394,7 @@ time=2026-11-05T11:05:10Z level=INFO msg=audit server=ci.example.com event=login
 | `settings.change` | the new numbers (`invalid` for anything else), including `apiKeyRate` and `apiKeyBurst` when sent, and `passwordChange=true` if the password was sent; a changed password has `endedSessions`, the other password sessions it signed out |
 | `settings.import` | which settings the file set, in `applied`; from the command line also `via=--import-settings` and the `file` |
 | `group.create`, `group.change`, `group.delete` | the `group` and, except for a delete, its scopes, `allJobs`, and otherwise its `jobs` and `patterns` |
-| `group.nogroup.set`, `group.nogroup.delete` | "People in no group" allowed or changed, with its scopes and jobs as for a group, or turned off |
+| `group.nogroup.set`, `group.nogroup.delete` | "Everyone else" allowed or changed, with its scopes and jobs as for a group, or turned off |
 | `server.update` | the running version in `from`, and the release it installs in `to` |
 | `key.create`, `key.revoke`, `access.revoke` | the key, its scopes, `allJobs`, and otherwise its `jobs` and `patterns` as JSON lists; revoking someone's access names the `person` and how many `sessions` and `keys` it ended. Sessions end first, so a revoke that failed may still have `sessions` |
 

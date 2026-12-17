@@ -1,7 +1,7 @@
 <template>
     <div class="chart-legend">
         <span><span class="swatch line"></span>median</span>
-        <span><span class="swatch band"></span>median to 95th percentile</span>
+        <span data-tip="95% are below p95"><span class="swatch band"></span>median to p95</span>
     </div>
 </template>
 

@@ -238,10 +238,7 @@
                         required
                     />
                 </label>
-                <p class="hint">
-                    <span class="mono">{{ modelValue.trim() }}</span> becomes a filter in this browser. Saved as Mine, a search such as
-                    <span class="mono">+author=alice</span> shows your builds, also those another job or a shared key started.
-                </p>
+                <p class="hint">Adds this search to your filters, in this browser. Try <span class="mono">+author=alice</span>, saved as "Mine".</p>
             </form>
             <template #actions>
                 <button

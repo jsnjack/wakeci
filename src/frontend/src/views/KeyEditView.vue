@@ -27,10 +27,7 @@
             >
         </label>
 
-        <p data-cy="key-edit-note">
-            The token stays the same, and the change applies to the key's next request. Scopes can only be removed and the expiry stays: for more, create a new
-            key.
-        </p>
+        <p data-cy="key-edit-note">Changes apply from the key's next request. To add scopes or change the expiry, create a new key.</p>
 
         <AccessPicker
             :key="filled"

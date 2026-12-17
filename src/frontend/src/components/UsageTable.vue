@@ -176,7 +176,7 @@ export default {
                     key: "p95",
                     label: "p95",
                     numeric: true,
-                    title: "95% were faster; estimate",
+                    title: "95% were faster, an estimate",
                     value: (row) => (row.time.count ? row.time.p95 : -1),
                     format: timed((row) => formatLatency(row.time.p95)),
                 },

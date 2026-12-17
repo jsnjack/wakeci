@@ -51,7 +51,7 @@ test("should offer the password if it can't find out about single sign-on", asyn
 test("should explain a rejected account and keep the redirect", async ({ page }) => {
     await page.route("**/auth/methods", (route) => route.fulfill({ json: { sso: true } }));
     await page.goto("/login?error=sso_not_allowed&redirect=/jobs");
-    await expect(page.locator(".notification-content")).toContainText("not in a group that is allowed to log in");
+    await expect(page.locator(".notification-content")).toContainText("Your account can't sign in to wakeci");
     await expect(page).not.toHaveURL(/error=/);
     await expect(page.getByTestId("sso-login")).toHaveAttribute("href", "/auth/sso/login?redirect=%2Fjobs");
 });

@@ -373,7 +373,7 @@ export async function login(page, password = "admin") {
     await page.locator("#password").fill(password);
     await Promise.all([
         page.waitForResponse((response) => response.url().endsWith("/auth/login") && response.status() === 204),
-        page.getByRole("button", { name: "Log in", exact: true }).click(),
+        page.getByRole("button", { name: "Sign in", exact: true }).click(),
     ]);
     await expect(page.getByTestId("logout")).toBeVisible();
 }

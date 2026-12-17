@@ -31,8 +31,7 @@
                     class="range-text"
                     data-cy="in-history"
                 >
-                    {{ data.inHistory }} {{ data.inHistory === 1 ? "build" : "builds" }} of {{ name }} in the history, which keeps the last builds of all jobs
-                    (Settings)
+                    {{ savedText }}
                 </span>
                 <div
                     v-if="loading && data"
@@ -124,7 +123,12 @@
                                     <th class="num">Failed</th>
                                     <th class="num">Skipped</th>
                                     <th class="num">Median</th>
-                                    <th class="num">p95</th>
+                                    <th
+                                        class="num"
+                                        data-tip="95% of the runs took less"
+                                    >
+                                        p95
+                                    </th>
                                     <th
                                         class="num"
                                         data-tip="Median of the last 10 finished runs against the runs before; needs 15"
@@ -277,7 +281,7 @@
             data-cy="insights-empty"
         >
             <i class="icon large">insights</i>
-            <h2>No builds of {{ name }} in the history</h2>
+            <h2>No saved builds of {{ name }}</h2>
             <p class="muted">Insights appear once a build of this job has ended.</p>
         </article>
     </div>
@@ -357,12 +361,21 @@ export default {
                 {
                     key: "duration",
                     label: "Median duration",
+                    tip: "Half of the builds took less. p95: 95% took less",
                     value: d.duration.count ? formatDuration(d.duration.p50) : "—",
                     sub: d.duration.count ? `p95 ${formatDuration(d.duration.p95)} · successful builds` : "no successful builds",
                     // Each finished build's duration, oldest first
                     spark: d.duration.count > 1 ? d.builds.map((b) => (b.status === "finished" && b.duration > 0 ? b.duration : null)) : null,
                 },
             ];
+        },
+        // How many of the job's builds the page is about
+        savedText() {
+            const saved = this.data.inHistory;
+            if (saved > this.builds) {
+                return `Last ${this.builds} of ${saved} saved builds`;
+            }
+            return saved === 1 ? "1 saved build" : `All ${saved} saved builds`;
         },
         timeToFix() {
             const d = this.data;

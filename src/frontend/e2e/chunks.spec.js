@@ -92,7 +92,7 @@ test("should not load a page in full when wakeci runs the same version", async (
     await failJobsChunk(page, Infinity);
 
     await page.getByTestId("nav-jobs").click();
-    await expect(page.locator(".notification-content")).toContainText("couldn't be loaded");
+    await expect(page.locator(".notification-content")).toContainText("Couldn't load this page");
     expect(counter.loads).toBe(0);
     // Registering router.onError stops vue-router from logging it
     expect(errors.some((text) => text.includes("Navigation to /jobs failed"))).toBe(true);
@@ -106,7 +106,7 @@ test("should load a page in full only once after an update when its code keeps f
     await page.getByTestId("nav-jobs").click();
     await expect.poll(() => counter.loads).toBe(1);
     // Shown once the loaded page decided not to load again
-    await expect(page.locator(".notification-content")).toContainText("couldn't be loaded");
+    await expect(page.locator(".notification-content")).toContainText("Couldn't load this page");
     expect(counter.loads).toBe(1);
 });
 
@@ -117,7 +117,7 @@ test("should not load a page in full while wakeci doesn't answer", async ({ page
     await page.route("**/api/queue/", (route) => route.abort("connectionrefused"));
 
     await page.getByTestId("nav-jobs").click();
-    await expect(page.locator(".notification-content")).toContainText("couldn't be loaded");
+    await expect(page.locator(".notification-content")).toContainText("Couldn't load this page");
     expect(counter.loads).toBe(0);
     await expect(page.getByTestId("filter")).toBeVisible();
 });
@@ -161,7 +161,7 @@ test("should say a page couldn't be loaded when wakeci doesn't answer in time", 
     await page.route("**/api/queue/", () => {});
 
     await page.getByTestId("nav-jobs").click();
-    await expect(page.locator(".notification-content")).toContainText("couldn't be loaded", { timeout: 15000 });
+    await expect(page.locator(".notification-content")).toContainText("Couldn't load this page", { timeout: 15000 });
     expect(counter.loads).toBe(0);
 });
 

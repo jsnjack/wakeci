@@ -470,8 +470,8 @@ test("the pickers find an option as you type and fill in the rest", async ({ pag
     // Leaving the field takes what was filled in
     const trigger = page.getByTestId("trigger-filter");
     await trigger.click();
-    await trigger.pressSequentially("sing");
-    await expect(trigger).toHaveValue("Single sign-on");
+    await trigger.pressSequentially("ss");
+    await expect(trigger).toHaveValue("SSO");
     await trigger.press("Tab");
     await expect(page).toHaveURL(/trigger=sso/);
 });

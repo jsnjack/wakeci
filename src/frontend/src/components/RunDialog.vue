@@ -92,7 +92,7 @@
                     v-if="values[field.name] === '' && field.default !== ''"
                     class="hint"
                     data-cy="run-empty-default"
-                    >Empty runs the default, {{ field.default }}</span
+                    >Leave empty to use the default: {{ field.default }}</span
                 >
             </div>
             <p
@@ -116,7 +116,7 @@
                 :form="formID"
                 data-cy="start-job-confirm"
             >
-                Add to queue
+                Run
             </button>
         </template>
     </UiDialog>
@@ -218,7 +218,7 @@ export default {
                 .then((response) => {
                     const id = escapeHtml(response.data);
                     this.$notify({
-                        text: `${escapeHtml(this.jobName)} has been scheduled (<a href="/build/${id}/">#${id}</a>)`,
+                        text: `${escapeHtml(this.jobName)} <a href="/build/${id}/">#${id}</a> is queued`,
                         type: "primary",
                         duration: 10000,
                     });

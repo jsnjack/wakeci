@@ -16,7 +16,7 @@
             class="login-card stack gap-4"
         >
             <i class="icon login-logo">water</i>
-            <h1>Welcome to wake</h1>
+            <h1>Sign in to wakeci</h1>
             <template v-if="ssoEnabled">
                 <p class="muted">Sign in with your work account</p>
                 <a
@@ -41,12 +41,7 @@
                     <span>Sign in as admin</span>
                 </button>
             </template>
-            <p
-                v-else
-                class="muted"
-            >
-                Start by logging in with your password
-            </p>
+
             <div
                 v-if="!ssoEnabled || showPassword"
                 class="cluster nowrap gap-2"
@@ -64,7 +59,7 @@
                     type="submit"
                     class="btn btn-primary"
                 >
-                    Log in
+                    Sign in
                 </button>
             </div>
         </div>
@@ -132,8 +127,8 @@ export default {
         },
         showLoginError() {
             const messages = {
-                sso: "Single sign-on failed, please try again",
-                sso_not_allowed: "Your account is not in a group that is allowed to log in",
+                sso: "SSO sign-in failed. Try again.",
+                sso_not_allowed: "Your account can't sign in to wakeci. Ask your admin to add your group.",
             };
             const { error, ...query } = this.$route.query;
             if (error === undefined) {

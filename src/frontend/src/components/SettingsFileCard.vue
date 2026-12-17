@@ -5,8 +5,8 @@
     >
         <h2 class="section-title">Settings file</h2>
         <p class="muted">
-            The settings on this page, the SSO groups and people in no group as YAML, for a backup, review in git or another server. Importing a file sets what
-            it has; the password and API keys are never in it. On a stopped server: <code>wakeci --import-settings file.yaml</code>.
+            Back up these settings as YAML, or copy them to another server. The password and API keys are left out. Importing changes only what the file
+            contains. On a stopped server: <code>wakeci --import-settings file.yaml</code>.
         </p>
         <div class="cluster gap-2">
             <a
@@ -46,11 +46,11 @@ import axios from "axios";
 // How the notification names what an import set
 const names = {
     concurrentBuilds: "concurrent builds",
-    buildHistorySize: "builds to preserve",
+    buildHistorySize: "builds to keep",
     apiKeyRate: "API key steady rate",
     apiKeyBurst: "API key burst size",
     ssoGroups: "SSO groups",
-    ssoNoGroup: "people in no group",
+    ssoNoGroup: "everyone else",
 };
 
 // SettingsFileCard downloads the settings as YAML and imports such a file.

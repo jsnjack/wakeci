@@ -69,8 +69,8 @@
                 type="button"
                 class="btn btn-ghost btn-icon"
                 data-cy="logout"
-                aria-label="Log out"
-                data-tip="Log out"
+                aria-label="Sign out"
+                data-tip="Sign out"
                 @click="logOut"
             >
                 <i class="icon">logout</i>

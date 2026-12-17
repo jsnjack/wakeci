@@ -91,7 +91,7 @@ for (const size of sizes) {
         expect((await value.boundingBox()).width).toBeGreaterThan(100);
 
         await page.goto(`/job/${job}/insights`);
-        await expect(page.getByTestId("in-history")).toContainText(job);
+        await expect(page.getByTestId("in-history")).toContainText("saved build");
         await check("insights");
 
         await page.goto("/keys/new");
