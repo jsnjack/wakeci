@@ -401,11 +401,13 @@ tasks:
     await expect(log).toContainText("line 200");
     await expect(log).not.toContainText("line 100");
     const height = (await log.boundingBox()).height;
+    // The page moved to the log's end once, and stays there
+    const top = await page.evaluate(() => window.scrollY);
     await more.release();
     await expect(log).toContainText("more 50");
     await expect(log).not.toContainText("line 200");
     expect(Math.abs((await log.boundingBox()).height - height)).toBeLessThan(25);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - top)).toBeLessThan(25);
     await end.release();
     await wake.waitForBuild(id);
 });

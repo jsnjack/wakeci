@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { dayTitle, groupByDay, ordinal, rowValues, runValues, shortValue } from "../src/feed.js";
+import { allValues, dayTitle, groupByDay, ordinal, rowValues, runValues, shortValue } from "../src/feed.js";
 import { searchTerm } from "../src/store/utils.js";
 
 // What a feed row shows of a build's params (F1)
@@ -81,4 +81,15 @@ test("a value chip searches name=value, or the value for an unusual name", () =>
     expect(searchTerm("BRANCH_LABEL", "main")).toBe("branch=main");
     expect(searchTerm("app.version", "1.2")).toBe("1.2");
     expect(searchTerm("TARGET", "a b")).toBe('"target=a b"');
+});
+
+test("a build's page has every param: the changed ones first, then the rest", () => {
+    const params = [{ DEBUG: "" }, { BRANCH_LABEL: "main" }, { TARGET: "staging" }, { SHARDS: "8" }];
+    const all = allValues(params, { defaults: { DEBUG: "", BRANCH_LABEL: "main", TARGET: "staging", SHARDS: "4" }, labels: [] });
+    expect(all.map(({ name, title, unchanged }) => [name, title, Boolean(unchanged)])).toEqual([
+        ["BRANCH_LABEL", "branch", false],
+        ["SHARDS", "SHARDS", false],
+        ["DEBUG", "DEBUG", true],
+        ["TARGET", "TARGET", true],
+    ]);
 });

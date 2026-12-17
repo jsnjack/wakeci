@@ -128,6 +128,8 @@ how it went.
   build; "+2" opens the rest. They stay on one line, and a long name or value
   is cut only where the line is full. On a phone that line is as wide as the
   row, because branches often differ only at their ends.
+- The build's page shows every parameter, with its whole value: those of the
+  row first, then the ones at the job's default, plain (`allValues`).
 - "Run again" opens the run form with the build's values, as on the build's
   page, so a misclick starts nothing.
 - A click on a tag searches for it. Its copy button shows under the pointer,

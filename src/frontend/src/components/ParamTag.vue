@@ -1,14 +1,14 @@
 <template>
     <span
         class="tag"
-        :class="{ label: item.label, whole: isShort }"
+        :class="{ label: item.label, unchanged: item.unchanged, whole: isShort }"
     >
         <component
             :is="searchable ? 'button' : 'span'"
             :type="searchable ? 'button' : null"
             class="tag-text"
             data-cy="params-value"
-            :data-tip="`${item.name}: ${item.value}`"
+            :data-tip="`${item.name}: ${item.value || 'empty'}`"
             :aria-label="searchable ? `Search for ${item.title} ${item.value}` : null"
             @click="onClick"
         >
@@ -20,12 +20,13 @@
             >
             <span
                 class="tag-value"
+                :class="{ empty: !item.value }"
                 data-cy="tag-value"
-                >{{ item.short }}</span
+                >{{ shown }}</span
             >
         </component>
         <button
-            v-if="canCopy"
+            v-if="canCopy && item.value"
             type="button"
             class="tag-copy"
             data-cy="copy-value"
@@ -54,6 +55,11 @@ export default {
             type: Boolean,
             default: false,
         },
+        // The whole value, where there is room for it, not a shortened one
+        full: {
+            type: Boolean,
+            default: false,
+        },
     },
     emits: ["search"],
     data() {
@@ -63,7 +69,10 @@ export default {
         // Short enough to show whole wherever a row has room for its tags, so
         // a long tag beside it is the one that is cut
         isShort() {
-            return this.item.title.length + this.item.short.length <= 13;
+            return this.item.title.length + this.shown.length <= 13;
+        },
+        shown() {
+            return (this.full ? this.item.value : this.item.short) || "empty";
         },
         // Browsers let a page write to the clipboard only over HTTPS and on
         // localhost

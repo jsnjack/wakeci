@@ -101,18 +101,18 @@
                 >The first {{ dropped.toLocaleString("en-US") }} lines aren't shown</span
             >
             <label
-                v-if="all && running"
+                v-if="running"
                 class="cluster nowrap text-sm log-toggle"
-                data-tip="Scroll the page with the newest lines"
+                data-tip="Keep the newest lines in sight, task after task (Ctrl+Alt+F)"
             >
                 Follow
                 <input
                     type="checkbox"
                     role="switch"
                     class="small"
-                    :checked="following"
+                    :checked="follow"
                     data-cy="log-follow"
-                    @change="setFollowing($event.target.checked)"
+                    @change="$emit('follow', $event.target.checked)"
                 />
             </label>
             <button
@@ -185,17 +185,6 @@
             :style="!all && dropped && running ? { '--log-min': `${endRows * ROW_HEIGHT + 12}px` } : null"
             data-cy="task-log"
         ></div>
-        <button
-            v-if="newLines > 0"
-            type="button"
-            class="btn btn-primary btn-sm log-pill"
-            data-cy="log-new-lines"
-            @click="setFollowing(true)"
-        >
-            <i class="icon small">arrow_downward</i>
-            {{ newLines.toLocaleString("en-US") }} new {{ newLines === 1 ? "line" : "lines"
-            }}<template v-if="newMatches"> · {{ newMatches }} new {{ newMatches === 1 ? "match" : "matches" }}</template>
-        </button>
     </div>
 </template>
 
@@ -221,6 +210,8 @@ const END_ROWS = 20;
 const END_LINES = 100;
 const FEW_MORE = 10;
 const ROW_HEIGHT = 19.5;
+// The app's header, over the top of the page
+const HEADER_HEIGHT = 64;
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'`\\]+/g;
 
@@ -348,13 +339,22 @@ export default {
             type: Boolean,
             default: false,
         },
+        // Whether the page keeps the newest line in sight. The build's page
+        // decides (BuildView), since it goes on with the next task
+        follow: {
+            type: Boolean,
+            default: false,
+        },
         // Lines to mark and show, { from, to }, from the address (#t13-L120)
         mark: {
             type: Object,
             default: null,
         },
     },
-    emits: ["mark"],
+    // follow: the switch; read and resume: the user scrolled away from the
+    // end, or back to it; end: whether the end is in sight, with the lines
+    // and matches that came while it wasn't
+    emits: ["mark", "follow", "read", "resume", "end"],
     data() {
         return {
             loading: true,
@@ -379,10 +379,6 @@ export default {
             marked: null,
             // Lines here, the last of which is the log's newest
             lineCount: 0,
-            // Whether the page scrolls with a running task's newest line, in
-            // the whole log. Only the user starts it, with the switch or the
-            // pill, and scrolling away stops it
-            following: false,
         };
     },
     computed: {
@@ -416,6 +412,12 @@ export default {
         theme() {
             this.view.dispatch({ effects: redraw.of(null) });
         },
+        follow(on) {
+            if (on && !this.loading) {
+                this.keepInSight();
+                this.checkEnd();
+            }
+        },
         mark(value) {
             // Not for the line the user just clicked, which is in view
             if (value?.from !== this.marked?.from || value?.to !== this.marked?.to) {
@@ -434,6 +436,7 @@ export default {
         this.pending = [];
         this.searchState = null;
         this.current = -1;
+        this.lastY = window.scrollY;
         this.view = new EditorView({
             parent: this.$refs.editor,
             state: this.newState(""),
@@ -647,9 +650,10 @@ export default {
             this.afterLoad = null;
             this.$nextTick(() => {
                 then?.();
-                if (this.following) {
-                    this.scrollToEnd();
+                if (this.follow) {
+                    this.keepInSight();
                 }
+                this.checkEnd();
             });
         },
         // parse returns a line's text and keeps its colours, for line number
@@ -701,10 +705,6 @@ export default {
             if (lines.length === 0) {
                 return;
             }
-            if (this.following && this.belowWindow() > 40) {
-                // The user scrolled away from the end
-                this.following = false;
-            }
             const first = this.lineCount + 1;
             const visible = lines.map((line, i) => this.parse(line, first + i));
             const insert = (this.lineCount > 0 ? "\n" : "") + visible.join("\n");
@@ -718,49 +718,92 @@ export default {
                 this.showCount();
                 this.updateGaps();
             }
-            if (!this.all) {
+            if (this.all) {
+                this.dropOldLines();
+            } else {
                 this.keepEnd();
-                return;
             }
-            this.dropOldLines();
-            if (this.following) {
-                this.scrollToEnd();
-            } else if (this.belowWindow() > 0) {
+            if (this.follow) {
+                this.keepInSight();
+            } else if (!this.endInSight()) {
                 this.newLines += lines.length;
                 this.newMatches += added;
             }
+            this.checkEnd();
         },
         // belowWindow is how far the log's end is below the window's
         belowWindow() {
             return this.$refs.editor.getBoundingClientRect().bottom + 12 - window.innerHeight;
         },
-        // The Follow switch, and the pill with the number of new lines
-        setFollowing(on) {
-            this.following = on;
-            if (on) {
-                this.scrollToEnd();
+        // isAbove is whether the log's end is above what shows of the page
+        isAbove() {
+            return this.$refs.editor.getBoundingClientRect().bottom < HEADER_HEIGHT + ROW_HEIGHT;
+        },
+        endInSight() {
+            return this.belowWindow() <= 2 * ROW_HEIGHT && !this.isAbove();
+        },
+        // checkEnd tells the page when a running log's end leaves the window
+        // or returns, and what came meanwhile
+        checkEnd() {
+            if (!this.running || !this.$refs.editor) {
+                return;
+            }
+            const inSight = this.endInSight();
+            if (inSight) {
+                this.newLines = 0;
+                this.newMatches = 0;
+            }
+            const end = { inSight, above: this.isAbove(), lines: this.newLines, matches: this.newMatches };
+            if (JSON.stringify(end) !== JSON.stringify(this.end)) {
+                this.end = end;
+                this.$emit("end", end);
+            }
+        },
+        // keepInSight moves the page only when the log's end is outside it
+        keepInSight() {
+            if (this.belowWindow() > 0 || this.isAbove()) {
+                this.holdEnd(window.innerHeight - 12);
             }
         },
         // onUserScroll: scrolling up means reading, so following stops before
         // the page has moved: the browser moves it over some frames, and a
-        // line that arrives meanwhile would take it back to the end
+        // line that arrives meanwhile would take it back to the end. Scrolling
+        // down at the end starts it again, also where the page ends and
+        // doesn't move
         onUserScroll(event) {
-            if (
-                this.following &&
-                (event.type === "wheel" ? event.deltaY < 0 : event.type === "touchmove" || ["ArrowUp", "PageUp", "Home"].includes(event.key))
-            ) {
-                this.following = false;
+            if (!this.running || event.ctrlKey || event.target.closest?.("input, textarea, select, dialog")) {
+                return;
+            }
+            const { type, key } = event;
+            if (type === "wheel" ? event.deltaY < 0 : type === "touchmove" || ["ArrowUp", "PageUp", "Home"].includes(key)) {
+                if (this.follow && window.scrollY > 0) {
+                    this.$emit("read");
+                }
+            } else if (!this.follow && (type === "wheel" ? event.deltaY > 0 : ["ArrowDown", "PageDown", "End"].includes(key)) && this.endInSight()) {
+                this.$emit("resume");
             }
         },
         onScroll() {
-            if (!this.all) {
+            if (this.all) {
+                this.isStuck = this.$refs.root.getBoundingClientRect().top < this.stickyTop() - 8;
+            }
+            const y = window.scrollY;
+            const moved = y - this.lastY;
+            this.lastY = y;
+            if (!this.running) {
                 return;
             }
-            this.isStuck = this.$refs.root.getBoundingClientRect().top < this.stickyTop() - 8;
-            if (this.newLines && this.belowWindow() <= 0) {
-                this.newLines = 0;
-                this.newMatches = 0;
+            // Not where holdEnd put the page: the user moved it, perhaps with
+            // the scrollbar
+            if (moved !== 0 && Math.abs(y - this.ownY) > 1) {
+                const inSight = this.endInSight();
+                if (this.follow && !inSight) {
+                    this.$emit("read");
+                } else if (!this.follow && inSight && moved > 0) {
+                    this.$emit("resume");
+                }
             }
+            this.checkEnd();
         },
         // stickyTop is where the bar sticks, under what else sticks there
         stickyTop() {
@@ -806,12 +849,13 @@ export default {
         // Again while CodeMirror measures the lines it draws there, whose
         // heights it only guessed before
         holdEnd(y, times = 6) {
-            const { following } = this;
+            const { follow } = this;
             window.scrollBy(0, this.$refs.editor.getBoundingClientRect().bottom - y);
+            this.ownY = window.scrollY;
             this.view.requestMeasure({
                 read: () => this.$refs.editor?.getBoundingClientRect().bottom - y,
                 write: (off) => {
-                    if (Math.abs(off) > 1 && times > 0 && following === this.following) {
+                    if (Math.abs(off) > 1 && times > 0 && follow === this.follow) {
                         this.holdEnd(y, times - 1);
                     }
                 },
@@ -821,7 +865,6 @@ export default {
         // it back into the window if it was above
         showEnd() {
             this.all = false;
-            this.following = false;
             this.isStuck = false;
             this.newLines = 0;
             this.newMatches = 0;
@@ -860,11 +903,6 @@ export default {
             this.dropped += count;
             this.lineCount -= count;
             this.view.dispatch({ changes: { from: 0, to: Math.min(doc.length, doc.line(count).to + 1) } });
-        },
-        scrollToEnd() {
-            this.newLines = 0;
-            this.newMatches = 0;
-            this.holdEnd(window.innerHeight - 12);
         },
         openSearch() {
             this.searchOpen = true;
@@ -945,7 +983,7 @@ export default {
                 return;
             }
             this.current = (this.current + step + matches.length) % matches.length;
-            this.following = false;
+            this.$emit("read");
             const match = matches[this.current];
             const line = this.view.state.doc.line(match.line);
             this.view.dispatch({ effects: [EditorView.scrollIntoView(line.from + match.from, { y: "center" }), redraw.of(null)] });
@@ -989,7 +1027,7 @@ export default {
                 return;
             }
             this.marked = { from: mark.from, to: mark.to };
-            this.following = false;
+            this.$emit("read");
             const line = mark.from - this.dropped;
             if (line < 1 && !this.all) {
                 this.showAll(() => this.showMark(mark));
@@ -1098,17 +1136,6 @@ export default {
 
 .log-more:hover {
     background-color: color-mix(in srgb, var(--primary) 10%, transparent);
-}
-
-/* Over the log's last lines, or the window's end while those are below it */
-.log-pill {
-    position: sticky;
-    inset-block-end: var(--space-3);
-    align-self: center;
-    margin-block: -42px 14px;
-    z-index: 3;
-    border-radius: var(--radius-pill);
-    box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
 }
 
 /* A narrow viewer, e.g. on a phone, gives its width to the text: no time

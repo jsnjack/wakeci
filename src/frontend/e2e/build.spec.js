@@ -316,42 +316,6 @@ tasks:
     await wake.waitForBuild(id);
 });
 
-test("should scroll the page with a running log until the user reads above its end", async ({ page, wake }) => {
-    const gate = await wake.gate();
-    const name = await wake.createJob(`
-tasks:
-  - name: Talk
-    run: ${gate.command}; for i in $(seq 1 400); do echo "line $i"; done; while true; do echo more; sleep 0.05; done
-`);
-    const id = await wake.runJob(name);
-    // subscribed before the task prints, so the page gets every line
-    await wake.livePage(`/build/${id}`);
-    await gate.release();
-    await page.getByTestId("log-show-all").click();
-    const scrollY = () => page.evaluate(() => window.scrollY);
-    const follow = page.getByTestId("log-follow");
-    // The page moves only once the user asks for it
-    await expect(follow).not.toBeChecked();
-    await follow.check();
-    await expect.poll(scrollY).toBeGreaterThan(2000);
-    const start = await scrollY();
-    await expect.poll(scrollY).toBeGreaterThan(start + 50);
-    await page.mouse.move(600, 400);
-    await page.mouse.wheel(0, -600);
-    // new lines wait behind a pill while the user reads
-    await expect(page.getByTestId("log-new-lines")).toBeInViewport();
-    await expect(follow).not.toBeChecked();
-    const reading = await scrollY();
-    await page.waitForTimeout(1200);
-    expect(await scrollY()).toBe(reading);
-    // the pill goes back to the end, and following resumes
-    await page.getByTestId("log-new-lines").click();
-    await expect(page.getByTestId("log-new-lines")).toBeHidden();
-    await expect(follow).toBeChecked();
-    const end = await scrollY();
-    await expect.poll(scrollY).toBeGreaterThan(end + 50);
-});
-
 test("should run a build again from one button, with a form of its parameters", async ({ page, wake }) => {
     const name = await wake.createJob(`
 params:

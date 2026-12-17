@@ -810,6 +810,23 @@
   font-weight: 500;
 }
 
+/* At the job's default: there, but behind what the build is about */
+.ui .tag.unchanged {
+  box-shadow: none;
+}
+
+.ui .tag.unchanged .tag-text {
+  padding-inline: 5px;
+}
+
+.ui .tag.unchanged .tag-value {
+  color: var(--on-surface-variant);
+}
+
+.ui .tag-value.empty {
+  font-style: italic;
+}
+
 /* The copy button joins the tag's end when the pointer or the focus is on
    it, over what is next to it, so the tags don't move */
 .ui .tag-copy {

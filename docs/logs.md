@@ -70,9 +70,18 @@ N lines above" reads the rest (as do the search and an address with a line)
 and puts it above them without moving them, and the bar then stays under the
 page's header, with a button that folds the log again and frees its memory.
 CodeMirror draws only the lines in the window here too. A running task's end
-keeps its height while its lines change; in the whole log, the bar's Follow
-switch scrolls the page with the newest line until the user scrolls up, and
-new lines are counted in a pill.
+keeps its height while its lines change.
+
+Following keeps the newest line of a running build in sight, task after task:
+the page moves when that line is outside the window, and only then. It is one
+setting of the build's page (`BuildView`), on at first and remembered by the
+browser; the switch is in the bar of the running task's log, and Ctrl+Alt+F
+does the same. It waits while the user looks at something else: after a scroll
+away from the end, a click on another task or a line, a step to a match, or
+when the address names tasks. A button at the window's bottom then says which
+task runs and how many lines are new, and goes back to it; so does a scroll
+back to the end. When the followed task fails, the page goes to the failure at
+its top, and stays there while the hooks run.
 
 A log over 50 MB opens, whole, with its last 10,000 lines or 256 KB, and a
 running task's log that grows past 50 MB drops its oldest lines and says so.
@@ -81,8 +90,7 @@ The search box (Ctrl+F or `/`, since the browser can't find lines that
 aren't drawn) has `grep`'s rules: text, not a regex, ignoring case unless
 Aa is on, after the time prefix. A line never changes once it appears, so
 new lines are searched on their own and the current match stays.
-"Only matching lines" hides the others behind "⋯ N lines". A jump to a
-match stops following. A click on a line number puts the task and line in
+"Only matching lines" hides the others behind "⋯ N lines". A click on a line number puts the task and line in
 the address (`#t13-L120`), Shift+click a range (`#t13-L120-L125`), with
 Copy lines; such an address opens the log at those lines. The address also
 names the other open tasks (`#t3,t13-L120`), so a reload or Back opens them

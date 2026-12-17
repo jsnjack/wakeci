@@ -33,6 +33,18 @@ export function rowValues(params, job) {
     return shown.sort((a, b) => rank(a.name) - rank(b.name));
 }
 
+// allValues returns all of a build's params, as the build's page shows them:
+// those of rowValues, then the rest, which are empty or at the job's default
+export function allValues(params, job) {
+    const shown = rowValues(params, job);
+    const names = new Set(shown.map((item) => item.name));
+    const rest = (params || [])
+        .map((param) => Object.entries(param)[0] || [])
+        .filter(([name]) => name !== undefined && !names.has(name))
+        .map(([name, value]) => ({ name, title: name, value, short: shortValue(value), label: false, unchanged: true }));
+    return [...shown, ...rest];
+}
+
 // shortValue shortens a commit hash to 7 characters, and cuts a long value
 // in the middle, keeping a leading ticket number such as T-4821
 export function shortValue(value) {

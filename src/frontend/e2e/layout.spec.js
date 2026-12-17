@@ -83,11 +83,8 @@ for (const size of sizes) {
         await page.goto(`/build/${id}`);
         await expect(page.getByRole("heading", { name: job })).toBeVisible();
         await check("build");
-        await page.getByTestId("all-params").click();
-        await expect(page.getByTestId("params-list")).toBeVisible();
-        await check("parameters");
         // The values keep room next to a long name
-        const value = page.getByTestId("params-list").locator("dd").last();
+        const value = page.getByTestId("build-params").getByTestId("tag-value").last();
         expect((await value.boundingBox()).width).toBeGreaterThan(100);
 
         await page.goto(`/job/${job}/insights`);

@@ -88,23 +88,16 @@
                 >
             </p>
             <div
-                v-if="values.length || allParams.length"
+                v-if="params.length"
                 class="cluster gap-1 build-tags"
+                data-cy="build-params"
             >
                 <ParamTag
-                    v-for="item in values"
+                    v-for="item in params"
                     :key="item.name"
                     :item="item"
+                    full
                 />
-                <button
-                    v-if="allParams.length"
-                    type="button"
-                    class="btn btn-ghost btn-outline btn-sm"
-                    data-cy="all-params"
-                    @click="paramsOpen = true"
-                >
-                    {{ allParams.length === 1 ? "1 parameter" : `All ${allParams.length} parameters` }}
-                </button>
             </div>
         </header>
 
@@ -247,8 +240,13 @@
                             v-else-if="isOpen(task)"
                             :build-id="id"
                             :task="task"
+                            :follow="following && runningTask.id === task.id"
                             :mark="markFor(task)"
                             @mark="setMark(task, $event)"
+                            @follow="setFollow"
+                            @read="reading = true"
+                            @resume="reading = false"
+                            @end="end = $event"
                         />
                     </div>
                 </div>
@@ -260,32 +258,28 @@
             :build-i-d="statusUpdate.id"
         />
 
-        <UiDialog
-            v-model:open="paramsOpen"
-            :title="`${allParams.length} ${allParams.length === 1 ? 'parameter' : 'parameters'}`"
+        <!-- While the user reads elsewhere: back to the running task -->
+        <div
+            v-if="runningTask"
+            class="follow-pill"
         >
-            <dl
-                class="params-list"
-                data-cy="params-list"
+            <button
+                v-if="!following && end && !end.inSight"
+                type="button"
+                class="btn btn-primary btn-sm"
+                data-cy="follow-pill"
+                @click="setFollow(true)"
             >
-                <template
-                    v-for="item in allParams"
-                    :key="item.name"
+                <i class="icon small">{{ end.above ? "arrow_upward" : "arrow_downward" }}</i>
+                <span class="ellipsis">Follow {{ runningTask.name }}</span>
+                <span
+                    v-if="end.lines"
+                    class="nowrap"
+                    >· {{ end.lines.toLocaleString("en-US") }} new {{ end.lines === 1 ? "line" : "lines"
+                    }}{{ end.matches ? `, ${end.matches} ${end.matches === 1 ? "match" : "matches"}` : "" }}</span
                 >
-                    <dt :class="{ changed: item.changed }">{{ item.name }}</dt>
-                    <dd class="mono">{{ item.value === "" ? "—" : item.value }}</dd>
-                </template>
-            </dl>
-            <template #actions>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    @click="paramsOpen = false"
-                >
-                    Close
-                </button>
-            </template>
-        </UiDialog>
+            </button>
+        </div>
 
         <RunDialog
             v-if="statusUpdate.name"
@@ -310,9 +304,8 @@ import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import SubscribeButton from "@/components/SubscribeButton.vue";
 import SearchField from "@/components/ui/SearchField.vue";
-import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
-import { ordinal, rowValues } from "@/feed.js";
+import { allValues, ordinal } from "@/feed.js";
 import axios from "axios";
 import vuex from "vuex";
 
@@ -332,7 +325,7 @@ const DONE = ["failed", "finished", "aborted", "timed out", "skipped"];
 // The build page: one header, then the failure, then the tasks
 // (B1-B3 in docs/ui-roadmap.md). Logs open under their task.
 export default {
-    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, SearchField, StatusIcon, SubscribeButton, UiDialog, UiMenu },
+    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, SearchField, StatusIcon, SubscribeButton, UiMenu },
     props: {
         id: {
             type: Number,
@@ -364,8 +357,15 @@ export default {
             open: {},
             // Lines of a log in the address: { task, from, to }
             mark: null,
+            // Whether the page keeps the running task's newest line in sight.
+            // The browser remembers it
+            follow: window.localStorage.getItem("follow") !== "false",
+            // The user looks at something else, so following waits until
+            // they scroll back to the running log's end
+            reading: false,
+            // Where that end is: LogViewer's end event
+            end: null,
             runOpen: false,
-            paramsOpen: false,
             allQuery: "",
             // Per task: { task, text, matches: [{ line, text }] }, null
             // until searched
@@ -400,6 +400,14 @@ export default {
                 return null;
             }
             return this.tasks.find((task) => task.kind === "main" && ["failed", "timed out"].includes(task.status)) || null;
+        },
+        // The task whose log the page can follow. Not after a failure, which
+        // shows at the top, so the tasks after it don't take the page away
+        runningTask() {
+            return (!this.failedTask && this.tasks.findLast((task) => task.status === "running" && this.isOpen(task))) || null;
+        },
+        following() {
+            return this.follow && !this.reading && this.runningTask !== null;
         },
         started() {
             return !isZeroTime(this.statusUpdate.startedAt);
@@ -440,17 +448,10 @@ export default {
         jobInfo() {
             return { defaults: Object.assign({}, ...(this.job.defaultParams || [])), labels: this.job.labels || [] };
         },
-        values() {
-            return rowValues(this.statusUpdate.params, this.jobInfo).slice(0, 6);
-        },
-        // Every parameter, the changed ones first (B6)
-        allParams() {
-            const defaults = this.jobInfo.defaults;
-            const params = (this.statusUpdate.params || []).map((param) => {
-                const [name, value] = Object.entries(param)[0];
-                return { name, value, changed: !(Object.hasOwn(defaults, name) && defaults[name] === value) };
-            });
-            return [...params.filter((p) => p.changed), ...params.filter((p) => !p.changed)];
+        // Every parameter: the labels and the ones this build changed first,
+        // then those at the job's default (B6)
+        params() {
+            return allValues(this.statusUpdate.params, this.jobInfo);
         },
         getArtifacts() {
             if (this.statusUpdate.build_artifacts) {
@@ -463,6 +464,9 @@ export default {
         "ws.connected": "onWSChange",
         "ws.reconnects": "fetch",
         hideAllLogs: "onHideAllLogsChange",
+        "runningTask.id"() {
+            this.end = null;
+        },
         // A running task opens in its place and follows its end (B2)
         tasks(tasks) {
             for (const task of tasks) {
@@ -542,7 +546,12 @@ export default {
             startBuild(this.id);
         },
         applyBuildUpdate(ev) {
+            const wasRunning = !this.isDone;
             this.statusUpdate = Object.assign({}, this.statusUpdate, ev);
+            // The log the page followed moves to the top when its task fails
+            if (wasRunning && this.failedTask && this.follow && !this.reading && !this.hideAllLogs) {
+                this.$nextTick(() => window.scrollTo(0, 0));
+            }
             this.updateTitle();
             // The last tasks usually write the summary, which updates don't
             // carry. The status is final before the on_* and finally tasks
@@ -578,8 +587,17 @@ export default {
         // A click on a task opens its log under it; the failed task's log
         // is above the list already, and its row shows it
         toggleTask(task) {
+            // With the logs hidden, a click asks for this one
+            if (this.hideAllLogs) {
+                this.hideAllLogs = false;
+                this.open = { ...this.open, [task.id]: false };
+            }
+            // Reading another log: the page stays there
+            if (task.id !== this.runningTask?.id) {
+                this.reading = true;
+            }
             if (this.failedTask?.id === task.id && !this.hideAllLogs) {
-                this.$refs.failure?.scrollIntoView({ behavior: "smooth", block: "start" });
+                this.$nextTick(() => this.$refs.failure?.scrollIntoView({ behavior: "smooth", block: "start" }));
                 return;
             }
             this.open = { ...this.open, [task.id]: !this.open[task.id] };
@@ -604,6 +622,8 @@ export default {
                 }
             }
             this.open = open;
+            // The address asks for these, not for the running task
+            this.reading = Object.keys(open).length > 0;
         },
         writeHash() {
             const { mark } = this;
@@ -622,6 +642,7 @@ export default {
         },
         // setMark puts the lines a user marked in the address, to share them
         setMark(task, lines) {
+            this.reading = true;
             this.mark = { task: task.id, ...lines };
             this.writeHash();
         },
@@ -677,6 +698,12 @@ export default {
         onWSChange(value) {
             if (value) {
                 this.subscribe();
+                // The page loads before its first connection, and an update
+                // in between, such as the build's last one, didn't arrive.
+                // A later connection fetches too (ws.reconnects)
+                if (this.ws.reconnects === 0 && !this.isDone) {
+                    this.fetch();
+                }
             } else {
                 this.unsubscribe();
             }
@@ -685,6 +712,14 @@ export default {
             if (event.ctrlKey && event.altKey && event.code === "KeyH") {
                 this.hideAllLogs = !this.hideAllLogs;
             }
+            if (event.ctrlKey && event.altKey && event.code === "KeyF") {
+                this.setFollow(!this.following);
+            }
+        },
+        setFollow(on) {
+            this.follow = on;
+            this.reading = false;
+            window.localStorage.setItem("follow", String(on));
         },
         // Hidden logs don't stream; shown again, each opens fresh
         onHideAllLogsChange(value) {
@@ -695,6 +730,23 @@ export default {
 </script>
 
 <style scoped>
+/* Takes no room, so it doesn't move the page when it shows */
+.follow-pill {
+    position: sticky;
+    inset-block-end: 44px;
+    z-index: 5;
+    display: flex;
+    justify-content: center;
+    block-size: 0;
+    margin-block-start: calc(-1 * var(--space-4));
+}
+
+.follow-pill .btn {
+    max-inline-size: min(32rem, 100%);
+    border-radius: var(--radius-pill);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+}
+
 .no-log {
     padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 36px);
 }
@@ -704,7 +756,7 @@ export default {
     overflow-wrap: anywhere;
 }
 
-/* On their own line each, the tags may use its whole width */
+/* Each may use a whole line, so only a value longer than that is cut */
 .build-tags :deep(.tag) {
     block-size: 28px;
     max-inline-size: 100%;
@@ -775,26 +827,5 @@ export default {
 
 .search-hit .nums {
     text-align: end;
-}
-
-.params-list {
-    display: grid;
-    /* A long name takes at most half, or the values had no room on a phone */
-    grid-template-columns: fit-content(50%) minmax(0, 1fr);
-    gap: var(--space-1) var(--space-4);
-}
-
-.params-list dt {
-    color: var(--on-surface-variant);
-}
-
-.params-list dt.changed {
-    color: var(--on-surface);
-    font-weight: 600;
-}
-
-.params-list dd {
-    margin: 0;
-    overflow-wrap: anywhere;
 }
 </style>
