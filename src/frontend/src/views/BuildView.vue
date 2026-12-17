@@ -60,14 +60,6 @@
                             <i class="icon">play_arrow</i> Start now
                         </button>
                         <button
-                            v-if="canRun && isDone"
-                            type="button"
-                            role="menuitem"
-                            @click="runOpen = true"
-                        >
-                            <i class="icon">tune</i> Run again with changes
-                        </button>
-                        <button
                             type="button"
                             role="menuitem"
                             @click="hideAllLogs = !hideAllLogs"
@@ -277,14 +269,6 @@
                 </template>
             </dl>
             <template #actions>
-                <button
-                    v-if="canRun"
-                    type="button"
-                    class="btn"
-                    @click="rerunWithChanges"
-                >
-                    Run again with changes
-                </button>
                 <button
                     type="button"
                     class="btn btn-primary"
@@ -654,10 +638,6 @@ export default {
                 this.open = { ...this.open, [task.id]: true };
             }
             this.setMark(task, { from: line, to: line });
-        },
-        rerunWithChanges() {
-            this.paramsOpen = false;
-            this.runOpen = true;
         },
         onWSChange(value) {
             if (value) {

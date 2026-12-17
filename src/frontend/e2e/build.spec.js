@@ -348,3 +348,24 @@ tasks:
     const end = await scrollTop();
     await expect.poll(scrollTop).toBeGreaterThan(end + 50);
 });
+
+test("should run a build again from one button, with a form of its parameters", async ({ page, wake }) => {
+    const name = await wake.createJob(`
+params:
+  - TARGET: staging
+tasks:
+  - name: Print
+    run: "true"
+`);
+    const id = await wake.runJob(name, { TARGET: "prod" });
+    await wake.openBuild(id);
+    await page.getByRole("button", { name: "More build actions" }).click();
+    await expect(page.getByRole("menuitem", { name: /run again/i })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.getByTestId("run-again-button").click();
+    // The build's value, not the job's default
+    await expect(page.getByTestId("run-param-TARGET")).toHaveValue("prod");
+    await page.getByTestId("run-param-TARGET").fill("test");
+    await page.getByTestId("start-job-confirm").click();
+    await expect(page.locator(".notification-content")).toContainText(`${name} has been scheduled`);
+});
