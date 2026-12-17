@@ -43,11 +43,11 @@
             <button
                 v-if="canAny('write')"
                 type="button"
-                class="btn btn-primary btn-lg"
+                class="btn btn-primary"
                 data-cy="create-job"
                 @click="openCreate"
             >
-                <i class="icon small">add</i> Create a job
+                <i class="icon small">add</i> New job
             </button>
         </div>
 
@@ -127,25 +127,27 @@
                             />
                             <span class="job-lines">
                                 <span class="job-result">{{ stateOf(job).text }}</span>
-                                <span class="muted nums">{{ ago(stateOf(job).at) }}</span>
+                                <TimeAgo
+                                    :at="stateOf(job).at || ''"
+                                    class="muted nums"
+                                />
                             </span>
                         </div>
                         <div class="job-strip">
                             <OutcomeStrip :builds="job.recent || []" />
                         </div>
-                        <div
-                            class="job-schedule job-lines text-sm"
-                            :data-tip="job.interval || null"
-                        >
-                            <span
+                        <div class="job-schedule job-lines text-sm">
+                            <TimeAgo
                                 v-if="job.nextRun && job.active === 'true'"
+                                :at="job.nextRun"
+                                before="next"
                                 class="nums"
                                 data-cy="job-next-run"
-                                >next {{ ago(job.nextRun) }}</span
-                            >
+                            />
                             <span
                                 v-if="job.interval"
                                 class="mono muted ellipsis job-interval"
+                                :data-tip="job.interval"
                                 >{{ job.interval }}</span
                             >
                         </div>
@@ -236,7 +238,7 @@
 
         <UiDialog
             v-model:open="createOpen"
-            title="Create a job"
+            title="New job"
         >
             <form
                 id="create-job-form"
@@ -283,11 +285,12 @@
 
 <script>
 import "@/assets/charts.css";
-import { ago, statusOf } from "@/analytics.js";
+import { statusOf } from "@/analytics.js";
 import { ask } from "@/ask.js";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
 import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
+import TimeAgo from "@/components/TimeAgo.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
@@ -335,7 +338,7 @@ function groupOf(job) {
 // name as people expect or by recent failure, grouped by the jobs' group
 // when they have one, or on demand
 export default {
-    components: { OutcomeStrip, RunDialog, SearchField, StatusIcon, UiDialog, UiMenu },
+    components: { OutcomeStrip, RunDialog, SearchField, StatusIcon, TimeAgo, UiDialog, UiMenu },
     data() {
         return {
             jobs: [],
@@ -428,9 +431,6 @@ export default {
                 // A browser that keeps nothing asks again on the next visit
             }
         },
-        ago(value) {
-            return ago(value);
-        },
         // stateOf is how the job is doing: since when it fails, or how its
         // last build went
         stateOf(job) {
@@ -485,6 +485,7 @@ export default {
                 .post(`/api/job/${encodeURIComponent(job.name)}/set_active`, data)
                 .then(() => {
                     job.active = job.active === "true" ? "false" : "true";
+                    this.$notify({ text: `${escapeHtml(job.name)} is ${job.active === "true" ? "on" : "off"}`, type: "primary" });
                 })
                 .catch(() => {});
         },

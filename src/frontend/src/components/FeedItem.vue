@@ -72,11 +72,11 @@
                     data-cy="duration"
                     >{{ durationText }}</span
                 >
-                <span
+                <TimeAgo
+                    :at="since"
+                    :short="shortTimes"
                     data-cy="started-ago"
-                    :data-tip="startedAtText"
-                    >{{ startedAgo }}</span
-                >
+                />
             </template>
         </div>
         <div
@@ -144,9 +144,10 @@
 
 <script>
 import { abortBuild, startBuild } from "@/buildActions.js";
-import { ago, dateTime, formatDuration, isZeroTime } from "@/analytics.js";
+import { formatDuration, isZeroTime } from "@/analytics.js";
 import ParamTag from "@/components/ParamTag.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
+import TimeAgo from "@/components/TimeAgo.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { ordinal, rowValues } from "@/feed.js";
 import { openRow } from "@/rows.js";
@@ -159,7 +160,7 @@ const NS = 1e9;
 // changed params as tags on the second; duration and time on the right. The
 // row opens the build, and what can be done to it is at its end
 export default {
-    components: { ParamTag, StatusIcon, UiMenu },
+    components: { ParamTag, StatusIcon, TimeAgo, UiMenu },
     props: {
         build: {
             type: Object,
@@ -260,13 +261,6 @@ export default {
         // When it started, or was created if it never did
         since() {
             return this.started ? this.build.startedAt : this.build.queuedAt;
-        },
-        startedAgo() {
-            // `now` makes it move on
-            return this.now && ago(this.since, this.shortTimes);
-        },
-        startedAtText() {
-            return dateTime(this.since) || null;
         },
         queuePlace() {
             const i = this.queue.queuedIDs.indexOf(this.build.id);

@@ -38,7 +38,7 @@
                     see REST API.
                 </p>
 
-                <h2>Examples</h2>
+                <h2 class="section-title">Examples</h2>
 
                 <p>Failed builds</p>
                 <code>+status:failed</code>
@@ -88,7 +88,7 @@
                 one on the API keys page.
             </p>
 
-            <h2>Connect</h2>
+            <h2 class="section-title">Connect</h2>
             <div class="form-field mcp-key">
                 <label
                     class="label-text"
@@ -166,7 +166,7 @@
                 Any other client: the URL <code>{{ endpoint }}</code> (Streamable HTTP) with the header <code>Authorization: Bearer wk_...</code>.
             </p>
 
-            <h2>Tools</h2>
+            <h2 class="section-title">Tools</h2>
             <p
                 v-if="toolsError"
                 class="error-text"

@@ -16,7 +16,7 @@
                 data-cy="create-key-open"
             >
                 <i class="icon small">add</i>
-                <span>Create API key</span>
+                <span>New API key</span>
             </router-link>
         </div>
 
@@ -34,8 +34,8 @@
                     v-if="admin"
                     class="cluster between gap-2 section-head"
                 >
-                    <div>
-                        <b>{{ section.title }}</b>
+                    <div class="cluster gap-1">
+                        <h2 class="section-title">{{ section.title }}</h2>
                         <small
                             v-if="section.signedIn"
                             class="muted"
@@ -82,44 +82,47 @@
                                 <!-- Logs, the audit log and build pages name a key by its ID -->
                                 <code
                                     class="muted key-id row-text"
-                                    title="Key ID, as logs name the key"
+                                    data-tip="Key ID, as logs name the key"
                                     data-cy="key-id"
                                 >
                                     {{ key.id }}
                                 </code>
                             </div>
                             <small class="muted">
-                                <span
-                                    :title="jobsSummary(key)"
-                                    data-cy="key-jobs"
-                                >
-                                    {{ jobsSummary(key) }}
-                                </span>
+                                <span data-cy="key-jobs">{{ jobsSummary(key) }}</span>
                                 ·
-                                <span :title="formatDate(key.createdAt)">Created {{ ago(key.createdAt) }}</span>
+                                <TimeAgo
+                                    :at="key.createdAt"
+                                    before="Created"
+                                />
                                 <template v-if="key.updatedAt">
                                     ·
-                                    <span
-                                        :title="formatDate(key.updatedAt)"
-                                        data-cy="key-updated"
-                                    >
-                                        Changed {{ ago(key.updatedAt) }} {{ key.updatedBy ? "by " + key.updatedBy : "with the admin password" }}
+                                    <span data-cy="key-updated">
+                                        <TimeAgo
+                                            :at="key.updatedAt"
+                                            before="Changed"
+                                        />
+                                        {{ key.updatedBy ? "by " + key.updatedBy : "with the admin password" }}
                                     </span>
                                 </template>
                                 ·
-                                <span
-                                    :title="formatDate(key.expiresAt)"
-                                    data-cy="key-expiry"
-                                >
-                                    {{ expiryText(key) }}
+                                <span data-cy="key-expiry">
+                                    <TimeAgo
+                                        v-if="key.expiresAt"
+                                        :at="key.expiresAt"
+                                        :before="isExpired(key) ? 'Expired' : 'Expires'"
+                                    />
+                                    <template v-else>Never expires</template>
                                 </span>
                             </small>
                             <small class="muted stats">
-                                <span
-                                    :title="formatDate(key.lastUsedAt)"
-                                    data-cy="key-last-used"
-                                >
-                                    {{ key.lastUsedAt ? "Used " + ago(key.lastUsedAt) : "Never used" }}
+                                <span data-cy="key-last-used">
+                                    <TimeAgo
+                                        v-if="key.lastUsedAt"
+                                        :at="key.lastUsedAt"
+                                        before="Used"
+                                    />
+                                    <template v-else>Never used</template>
                                 </span>
                                 ·
                                 <span data-cy="key-uses">{{ (key.uses || 0).toLocaleString() }} {{ key.uses === 1 ? "request" : "requests" }}</span>
@@ -186,6 +189,7 @@
 <script>
 import { ask } from "@/ask.js";
 import KeyUsageChart from "@/components/KeyUsageChart.vue";
+import TimeAgo from "@/components/TimeAgo.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { keepPlace, position, takePlace } from "@/places.js";
@@ -193,14 +197,9 @@ import { queryState, text } from "@/queryState.js";
 import { openRow } from "@/rows.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
-import TimeAgo from "javascript-time-ago";
-import en from "javascript-time-ago/locale/en.json";
-
-TimeAgo.addLocale(en);
-const timeAgo = new TimeAgo("en-US");
 
 export default {
-    components: { KeyUsageChart, SearchField, UiMenu },
+    components: { KeyUsageChart, SearchField, TimeAgo, UiMenu },
     mixins: [queryState({ search: { key: "q", default: "", parse: text } })],
     beforeRouteUpdate(to) {
         this.readQuery(to.query);
@@ -340,18 +339,6 @@ export default {
         },
         isExpired(key) {
             return Boolean(key.expiresAt) && new Date(key.expiresAt) <= new Date();
-        },
-        expiryText(key) {
-            if (!key.expiresAt) {
-                return "Never expires";
-            }
-            return (this.isExpired(key) ? "Expired " : "Expires ") + this.ago(key.expiresAt);
-        },
-        ago(date) {
-            return timeAgo.format(new Date(date));
-        },
-        formatDate(date) {
-            return date ? new Date(date).toLocaleString() : "";
         },
     },
 };

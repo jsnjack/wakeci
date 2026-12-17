@@ -242,11 +242,6 @@
 
   .ui.analytics-page .section-title {
     flex: 1 1 auto;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--on-surface-variant);
   }
 
   /* A chart or list with its title, controls and notes */

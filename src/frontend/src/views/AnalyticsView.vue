@@ -365,7 +365,7 @@
                                         {{ formatDuration(row.buildTime) }}
                                         <span class="share-bar"><span :style="{ width: barWidth(row.buildTime, totalBuildTime) }"></span></span>
                                     </td>
-                                    <td class="nowrap muted">{{ ago(lastStarted(row)) }}</td>
+                                    <td class="nowrap muted"><TimeAgo :at="lastStarted(row)" /></td>
                                 </tr>
                                 <tr v-if="shownJobs.length === 0">
                                     <td
@@ -460,7 +460,6 @@ import "@/assets/charts.css";
 import {
     STATUSES,
     TRIGGERS,
-    ago,
     axisDuration,
     barWidth,
     dayLabel,
@@ -479,6 +478,7 @@ import BarList from "@/components/charts/BarList.vue";
 import DeltaChip from "@/components/charts/DeltaChip.vue";
 import LineChart from "@/components/charts/LineChart.vue";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
+import TimeAgo from "@/components/TimeAgo.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import SearchSelect from "@/components/SearchSelect.vue";
 import SparkLine from "@/components/charts/SparkLine.vue";
@@ -539,6 +539,7 @@ const COLUMNS = [
 export default {
     components: {
         SearchField,
+        TimeAgo,
         AnalyticsLoading,
         AnalyticsTabs,
         BandLegend,
@@ -875,7 +876,6 @@ export default {
         this.$store.commit("WS_SEND", { type: "in:unsubscribe", data: { to: [this.subscription] } });
     },
     methods: {
-        ago,
         barWidth,
         formatShare,
         axisDuration,

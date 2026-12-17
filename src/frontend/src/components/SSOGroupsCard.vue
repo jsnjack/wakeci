@@ -5,14 +5,14 @@
         data-cy="sso-groups"
     >
         <div class="cluster between gap-2">
-            <h2>SSO groups</h2>
+            <h2 class="section-title">SSO groups</h2>
             <router-link
                 to="/settings/groups/new"
                 class="btn btn-primary"
                 data-cy="add-group"
             >
-                <i class="icon small">group_add</i>
-                <span>Add group</span>
+                <i class="icon small">add</i>
+                <span>New group</span>
             </router-link>
         </div>
         <p class="muted">
@@ -54,17 +54,14 @@
                         </span>
                     </div>
                     <small class="muted">
-                        <span
-                            :title="jobsSummary(group)"
-                            data-cy="group-jobs"
-                        >
+                        <span data-cy="group-jobs">
                             {{ jobsSummary(group) }}
                         </span>
                         ·
                         <router-link
                             v-if="group.signedIn > 0"
                             to="/keys"
-                            title="People with a current session in this group; the API keys page signs them out"
+                            data-tip="Signed in now. Sign them out on the API keys page"
                             data-cy="group-signed-in"
                         >
                             {{ group.signedIn }} signed in
@@ -75,7 +72,10 @@
                             >nobody signed in</span
                         >
                         ·
-                        <span :title="new Date(group.updatedAt).toLocaleString()">Changed {{ ago(group.updatedAt) }}</span>
+                        <TimeAgo
+                            :at="group.updatedAt"
+                            before="Changed"
+                        />
                     </small>
                 </div>
                 <div class="row-actions">
@@ -153,7 +153,7 @@
                         <router-link
                             v-if="noGroup.signedIn > 0"
                             to="/keys"
-                            title="People with a current session in none of the groups; the API keys page signs them out"
+                            data-tip="Signed in now. Sign them out on the API keys page"
                             data-cy="no-group-signed-in"
                         >
                             {{ noGroup.signedIn }} signed in
@@ -164,7 +164,10 @@
                             >nobody signed in</span
                         >
                         ·
-                        <span :title="new Date(noGroup.updatedAt).toLocaleString()">Changed {{ ago(noGroup.updatedAt) }}</span>
+                        <TimeAgo
+                            :at="noGroup.updatedAt"
+                            before="Changed"
+                        />
                     </small>
                     <small
                         v-else
@@ -214,21 +217,17 @@
 
 <script>
 import { ask } from "@/ask.js";
+import TimeAgo from "@/components/TimeAgo.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { openRow } from "@/rows.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
-import TimeAgo from "javascript-time-ago";
-import en from "javascript-time-ago/locale/en.json";
-
-TimeAgo.addLocale(en);
-const timeAgo = new TimeAgo("en-US");
 
 // SSOGroupsCard lets the admin password add, change and remove the single
 // sign-on groups. SettingsView shows it to the admin password only, and the
 // API refuses everyone else.
 export default {
-    components: { UiMenu },
+    components: { TimeAgo, UiMenu },
     data: function () {
         return {
             groups: [],
@@ -299,9 +298,6 @@ export default {
                 return "All jobs";
             }
             return [...group.jobs, ...group.patterns].join(", ");
-        },
-        ago(date) {
-            return timeAgo.format(new Date(date));
         },
     },
 };

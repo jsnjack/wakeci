@@ -60,7 +60,7 @@
                 >
                     <StatusIcon :status="data.failing.last.status" />
                     <div class="grow">
-                        Failing since #{{ data.failing.first.id }}, {{ ago(data.failing.first.startedAt) }}: {{ data.failing.builds }}
+                        Failing since #{{ data.failing.first.id }}, <TimeAgo :at="data.failing.first.startedAt" />: {{ data.failing.builds }}
                         {{ data.failing.builds === 1 ? "build" : "builds in a row"
                         }}<span v-if="data.failing.last.failedTask"
                             >, the last stopped at <b>{{ data.failing.last.failedTask }}</b></span
@@ -293,6 +293,7 @@ import JobTabs from "@/components/JobTabs.vue";
 import StatTile from "@/components/charts/StatTile.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import StatusLegend from "@/components/charts/StatusLegend.vue";
+import TimeAgo from "@/components/TimeAgo.vue";
 import TaskBarsChart from "@/components/charts/TaskBarsChart.vue";
 import { oneOf, queryState, text } from "@/queryState";
 import axios from "axios";
@@ -305,7 +306,7 @@ const TASK_SERIES = 5;
 const FINAL = new Set(STATUSES.map((s) => s.status));
 
 export default {
-    components: { AnalyticsLoading, BarList, DeltaChip, JobTabs, StatTile, StatusIcon, StatusLegend, TaskBarsChart },
+    components: { AnalyticsLoading, BarList, DeltaChip, JobTabs, StatTile, StatusIcon, StatusLegend, TaskBarsChart, TimeAgo },
     // The builds counted and the parameter shown are in the address: a
     // reload or a link shows the same view
     mixins: [
@@ -450,7 +451,6 @@ export default {
         this.$store.commit("WS_SEND", { type: "in:unsubscribe", data: { to: [this.subscription] } });
     },
     methods: {
-        ago,
         formatDuration,
         formatRate,
         setPage() {

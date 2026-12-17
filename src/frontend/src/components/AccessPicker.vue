@@ -125,9 +125,8 @@
                     <template v-else>{{ selectedCount }} of {{ jobs.length }} selected</template>
                 </small>
             </div>
-            <!-- Scrolls on its own, so a long job list doesn't push Create off screen -->
             <ul
-                class="choices jobs"
+                class="choices"
                 :data-cy="cyPrefix + '-jobs'"
             >
                 <li
@@ -155,7 +154,7 @@
                     <span
                         v-if="matchedBy(job.name)"
                         class="matched text-sm"
-                        :title="'Matches ' + matchedBy(job.name)"
+                        :data-tip="'Matches ' + matchedBy(job.name)"
                     >
                         {{ matchedBy(job.name) }}
                     </span>
@@ -172,6 +171,16 @@
                 >
                     No jobs match "{{ search.trim() }}"
                 </li>
+                <li v-else-if="hiddenJobs > 0">
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-ghost"
+                        :data-cy="cyPrefix + '-jobs-all'"
+                        @click="showAll = true"
+                    >
+                        Show all {{ jobs.length }}
+                    </button>
+                </li>
             </ul>
         </template>
     </div>
@@ -181,6 +190,9 @@
 import SearchField from "@/components/ui/SearchField.vue";
 import { matchJobPattern } from "@/store/utils";
 import axios from "axios";
+
+// How many jobs show before the user asks for all
+const FEW_JOBS = 10;
 
 // AccessPicker chooses scopes and the jobs they apply to. v-model is
 // { scopes, allJobs, jobs, patterns }, as the API takes them.
@@ -216,6 +228,10 @@ export default {
             search: "",
             // Jobs picked one by one
             pickedJobs: [...this.modelValue.jobs],
+            // Those picked already, which come first; a job ticked now stays
+            // in its place
+            firstJobs: [...this.modelValue.jobs],
+            showAll: false,
             jobs: [],
             jobsLoaded: false,
             scopeError: false,
@@ -246,12 +262,19 @@ export default {
             const bad = this.patterns.find((p) => p.includes("/") || p.includes("\\"));
             return bad ? `Patterns can't contain / or \\: ${bad}` : "";
         },
+        // The jobs picked, then the first few others, until the user asks for
+        // all of them or searches
         shownJobs() {
             const search = this.search.trim().toLowerCase();
-            if (search === "") {
-                return this.jobs;
+            if (search !== "") {
+                return this.jobs.filter((job) => job.name.toLowerCase().includes(search));
             }
-            return this.jobs.filter((job) => job.name.toLowerCase().includes(search));
+            const first = this.jobs.filter((job) => this.firstJobs.includes(job.name));
+            const others = this.jobs.filter((job) => !this.firstJobs.includes(job.name));
+            return [...first, ...others.filter((job, i) => this.showAll || i < FEW_JOBS || this.pickedJobs.includes(job.name))];
+        },
+        hiddenJobs() {
+            return this.search.trim() === "" ? this.jobs.length - this.shownJobs.length : 0;
         },
         selectedCount() {
             return this.jobs.filter((job) => this.isSelected(job.name)).length;
@@ -383,10 +406,5 @@ fieldset {
 
 .error-text {
     color: var(--error);
-}
-
-.jobs {
-    max-block-size: 20rem;
-    overflow-y: auto;
 }
 </style>

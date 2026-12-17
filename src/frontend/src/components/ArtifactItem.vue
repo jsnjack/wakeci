@@ -4,7 +4,7 @@
         class="stack gap-2"
     >
         <div class="cluster between">
-            <h2>Artifacts</h2>
+            <h2 class="rows-title">Artifacts</h2>
             <a
                 v-if="indexFile"
                 :href="indexFile"

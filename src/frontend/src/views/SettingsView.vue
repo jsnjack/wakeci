@@ -54,7 +54,12 @@
                 class="stack gap-3"
                 aria-labelledby="builds-heading"
             >
-                <h2 id="builds-heading">Builds</h2>
+                <h2
+                    id="builds-heading"
+                    class="section-title"
+                >
+                    Builds
+                </h2>
                 <div class="cols">
                     <div class="form-field">
                         <label
@@ -104,7 +109,12 @@
                 aria-labelledby="api-limits-heading"
             >
                 <div class="cluster between gap-2">
-                    <h2 id="api-limits-heading">API key limits</h2>
+                    <h2
+                        id="api-limits-heading"
+                        class="section-title"
+                    >
+                        API key limits
+                    </h2>
                     <router-link
                         to="/keys"
                         class="btn btn-outline btn-ghost"
@@ -173,7 +183,12 @@
                     class="stack gap-3"
                     aria-labelledby="password-heading"
                 >
-                    <h2 id="password-heading">Admin password</h2>
+                    <h2
+                        id="password-heading"
+                        class="section-title"
+                    >
+                        Admin password
+                    </h2>
                     <div class="cols">
                         <div class="form-field">
                             <label

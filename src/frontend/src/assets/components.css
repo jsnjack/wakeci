@@ -222,13 +222,17 @@
   }
 }
 
-/* A group's name above its rows */
+/* What a part of a page is about: a section, or a group of rows */
+.ui .section-title,
+.ui .rows-title {
+  color: var(--on-surface);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
 .ui .rows-title {
   padding: 0 var(--space-1);
   margin-block-end: var(--space-2);
-  color: var(--on-surface-variant);
-  font-size: var(--text-sm);
-  font-weight: 600;
 }
 
 /* A list whose items are divided by thin lines */

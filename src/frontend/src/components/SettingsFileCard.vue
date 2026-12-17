@@ -3,7 +3,7 @@
         class="stack gap-3"
         data-cy="settings-file"
     >
-        <h2>Settings file</h2>
+        <h2 class="section-title">Settings file</h2>
         <p class="muted">
             The settings on this page, the SSO groups and people in no group as YAML, for a backup, review in git or another server. Importing a file sets what
             it has; the password and API keys are never in it. On a stopped server: <code>wakeci --import-settings file.yaml</code>.

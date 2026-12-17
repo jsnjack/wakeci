@@ -79,7 +79,12 @@
                     · <span data-cy="duration">{{ statusText }}</span></span
                 >
                 <span v-if="startedText">
-                    · <span data-cy="started-ago">{{ startedText }}</span></span
+                    ·
+                    <span
+                        data-cy="started-ago"
+                        :data-tip="startedExact"
+                        >{{ startedText }}</span
+                    ></span
                 >
             </p>
             <div
@@ -98,7 +103,7 @@
                     data-cy="all-params"
                     @click="paramsOpen = true"
                 >
-                    All {{ allParams.length }} {{ allParams.length === 1 ? "parameter" : "parameters" }}
+                    {{ allParams.length === 1 ? "1 parameter" : `All ${allParams.length} parameters` }}
                 </button>
             </div>
         </header>
@@ -108,7 +113,7 @@
             class="panel stack gap-2"
             data-cy="build-summary"
         >
-            <h2>Summary</h2>
+            <h2 class="section-title">Summary</h2>
             <!-- Plain text: a summary can hold text from logs or pull requests -->
             <pre class="summary">{{ summary }}</pre>
         </section>
@@ -288,7 +293,7 @@
 
 <script>
 import { abortBuild, startBuild } from "@/buildActions.js";
-import { ago, formatDuration, isZeroTime } from "@/analytics.js";
+import { ago, dateTime, formatDuration, isZeroTime } from "@/analytics.js";
 import ArtifactItem from "@/components/ArtifactItem.vue";
 import LogViewer from "@/components/LogViewer.vue";
 import NotFound from "@/components/NotFound.vue";
@@ -420,6 +425,9 @@ export default {
                 new Date(this.statusUpdate.startedAt),
             );
             return `started ${this.now && ago(this.statusUpdate.startedAt)}, ${at}`;
+        },
+        startedExact() {
+            return dateTime(this.statusUpdate.startedAt) || null;
         },
         jobInfo() {
             return { defaults: Object.assign({}, ...(this.job.defaultParams || [])), labels: this.job.labels || [] };
