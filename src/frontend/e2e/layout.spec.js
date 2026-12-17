@@ -74,7 +74,15 @@ for (const size of sizes) {
         await expect(dialog).toContainText(job);
         await check("run form");
         await page.keyboard.press("Escape");
-        await row.getByTestId("delete-job-button").click();
+        if (size.width < 600) {
+            // A phone has room for Run; the menu has the rest
+            await expect(row.getByTestId("delete-job-button")).toBeHidden();
+            await row.getByTestId("job-menu").click();
+            await check("job menu");
+            await page.getByRole("menuitem", { name: "Delete" }).click();
+        } else {
+            await row.getByTestId("delete-job-button").click();
+        }
         await expect(dialog).toContainText(job);
         await check("delete dialog");
 

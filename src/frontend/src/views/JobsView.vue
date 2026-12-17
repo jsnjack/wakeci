@@ -1,7 +1,7 @@
 <template>
     <div class="ui jobs-page stack gap-3">
         <div class="cluster gap-2">
-            <label class="input-icon grow">
+            <label class="input-icon lg grow">
                 <i class="icon">filter_alt</i>
                 <input
                     type="search"
@@ -37,7 +37,7 @@
             </div>
             <button
                 type="button"
-                class="btn btn-outline btn-ghost"
+                class="btn btn-filter"
                 :aria-pressed="isGrouped ? 'true' : 'false'"
                 data-cy="group-jobs"
                 @click="toggleGrouped"
@@ -47,7 +47,7 @@
             <button
                 v-if="canAny('write')"
                 type="button"
-                class="btn btn-primary"
+                class="btn btn-primary btn-lg"
                 data-cy="create-job"
                 @click="openCreate"
             >
@@ -62,20 +62,19 @@
             <section
                 v-for="group in groups"
                 :key="group.name"
-                class="stack gap-0"
             >
                 <h2
                     v-if="group.name"
-                    class="group-title muted text-sm"
+                    class="rows-title"
                     data-cy="job-group"
                 >
                     {{ group.name }}
                 </h2>
-                <div class="job-list">
+                <div class="rows">
                     <div
                         v-for="job in group.jobs"
                         :key="job.name"
-                        class="job-row"
+                        class="card-row job-row"
                         :class="{ inactive: job.active !== 'true' }"
                         :data-cy="job.name"
                     >
@@ -138,7 +137,7 @@
                             >
                         </div>
                         <label
-                            class="cluster nowrap gap-1 text-sm job-active"
+                            class="job-active"
                             :data-tip="job.active === 'true' ? 'On: runs and its interval starts it' : 'Off: doesn\'t run'"
                         >
                             <input
@@ -166,7 +165,7 @@
                             </button>
                             <router-link
                                 :to="{ name: 'jobInsights', params: { name: job.name } }"
-                                class="btn btn-ghost btn-icon"
+                                class="btn btn-ghost btn-icon wide-action"
                                 aria-label="Insights"
                                 data-tip="Insights"
                                 data-cy="job-insights-button"
@@ -175,7 +174,7 @@
                             </router-link>
                             <router-link
                                 :to="{ name: 'jobEdit', params: { name: job.name } }"
-                                class="btn btn-ghost btn-icon"
+                                class="btn btn-ghost btn-icon wide-action"
                                 :aria-label="canAny('write') ? 'Edit' : 'View'"
                                 :data-tip="canAny('write') ? 'Edit' : 'View'"
                                 data-cy="edit-job-button"
@@ -185,7 +184,7 @@
                             <button
                                 v-if="canAny('write')"
                                 type="button"
-                                class="btn btn-ghost btn-icon"
+                                class="btn btn-ghost btn-icon wide-action"
                                 aria-label="Delete"
                                 data-tip="Delete"
                                 data-cy="delete-job-button"
@@ -193,6 +192,32 @@
                             >
                                 <i class="icon">delete</i>
                             </button>
+                            <UiMenu
+                                class="job-menu"
+                                label="Job actions"
+                                cy="job-menu"
+                            >
+                                <router-link
+                                    :to="{ name: 'jobInsights', params: { name: job.name } }"
+                                    role="menuitem"
+                                >
+                                    <i class="icon">insights</i> Insights
+                                </router-link>
+                                <router-link
+                                    :to="{ name: 'jobEdit', params: { name: job.name } }"
+                                    role="menuitem"
+                                >
+                                    <i class="icon">{{ canAny("write") ? "edit" : "visibility" }}</i> {{ canAny("write") ? "Edit" : "View" }}
+                                </router-link>
+                                <button
+                                    v-if="canAny('write')"
+                                    type="button"
+                                    role="menuitem"
+                                    @click="deleting = job.name"
+                                >
+                                    <i class="icon">delete</i> Delete
+                                </button>
+                            </UiMenu>
                         </div>
                     </div>
                 </div>
@@ -303,6 +328,7 @@ import { ago, isZeroTime } from "@/analytics.js";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
 import RunDialog from "@/components/RunDialog.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
+import UiMenu from "@/components/ui/UiMenu.vue";
 import { escapeHtml } from "@/store/utils.js";
 import axios from "axios";
 import vuex from "vuex";
@@ -345,7 +371,7 @@ function groupOf(job) {
 // name as people expect or by recent failure, grouped by the jobs' group
 // when they have one, or on demand
 export default {
-    components: { OutcomeStrip, RunDialog, UiDialog },
+    components: { OutcomeStrip, RunDialog, UiDialog, UiMenu },
     data() {
         return {
             jobs: [],
@@ -525,15 +551,6 @@ export default {
     font-variation-settings: "FILL" 1;
 }
 
-.group-title {
-    padding: var(--space-2) var(--space-2) var(--space-1);
-    font-weight: 600;
-}
-
-.job-list {
-    border-block-start: 1px solid var(--outline-variant);
-}
-
 .job-row {
     display: grid;
     /* The status takes the room it needs, so it never runs into the strip */
@@ -541,13 +558,8 @@ export default {
     grid-template-areas: "pin main strip meta active actions";
     align-items: center;
     gap: var(--space-3);
-    min-block-size: 56px;
-    padding: var(--space-1) var(--space-2);
-    border-block-end: 1px solid var(--outline-variant);
-}
-
-.job-row:hover {
-    background-color: color-mix(in srgb, var(--on-surface) 4%, transparent);
+    min-block-size: 58px;
+    padding: 6px 14px 6px 10px;
 }
 
 .job-row.inactive .job-main,
@@ -563,7 +575,7 @@ export default {
 
 .job-name {
     color: var(--on-surface);
-    font-weight: 500;
+    font-weight: 600;
 }
 
 .job-meta {
@@ -609,18 +621,24 @@ export default {
 
 .job-active {
     grid-area: active;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .job-actions {
     grid-area: actions;
 }
 
+/* On a phone the menu has the actions that don't fit */
+.job-menu {
+    display: none;
+}
+
 /* Touch: room for a finger on the switch and the name */
 @media (pointer: coarse), (max-width: 600px) {
     .job-active {
-        min-inline-size: 32px;
         min-block-size: 32px;
-        justify-content: center;
     }
     .job-name {
         padding-block: 4px;
@@ -628,7 +646,7 @@ export default {
 }
 
 /* Narrow: the status under the name, and no room for the strip */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
     .job-row {
         grid-template-columns: auto minmax(0, 1fr) auto auto;
         grid-template-areas:
@@ -646,6 +664,19 @@ export default {
         align-items: baseline;
         text-align: start;
         white-space: normal;
+    }
+}
+
+@media (max-width: 600px) {
+    .job-row {
+        gap: 0 var(--space-2);
+        padding-inline: 6px;
+    }
+    .wide-action {
+        display: none;
+    }
+    .job-menu {
+        display: inline-flex;
     }
 }
 </style>
