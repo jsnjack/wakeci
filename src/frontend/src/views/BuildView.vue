@@ -8,12 +8,12 @@
         v-else
         class="ui build-page stack gap-4"
     >
-        <header class="build-header stack gap-2">
+        <header class="panel build-header stack gap-2">
             <div class="cluster between gap-3">
                 <div class="cluster nowrap gap-3 grow">
                     <StatusIcon
                         :status="statusUpdate.status || 'pending'"
-                        class="build-status"
+                        large
                     />
                     <div class="stack gap-0 grow">
                         <h1 class="title">{{ statusUpdate.name }}</h1>
@@ -29,7 +29,7 @@
                     <button
                         v-if="canRun && isDone"
                         type="button"
-                        class="btn"
+                        class="btn btn-primary btn-lg"
                         data-cy="run-again-button"
                         @click="runOpen = true"
                     >
@@ -38,7 +38,7 @@
                     <button
                         v-if="canRun && !isDone"
                         type="button"
-                        class="btn"
+                        class="btn btn-primary btn-lg"
                         data-cy="abort-build-button"
                         @click="abort"
                     >
@@ -92,29 +92,17 @@
             </p>
             <div
                 v-if="values.length || allParams.length"
-                class="cluster gap-1 text-sm build-values"
+                class="cluster gap-1 build-tags"
             >
-                <template
-                    v-for="(item, i) in values"
+                <ParamTag
+                    v-for="item in values"
                     :key="item.name"
-                >
-                    <span
-                        v-if="i"
-                        class="muted"
-                        aria-hidden="true"
-                        >·</span
-                    >
-                    <span
-                        class="muted"
-                        :data-tip="`${item.name}: ${item.value}`"
-                        data-cy="params-value"
-                        >{{ item.short }}</span
-                    >
-                </template>
+                    :item="item"
+                />
                 <button
                     v-if="allParams.length"
                     type="button"
-                    class="btn btn-ghost btn-sm"
+                    class="btn btn-ghost btn-outline btn-sm"
                     data-cy="all-params"
                     @click="paramsOpen = true"
                 >
@@ -136,21 +124,24 @@
         <section
             v-if="failedTask && !hideAllLogs"
             ref="failure"
-            class="stack gap-2"
             data-cy="task-failed"
         >
-            <h2 class="failure-title">
-                <span class="failed-name">{{ failedTask.name }}</span>
-                {{ failedTask.status === "timed out" ? "timed out" : "failed" }}
-                <span class="muted text-sm nums">{{ taskDuration(failedTask) }}</span>
-            </h2>
             <LogViewer
                 :build-id="id"
                 :task="failedTask"
                 open-at-end
+                failed
                 :mark="markFor(failedTask)"
                 @mark="setMark(failedTask, $event)"
-            />
+            >
+                <template #title>
+                    <h2 class="failure-title">
+                        <span class="failed-name">{{ failedTask.name }}</span>
+                        {{ failedTask.status === "timed out" ? "timed out" : "failed" }}
+                        <span class="muted text-sm nums">{{ taskDuration(failedTask) }}</span>
+                    </h2>
+                </template>
+            </LogViewer>
         </section>
 
         <form
@@ -206,70 +197,62 @@
         </section>
 
         <section
-            class="stack gap-0 task-list"
+            class="stack gap-4"
             data-cy="tasks"
         >
-            <template
+            <div
                 v-for="group in taskGroups"
                 :key="group.kind"
             >
-                <h2
-                    v-if="group.title"
-                    class="group-title muted text-sm"
-                >
-                    {{ group.title }}
-                </h2>
-                <template
-                    v-for="task in group.tasks"
-                    :key="task.id"
-                >
-                    <button
-                        type="button"
-                        class="task-row"
-                        data-cy="task-title"
-                        :data-cy-task="task.id"
-                        :aria-expanded="isOpen(task) ? 'true' : 'false'"
-                        @click="toggleTask(task)"
-                    >
-                        <span
-                            v-if="notRun(task)"
-                            class="not-run muted"
-                            data-cy-status="pending"
-                            aria-hidden="true"
-                            >–</span
-                        >
-                        <StatusIcon
-                            v-else
-                            :status="task.status"
-                            small
-                        />
-                        <span class="task-name ellipsis">{{ task.name }}</span>
-                        <span
-                            v-if="notRun(task)"
-                            class="muted text-sm"
-                            >not run</span
-                        >
-                        <span
-                            v-else
-                            class="muted text-sm nums"
-                            data-cy="duration"
-                            >{{ taskDuration(task) }}</span
-                        >
-                        <i class="icon small muted">{{ isOpen(task) ? "expand_less" : "expand_more" }}</i>
-                    </button>
+                <h2 class="rows-title">{{ group.title }}</h2>
+                <div class="rows">
                     <div
-                        v-if="isOpen(task)"
-                        class="task-log"
+                        v-for="task in group.tasks"
+                        :key="task.id"
                     >
+                        <button
+                            type="button"
+                            class="task-row"
+                            data-cy="task-title"
+                            :data-cy-task="task.id"
+                            :aria-expanded="isOpen(task) ? 'true' : 'false'"
+                            @click="toggleTask(task)"
+                        >
+                            <span
+                                v-if="notRun(task)"
+                                class="status-icon small not-run"
+                                data-cy-status="pending"
+                                aria-hidden="true"
+                            ></span>
+                            <StatusIcon
+                                v-else
+                                :status="task.status"
+                                small
+                            />
+                            <span class="ellipsis">{{ task.name }}</span>
+                            <span
+                                v-if="notRun(task)"
+                                class="muted text-sm"
+                                >not run</span
+                            >
+                            <span
+                                v-else
+                                class="muted text-sm nums"
+                                data-cy="duration"
+                                >{{ taskDuration(task) }}</span
+                            >
+                            <i class="icon muted">{{ isOpen(task) ? "expand_less" : "expand_more" }}</i>
+                        </button>
                         <LogViewer
+                            v-if="isOpen(task)"
                             :build-id="id"
                             :task="task"
                             :mark="markFor(task)"
                             @mark="setMark(task, $event)"
                         />
                     </div>
-                </template>
-            </template>
+                </div>
+            </div>
         </section>
 
         <ArtifactItem
@@ -329,6 +312,7 @@ import { ago, formatDuration, isZeroTime } from "@/analytics.js";
 import ArtifactItem from "@/components/ArtifactItem.vue";
 import LogViewer from "@/components/LogViewer.vue";
 import NotFound from "@/components/NotFound.vue";
+import ParamTag from "@/components/ParamTag.vue";
 import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import SubscribeButton from "@/components/SubscribeButton.vue";
@@ -342,7 +326,7 @@ import vuex from "vuex";
 const GROUPS = [
     { kind: "pending", title: "Before start" },
     { kind: "running", title: "At start" },
-    { kind: "main", title: "" },
+    { kind: "main", title: "Tasks" },
     { kind: "failed", title: "After failure" },
     { kind: "aborted", title: "After abort" },
     { kind: "finished", title: "After success" },
@@ -351,10 +335,10 @@ const GROUPS = [
 
 const DONE = ["failed", "finished", "aborted", "timed out", "skipped"];
 
-// The build page: one header, then the failure, then a plain task list
+// The build page: one header, then the failure, then the tasks
 // (B1-B3 in docs/ui-roadmap.md). Logs open under their task.
 export default {
-    components: { ArtifactItem, LogViewer, NotFound, RunDialog, StatusIcon, SubscribeButton, UiDialog, UiMenu },
+    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, StatusIcon, SubscribeButton, UiDialog, UiMenu },
     props: {
         id: {
             type: Number,
@@ -701,17 +685,22 @@ export default {
     overflow-wrap: anywhere;
 }
 
-.build-status {
-    inline-size: 28px;
+/* On their own line each, the tags may use its whole width */
+.build-tags :deep(.tag) {
     block-size: 28px;
+    max-inline-size: 100%;
 }
 
-.build-status :deep(.icon) {
-    font-size: 28px;
+@media (max-width: 600px) {
+    .build-header .status-icon {
+        --_size: 40px;
+    }
 }
 
 .failure-title {
+    min-inline-size: 0;
     font-size: var(--text-md);
+    overflow-wrap: anywhere;
 }
 
 .failed-name {
@@ -725,25 +714,16 @@ export default {
     font-size: var(--text-sm);
 }
 
-.task-list {
-    border-block-start: 1px solid var(--outline-variant);
-}
-
-.group-title {
-    padding: var(--space-3) var(--space-2) var(--space-1);
-    font-weight: 600;
-}
-
 .task-row {
     display: grid;
-    grid-template-columns: 16px minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: var(--space-3);
-    min-block-size: 34px;
+    min-block-size: 46px;
     inline-size: 100%;
-    padding: var(--space-1) var(--space-2);
+    padding: 6px 14px;
     border: none;
-    border-block-end: 1px solid var(--outline-variant);
+    border-radius: inherit;
     background: none;
     color: var(--on-surface);
     font: inherit;
@@ -752,16 +732,7 @@ export default {
 }
 
 .task-row:hover {
-    background-color: color-mix(in srgb, var(--on-surface) 4%, transparent);
-}
-
-.not-run {
-    text-align: center;
-}
-
-.task-log {
-    padding: var(--space-2) 0 var(--space-3);
-    border-block-end: 1px solid var(--outline-variant);
+    background-color: var(--card-hover);
 }
 
 .search-hit {

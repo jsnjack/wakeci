@@ -293,3 +293,53 @@ tasks:
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await expect(page.locator("h1.title")).toBeInViewport();
 });
+
+// The box gets lower than its usual height here, which moves the end of a
+// long log whose lines wrap
+test("should open a long failed log at its end in a low window", async ({ page, wake }) => {
+    const name = await wake.createJob(`
+tasks:
+  - name: Long
+    run: for i in $(seq 1 3000); do echo "PASS tests/suite_$i.py::test_case_$i ($i ms)"; done; printf 'abcdefghij%.0s' $(seq 1 60); echo; echo "the last li""ne"; exit 1
+`);
+    const id = await wake.runJob(name);
+    await wake.waitForBuild(id, "failed");
+    await page.setViewportSize({ width: 1366, height: 640 });
+    await page.goto(`/build/${id}`);
+    const log = page.getByTestId("task-log").first();
+    await expect(log.getByText("the last line")).toBeInViewport();
+    expect((await log.boundingBox()).height).toBeLessThan(400);
+});
+
+test("should follow a running log until the switch is turned off", async ({ page, wake }) => {
+    const more = await wake.gate();
+    const end = await wake.gate();
+    const name = await wake.createJob(`
+tasks:
+  - name: Talk
+    run: for i in $(seq 1 200); do echo "line $i"; done; ${more.command}; for i in $(seq 1 5); do echo "more $i"; done; ${end.command}
+`);
+    const id = await wake.runJob(name);
+    await wake.waitForBuild(id, "running");
+    await wake.livePage(`/build/${id}`);
+    const log = page.getByTestId("task-log");
+    const follow = page.getByTestId("log-follow");
+    await expect(log).toContainText("line 200");
+    await expect(follow).toBeChecked();
+
+    await follow.uncheck();
+    await more.release();
+    await expect(page.getByTestId("log-new-lines")).toContainText("5 new lines");
+    await follow.check();
+    await expect(page.getByTestId("log-new-lines")).toHaveCount(0);
+    await expect(log).toContainText("more 5");
+    // The switch moves with the user's own scrolling too
+    await log.hover();
+    await page.mouse.wheel(0, -400);
+    await expect(follow).not.toBeChecked();
+
+    // Nothing to follow once the task ended
+    await end.release();
+    await wake.waitForBuild(id);
+    await expect(follow).toHaveCount(0);
+});

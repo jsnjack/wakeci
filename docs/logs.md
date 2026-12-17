@@ -61,7 +61,9 @@ It subscribes before it reads the log, then appends the lines that arrive,
 once a frame: those it already has are dropped by their numbers, and a gap,
 such as after a reconnect, reads the log again. It follows the end while
 the user is there; scrolling up stops that and collects new lines behind a
-pill. A log over 50 MB opens with its last 10,000 lines (`tail`, without
+pill. The bar's Follow switch shows whether it does, and turns it on or off. A
+failed task's log opens at its end, in a box low enough that the end is in the
+window. A log over 50 MB opens with its last 10,000 lines (`tail`, without
 colours or line numbers), and a running task's log that grows past 50 MB
 drops its oldest lines and says so.
 

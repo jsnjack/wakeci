@@ -1,11 +1,17 @@
 <template>
     <div
         class="log-view stack gap-0"
-        :style="{ '--log-height': tall ? '80vh' : height }"
+        :class="{ failed }"
+        :style="{ '--log-height': tall ? '80vh' : fitHeight || height }"
         data-cy="log-viewer"
         @keydown="onKeyDown"
     >
         <div class="log-bar cluster gap-1">
+            <slot name="title" />
+            <span
+                v-if="$slots.title && !searchOpen"
+                class="grow"
+            ></span>
             <template v-if="searchOpen">
                 <label class="input-icon log-search">
                     <i class="icon small">search</i>
@@ -76,12 +82,30 @@
             >
                 <i class="icon small">search</i>
             </button>
-            <span class="grow"></span>
+            <span
+                v-if="searchOpen || !$slots.title"
+                class="grow"
+            ></span>
             <span
                 v-if="dropped"
                 class="muted text-sm"
                 >The first {{ dropped.toLocaleString("en-US") }} lines aren't shown</span
             >
+            <label
+                v-if="running"
+                class="cluster nowrap text-sm log-toggle"
+                data-tip="Keep the newest lines in view"
+            >
+                Follow
+                <input
+                    type="checkbox"
+                    role="switch"
+                    class="small"
+                    :checked="following"
+                    data-cy="log-follow"
+                    @change="setFollowing($event.target.checked)"
+                />
+            </label>
             <button
                 type="button"
                 class="btn btn-ghost btn-icon btn-sm"
@@ -296,6 +320,11 @@ export default {
             type: Boolean,
             default: false,
         },
+        // The log of what failed, on a card of its own colour
+        failed: {
+            type: Boolean,
+            default: false,
+        },
         // Lines to mark and show, { from, to }, from the address (#t13-L120)
         mark: {
             type: Object,
@@ -320,6 +349,12 @@ export default {
             // task's log past MAX_LOG_BYTES
             dropped: 0,
             marked: null,
+            // Whether the newest line stays in view. It stops when the user
+            // scrolls up and starts again at the end; the page's own scrolls
+            // don't count (onScroll)
+            following: false,
+            // The height that keeps the log's end in the window (fitWindow)
+            fitHeight: "",
         };
     },
     computed: {
@@ -363,8 +398,6 @@ export default {
             parent: this.$refs.editor,
             state: this.newState(""),
         });
-        // Following the end stops when the user scrolls up and starts again
-        // at the end; the page's own scrolls don't count (onScroll)
         this.following = this.openAtEnd || this.running;
         this.userScrolledDownAt = 0;
         const scroller = this.view.scrollDOM;
@@ -561,7 +594,12 @@ export default {
                     this.following = false;
                     this.showMark(this.mark);
                 } else if (this.following) {
-                    this.scrollToEnd();
+                    if (this.openAtEnd) {
+                        this.fitWindow();
+                    }
+                    // Once the box has its height: a long log's end moves
+                    // with it
+                    this.$nextTick(() => this.following && this.scrollToEnd());
                 }
             });
         },
@@ -648,6 +686,15 @@ export default {
                 this.userScrolledDownAt = performance.now();
             }
         },
+        // The Follow switch, which also moves with the user's scrolls
+        setFollowing(on) {
+            if (on) {
+                this.scrollToEnd();
+            } else {
+                this.following = false;
+                this.userScrolledDownAt = 0;
+            }
+        },
         // onScroll: a user who scrolls back down to the end follows it again
         onScroll() {
             if (!this.following && performance.now() - this.userScrolledDownAt < 1000 && this.isAtEnd()) {
@@ -679,6 +726,13 @@ export default {
         isAtEnd() {
             const scroller = this.view.scrollDOM;
             return scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8;
+        },
+        // fitWindow makes the box lower where its end would be under the
+        // window's, as on a phone: the last lines say why a task failed, and
+        // the page itself doesn't scroll to them
+        fitWindow() {
+            const room = Math.floor(window.innerHeight - this.$refs.editor.getBoundingClientRect().top - 12);
+            this.fitHeight = `min(${this.height}, max(240px, ${room}px))`;
         },
         scrollToEnd() {
             this.following = true;
@@ -833,31 +887,35 @@ export default {
 </script>
 
 <style scoped>
-/* Nothing here clips its overflow, or the buttons' tips would be cut off:
-   the bar and the editor round their own corners, and the bar wraps on a
-   narrow screen instead of scrolling */
+/* The bar wraps on a narrow screen instead of scrolling */
 .log-view {
     /* The time column: 8 characters for times such as 13m33.1s (shortTime),
        and a space */
     --log-time: 9ch;
     position: relative;
     container-type: inline-size;
-    border: 1px solid var(--outline-variant);
-    border-radius: var(--radius-control);
-    background-color: var(--log-bg);
+}
+
+/* A card of its own, unlike a log under its task, which is on the task's */
+.log-view.failed {
+    --log-radius: 14px;
+    border-radius: var(--radius-container);
+    background-color: var(--card-failed);
 }
 
 .log-bar {
-    padding: var(--space-1) var(--space-2);
-    border-block-end: 1px solid var(--outline-variant);
-    border-start-start-radius: inherit;
-    border-start-end-radius: inherit;
-    background-color: var(--surface-container-low);
+    padding: 6px 10px;
+}
+
+.log-view.failed .log-bar {
+    padding: 10px 10px 8px 14px;
 }
 
 .log-view :deep(.cm-editor) {
-    border-end-start-radius: var(--radius-control);
-    border-end-end-radius: var(--radius-control);
+    margin: 0 6px 6px;
+    border-radius: var(--log-radius, var(--radius-control));
+    /* The line numbers have a background of their own, with square corners */
+    overflow: hidden;
 }
 
 .log-search {
