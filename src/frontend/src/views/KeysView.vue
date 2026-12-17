@@ -91,7 +91,6 @@
             <section
                 v-for="section in sections"
                 :key="section.id"
-                class="stack gap-0"
                 :data-cy="'key-group-' + section.id"
             >
                 <div
@@ -111,7 +110,7 @@
                     <button
                         v-if="section.person"
                         type="button"
-                        class="btn btn-sm btn-outline btn-ghost"
+                        class="btn btn-sm btn-filter"
                         data-cy="revoke-person"
                         @click="revokingPerson = section"
                     >
@@ -119,11 +118,11 @@
                         <span>Revoke access</span>
                     </button>
                 </div>
-                <div class="key-list">
+                <div class="rows">
                     <div
                         v-for="key in section.keys"
                         :key="key.id"
-                        class="key"
+                        class="card-row key"
                         :data-cy="'key-' + key.name"
                     >
                         <div class="details stack gap-1">
@@ -384,19 +383,15 @@ export default {
 }
 
 .section-head {
-    padding: 0 var(--space-2) var(--space-1);
-}
-
-.key-list {
-    border-block-start: 1px solid var(--outline-variant);
+    padding: 0 var(--space-1);
+    margin-block-end: var(--space-2);
 }
 
 .key {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-2);
-    border-block-end: 1px solid var(--outline-variant);
+    padding: var(--space-3) var(--space-4);
 }
 
 /* So long names and several scopes wrap instead of pushing the button off a
@@ -408,9 +403,9 @@ export default {
 }
 
 .scope {
-    padding: 0 6px;
-    border: 1px solid var(--outline-variant);
-    border-radius: 4px;
+    padding: 0 var(--space-2);
+    border-radius: 6px;
+    background-color: var(--chip);
 }
 
 .edit,

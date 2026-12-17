@@ -90,8 +90,10 @@
   --space-6: 1.5rem;
   --space-8: 2rem;
 
-  /* Corners: containers, controls, and pills for navigation only */
-  --radius-container: 12px;
+  /* Corners: cards and groups of rows, the rows inside a group, controls
+     that hold text to edit, and pills for buttons, filters and navigation */
+  --radius-container: 20px;
+  --radius-inner: 5px;
   --radius-control: 8px;
   --radius-pill: 999px;
 
@@ -110,24 +112,57 @@
      there: phone up to 600px, tablet up to 1024px, wide from 1280px */
 }
 
-/* Statuses, each also drawn with its own shape (StatusIcon.vue, the charts)
-   so colour never carries the meaning alone */
+/* Surfaces of the app's own parts: the header, cards and rows, the tags on
+   them, and the card of a failure */
 :root body.light {
-  --status-finished: #0ca30c;
-  --status-failed: var(--error);
-  --status-running: #2a78d6;
-  --status-timed-out: #7e57c2;
-  --status-aborted: var(--outline);
-  --status-pending: var(--outline);
-  --status-skipped: var(--outline);
+  --header: #e7e0eb;
+  --card: var(--surface-container);
+  --card-hover: var(--surface-container-high);
+  --chip: #e7e0eb;
+  --card-failed: #fbe9e7;
 }
 
 :root body.dark {
-  --status-finished: #0ca30c;
+  --header: #2b2730;
+  --card: var(--surface-container);
+  --card-hover: var(--surface-container-high);
+  --chip: #3a363f;
+  --card-failed: #33201f;
+}
+
+/* Statuses, each also drawn with its own shape (StatusIcon.vue, the charts)
+   so colour never carries the meaning alone. The icon on each (--on-status-)
+   has a contrast of at least 5:1 */
+:root body.light {
+  --status-finished: #2e7d32;
+  --on-status-finished: #ffffff;
   --status-failed: var(--error);
-  --status-running: #3987e5;
-  --status-timed-out: #9575cd;
-  --status-aborted: var(--outline);
-  --status-pending: var(--outline);
-  --status-skipped: var(--outline);
+  --on-status-failed: var(--on-error);
+  --status-running: #fdd835;
+  --on-status-running: #1c1b1e;
+  --status-timed-out: #673ab7;
+  --on-status-timed-out: #ffffff;
+  --status-aborted: #6f6a75;
+  --on-status-aborted: #ffffff;
+  --status-pending: var(--primary);
+  --on-status-pending: var(--on-primary);
+  --status-skipped: #6f6a75;
+  --on-status-skipped: #ffffff;
+}
+
+:root body.dark {
+  --status-finished: #7ccf80;
+  --on-status-finished: #06310a;
+  --status-failed: var(--error);
+  --on-status-failed: var(--on-error);
+  --status-running: #fdd835;
+  --on-status-running: #1c1b1e;
+  --status-timed-out: #b69df8;
+  --on-status-timed-out: #2a1260;
+  --status-aborted: #a7a1ad;
+  --on-status-aborted: #1c1b1e;
+  --status-pending: var(--primary);
+  --on-status-pending: var(--on-primary);
+  --status-skipped: #a7a1ad;
+  --on-status-skipped: #1c1b1e;
 }

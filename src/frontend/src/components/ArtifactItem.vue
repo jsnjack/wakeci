@@ -15,7 +15,7 @@
                 ><i class="icon small">open_in_new</i>index.html</a
             >
         </div>
-        <table class="artifacts">
+        <table class="panel artifacts">
             <thead>
                 <tr>
                     <th
@@ -118,7 +118,8 @@ export default {
 <style scoped>
 .artifacts {
     inline-size: 100%;
-    border-collapse: collapse;
+    padding: var(--space-1) var(--space-2);
+    border-spacing: 0;
 }
 
 .artifacts th,
@@ -126,6 +127,10 @@ export default {
     padding: var(--space-2) var(--space-3);
     border-block-end: 1px solid var(--outline-variant);
     text-align: start;
+}
+
+.artifacts tr:last-child > td {
+    border: none;
 }
 
 .artifacts th {

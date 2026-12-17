@@ -86,8 +86,7 @@ export default {
     gap: var(--space-1);
     min-inline-size: 0;
     padding: var(--space-4);
-    background: var(--surface-container-low);
-    border: 1px solid var(--outline-variant);
+    background: var(--card);
     border-radius: var(--radius-container);
 }
 .head {

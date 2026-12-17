@@ -15,6 +15,7 @@
         >
         <h1
             class="page-title ellipsis"
+            :class="{ 'in-nav': links.some((link) => link.label === currentPage) }"
             data-cy="page-title"
         >
             {{ currentPage }}
@@ -322,8 +323,7 @@ export default {
     gap: var(--space-3);
     block-size: 4rem;
     padding: 0 var(--space-4);
-    background-color: var(--surface-container);
-    border-block-end: 1px solid var(--outline-variant);
+    background-color: var(--header);
 }
 
 .app-header .brand {
@@ -332,7 +332,7 @@ export default {
 }
 
 .app-header .brand .icon {
-    font-size: 28px;
+    font-size: 30px;
 }
 
 .app-header .version {
@@ -342,24 +342,25 @@ export default {
 
 .app-header .page-title {
     flex: 1 1 auto;
-    font-size: var(--text-md);
-    font-weight: 600;
+    font-size: var(--text-lg);
+    font-weight: 500;
 }
 
 .app-nav {
     display: flex;
     gap: var(--space-1);
+    margin-inline-start: auto;
 }
 
 .app-nav > a {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1);
-    block-size: 32px;
+    block-size: 36px;
     padding: 0 var(--space-3);
     border-radius: var(--radius-pill);
     color: var(--on-surface-variant);
-    font-size: var(--text-sm);
+    font-size: 0.875rem;
     font-weight: 500;
     white-space: nowrap;
 }
@@ -370,12 +371,12 @@ export default {
 }
 
 .app-nav > a[aria-current="page"] {
-    background-color: var(--secondary-container);
-    color: var(--on-secondary-container);
+    background-color: var(--primary);
+    color: var(--on-primary);
 }
 
 .app-nav .icon {
-    font-size: 18px;
+    font-size: 20px;
 }
 
 .phone-only {
@@ -387,6 +388,14 @@ export default {
     .app-nav > a::after {
         content: none;
     }
+    /* The highlighted link names the page already; a screen reader still
+       gets its heading */
+    .app-header .page-title.in-nav {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        clip-path: inset(50%);
+    }
 }
 
 @media (max-width: 1024px) {
@@ -394,7 +403,7 @@ export default {
         display: none;
     }
     .app-nav > a {
-        padding: 0 var(--space-2);
+        padding: 0 9px;
     }
 }
 

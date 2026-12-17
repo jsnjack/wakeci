@@ -4,8 +4,8 @@
 //
 //     npm run icons
 //
-// Google Fonts cuts the font (icon_names). It keeps the FILL axis, which the
-// status icons use, and leaves weight, grade and optical size at 400, 0 and
+// Google Fonts cuts the font (icon_names). It keeps the FILL axis, which a
+// pinned job's pin uses, and leaves weight, grade and optical size at 400, 0 and
 // 24. e2e/icons.spec.js fails while the font lacks an icon of the source.
 //
 // The names come from the source, written in one of these ways:

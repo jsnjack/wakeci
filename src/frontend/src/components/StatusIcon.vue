@@ -1,19 +1,14 @@
 <template>
     <span
         class="status-icon"
-        :class="{ small }"
+        :class="{ small, large, turning: status === 'running' }"
         role="img"
         :aria-label="status"
         :data-cy-status="status"
         :data-tip="tip ? status : null"
-        :style="{ '--_c': `var(--status-${slug})` }"
+        :style="{ '--_c': `var(--status-${slug})`, '--_on': `var(--on-status-${slug})` }"
     >
-        <span
-            v-if="status === 'running'"
-            class="status-ring"
-        ></span>
         <i
-            v-else
             class="icon"
             aria-hidden="true"
             >{{ icon }}</i
@@ -23,15 +18,15 @@
 
 <script>
 // Each status has its own colour and shape, so colour never carries the
-// meaning alone: a filled check, cross or clock, a grey outline for queued
-// and not run, a turning ring while running
+// meaning alone
 const ICONS = {
-    finished: "check_circle",
-    failed: "cancel",
+    finished: "check",
+    failed: "close",
     "timed out": "schedule",
-    aborted: "do_not_disturb_on",
-    skipped: "remove_circle",
-    pending: "radio_button_unchecked",
+    aborted: "stop",
+    skipped: "remove",
+    running: "sync",
+    pending: "more_horiz",
 };
 
 export default {
@@ -41,6 +36,10 @@ export default {
             required: true,
         },
         small: {
+            type: Boolean,
+            default: false,
+        },
+        large: {
             type: Boolean,
             default: false,
         },
@@ -55,7 +54,7 @@ export default {
             return ICONS[this.status] || ICONS.pending;
         },
         slug() {
-            return Object.hasOwn(ICONS, this.status) || this.status === "running" ? this.status.replace(" ", "-") : "pending";
+            return Object.hasOwn(ICONS, this.status) ? this.status.replace(" ", "-") : "pending";
         },
     },
 };

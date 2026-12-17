@@ -48,6 +48,7 @@
                         v-model="deleted"
                         type="checkbox"
                         role="switch"
+                        class="small"
                         data-cy="deleted-jobs"
                     />
                     Deleted jobs

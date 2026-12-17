@@ -504,9 +504,8 @@ export default {
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-3) var(--space-4);
-    border: 1px solid color-mix(in srgb, var(--error) 35%, transparent);
     border-radius: var(--radius-container);
-    background: color-mix(in srgb, var(--error) 8%, var(--surface-container-low));
+    background: var(--card-failed);
 }
 
 .task-name {

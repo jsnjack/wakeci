@@ -26,6 +26,25 @@ test("should mark the open page in the header", async ({ page }) => {
     await expect(page.getByTestId("nav-feed")).not.toHaveAttribute("aria-current", "page");
 });
 
+test("should name the page once, in its link where the links have names", async ({ page }) => {
+    const shown = () => page.getByTestId("page-title").evaluate((title) => title.getBoundingClientRect().width > 1);
+    await page.goto("/jobs");
+    await expect(page.getByTestId("nav-jobs")).toHaveText(/Jobs/);
+    expect(await shown()).toBe(false);
+    // A screen reader still gets the page's heading
+    await expect(page.getByRole("heading", { level: 1, name: "Jobs" })).toBeAttached();
+    // Icons alone, and the phone's menu, don't name it
+    for (const width of [1024, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await shown(), `at ${width} px`).toBe(true);
+    }
+    // No link names this page
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto("/keys/new");
+    await expect(page.getByTestId("page-title")).toHaveText("New API key");
+    expect(await shown()).toBe(true);
+});
+
 test("should follow the system's theme until the user picks one", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("/");

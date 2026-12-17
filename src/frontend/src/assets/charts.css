@@ -256,8 +256,7 @@
     gap: var(--space-3);
     min-inline-size: 0;
     padding: var(--space-4);
-    background: var(--surface-container-low);
-    border: 1px solid var(--outline-variant);
+    background: var(--card);
     border-radius: var(--radius-container);
   }
 
@@ -341,8 +340,7 @@
     padding: var(--space-2) var(--space-3);
     color: var(--on-surface-variant);
     font-size: var(--text-sm);
-    background: var(--surface-container-low);
-    border: 1px solid var(--outline-variant);
+    background: var(--card);
     border-radius: var(--radius-container);
   }
 
@@ -367,42 +365,6 @@
     font-size: var(--text-sm);
     cursor: pointer;
     user-select: none;
-  }
-
-  .ui.analytics-page .switch input {
-    appearance: none;
-    position: relative;
-    flex: none;
-    inline-size: 32px;
-    block-size: 18px;
-    margin: 0;
-    border-radius: var(--radius-pill);
-    background: var(--surface-container-highest);
-    border: 1px solid var(--outline);
-    cursor: pointer;
-    transition: background-color 0.15s;
-  }
-
-  .ui.analytics-page .switch input::before {
-    content: "";
-    position: absolute;
-    inset-block-start: 2px;
-    inset-inline-start: 2px;
-    inline-size: 12px;
-    block-size: 12px;
-    border-radius: 50%;
-    background: var(--outline);
-    transition: transform 0.15s;
-  }
-
-  .ui.analytics-page .switch input:checked {
-    background: var(--primary);
-    border-color: var(--primary);
-  }
-
-  .ui.analytics-page .switch input:checked::before {
-    background: var(--on-primary);
-    transform: translateX(14px);
   }
 
   /* Tables of the analytics pages: thin rule between rows, numbers to the
@@ -460,7 +422,7 @@
     position: sticky;
     inset-inline-start: 0;
     z-index: 1;
-    background-color: var(--surface-container-low);
+    background-color: var(--card);
   }
 
   .ui.analytics-page .data-table th.sortable {

@@ -79,11 +79,11 @@
             Single sign-on isn't set up on this server. Groups take effect once <code>sso.idpmetadata</code> is set in Wakefile.yaml.
         </p>
 
-        <div class="group-list">
+        <div class="rows">
             <div
                 v-for="group in groups"
                 :key="group.name"
-                class="group"
+                class="card-row group"
                 :data-cy="'group-' + group.name"
             >
                 <i class="icon muted wide-only">group</i>
@@ -164,7 +164,7 @@
             </div>
 
             <div
-                class="group"
+                class="card-row group"
                 data-cy="no-group"
             >
                 <i class="icon muted wide-only">person</i>
@@ -339,16 +339,11 @@ export default {
     background-color: var(--surface-container-high);
 }
 
-.group-list {
-    border-block-start: 1px solid var(--outline-variant);
-}
-
 .group {
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) var(--space-2);
-    border-block-end: 1px solid var(--outline-variant);
+    padding: var(--space-3) var(--space-4);
 }
 
 /* So long names and several scopes wrap instead of pushing the buttons off a
@@ -360,9 +355,9 @@ export default {
 }
 
 .scope {
-    padding: 0 6px;
-    border: 1px solid var(--outline-variant);
-    border-radius: 4px;
+    padding: 0 var(--space-2);
+    border-radius: 6px;
+    background-color: var(--chip);
 }
 
 .empty {

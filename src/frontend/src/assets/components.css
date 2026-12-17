@@ -156,10 +156,47 @@
 /* -- Surfaces ------------------------------------------------------------- */
 
 .ui .panel {
-  background-color: var(--surface-container-low);
-  border: 1px solid var(--outline-variant);
+  background-color: var(--card);
   border-radius: var(--radius-container);
   padding: var(--space-4);
+}
+
+/* Connected cards: the rows of one group, such as the builds of a day. They
+   sit close together, and only the group's outer corners are round, so the
+   group reads as one block. A row is .card-row, or an element that holds
+   one, such as a task with its log */
+.ui .rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ui .rows > * {
+  border-radius: var(--radius-inner);
+  background-color: var(--card);
+}
+
+.ui .rows > :first-child {
+  border-start-start-radius: var(--radius-container);
+  border-start-end-radius: var(--radius-container);
+}
+
+.ui .rows > :last-child {
+  border-end-start-radius: var(--radius-container);
+  border-end-end-radius: var(--radius-container);
+}
+
+.ui .rows > .card-row:hover {
+  background-color: var(--card-hover);
+}
+
+/* A group's name above its rows */
+.ui .rows-title {
+  padding: 0 var(--space-1);
+  margin-block-end: var(--space-2);
+  color: var(--on-surface-variant);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 /* A list whose items are divided by thin lines */
@@ -275,10 +312,10 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  block-size: 32px;
-  padding: 0 var(--space-3);
+  block-size: 34px;
+  padding: 0 14px;
   border: 1px solid transparent;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background-color: var(--_bg);
   color: var(--_fg);
   font: inherit;
@@ -328,17 +365,30 @@
 }
 
 .ui .btn-sm {
-  block-size: 26px;
-  padding: 0 var(--space-2);
+  block-size: 28px;
+  padding: 0 10px;
+}
+
+/* A page's main action */
+.ui .btn-lg {
+  block-size: 40px;
+  padding: 0 18px;
+  font-size: var(--text-md);
 }
 
 .ui .btn-icon {
-  inline-size: 32px;
+  inline-size: 34px;
   padding: 0;
 }
 
 .ui .btn-sm.btn-icon {
-  inline-size: 26px;
+  inline-size: 28px;
+}
+
+/* A filter: grey until it is on */
+.ui .btn-filter {
+  --_bg: var(--chip);
+  --_fg: var(--on-surface);
 }
 
 /* A toggle that is on, such as a filter, or a menu with choices made */
@@ -429,6 +479,84 @@
 
 .ui .input-icon > .input {
   padding-inline-start: 38px;
+  border-radius: var(--radius-pill);
+}
+
+/* The search at the top of a page */
+.ui .input-icon.lg > .input {
+  block-size: 42px;
+  padding-inline-start: 46px;
+  border-color: var(--outline);
+}
+
+.ui .input-icon.lg > .icon {
+  inset-inline-start: 16px;
+}
+
+/* An on and off switch: <input type="checkbox" role="switch"> */
+.ui input[role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 44px;
+  block-size: 26px;
+  margin: 0;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-pill);
+  background-color: var(--chip);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.ui input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background-color: var(--outline);
+  transition: translate 0.15s;
+}
+
+.ui input[role="switch"]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.ui input[role="switch"]:checked::before {
+  translate: 18px 0;
+  scale: 1.25;
+  background-color: var(--on-primary);
+}
+
+.ui input[role="switch"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ui input[role="switch"].small {
+  inline-size: 34px;
+  block-size: 20px;
+}
+
+.ui input[role="switch"].small::before {
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+.ui input[role="switch"].small:checked::before {
+  translate: 14px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui input[role="switch"],
+  .ui input[role="switch"]::before {
+    transition: none;
+  }
 }
 
 /* -- Choices -------------------------------------------------------------- */
@@ -442,8 +570,9 @@
   align-self: flex-start;
   max-inline-size: 100%;
   border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   overflow-x: auto;
+  scrollbar-width: none;
   white-space: nowrap;
 }
 
@@ -457,8 +586,8 @@
   flex: none;
   align-items: center;
   gap: var(--space-1);
-  block-size: 30px;
-  padding: 0 var(--space-3);
+  block-size: 32px;
+  padding: 0 14px;
   border: none;
   background: none;
   color: var(--on-surface);
@@ -518,6 +647,143 @@
 .ui .tabbar > [aria-current="page"] {
   color: var(--primary);
   border-block-end-color: var(--primary);
+}
+
+/* -- Tags (ParamTag.vue) --------------------------------------------------- */
+
+/* A build's parameter: its name in grey, then its value. A label is filled,
+   any other parameter outlined */
+.ui .tag {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 20rem;
+  block-size: 24px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--outline-variant);
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+.ui .tag.label {
+  background-color: var(--chip);
+  box-shadow: none;
+}
+
+.ui .tag-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 0 9px;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.ui button.tag-text {
+  cursor: pointer;
+}
+
+.ui button.tag-text:hover .tag-value {
+  text-decoration: underline;
+}
+
+/* Line height for the letters' tails, which overflow: hidden would cut */
+.ui .tag-name,
+.ui .tag-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+/* The value gives way to a small screen, and a long name is cut before */
+.ui .tag-name {
+  flex: none;
+  max-inline-size: 16ch;
+  color: var(--on-surface-variant);
+}
+
+@media (max-width: 900px) {
+  .ui .tag-name {
+    max-inline-size: 10ch;
+  }
+}
+
+.ui .tag-value {
+  flex: 0 1 auto;
+}
+
+.ui .tag.label .tag-value {
+  font-weight: 500;
+}
+
+/* The copy button joins the tag's end when the pointer or the focus is on
+   it, over what is next to it, so the tags don't move */
+.ui .tag-copy {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(100% - 4px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background-color: var(--chip);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ui .tag-copy > .icon {
+  font-size: 15px;
+}
+
+.ui .tag-copy:hover {
+  color: var(--on-surface);
+}
+
+.ui .tag-copy:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .ui .tag:hover .tag-copy {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* How many more there are; a click shows them */
+.ui .tag-more {
+  flex: none;
+  block-size: 24px;
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ui .tag-more:hover {
+  background-color: var(--chip);
+  color: var(--on-surface);
 }
 
 /* -- Tooltips ------------------------------------------------------------- */
@@ -595,7 +861,7 @@
   flex-direction: column;
   padding: var(--space-1) 0;
   border: 1px solid var(--outline-variant);
-  border-radius: var(--radius-control);
+  border-radius: 12px;
   background-color: var(--surface-container-high);
   box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
 }
@@ -629,35 +895,43 @@
 
 /* -- Status (StatusIcon.vue) --------------------------------------------- */
 
+/* A filled circle in the status's colour, with its shape on it */
 .ui .status-icon {
+  --_size: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  inline-size: 20px;
-  block-size: 20px;
+  inline-size: var(--_size);
+  block-size: var(--_size);
   flex: none;
-  color: var(--_c, var(--status-pending));
+  border-radius: 50%;
+  background-color: var(--_c, var(--status-pending));
+  color: var(--_on, var(--on-status-pending));
 }
 
 .ui .status-icon > .icon {
-  font-size: 20px;
-  font-variation-settings: "FILL" 1;
+  font-size: calc(var(--_size) * 0.62);
 }
 
-.ui .status-icon.small,
-.ui .status-icon.small > .icon {
-  inline-size: 16px;
-  block-size: 16px;
-  font-size: 16px;
+.ui .status-icon.small {
+  --_size: 26px;
 }
 
-/* Queued and not run: a grey outline, no fill */
-.ui .status-icon[data-cy-status="pending"] > .icon,
-.ui .status-icon[data-cy-status="skipped"] > .icon {
-  font-variation-settings: "FILL" 0;
+.ui .status-icon.large {
+  --_size: 48px;
 }
 
-/* Running: a turning ring */
+/* Not run: a dashed outline */
+.ui .status-icon.not-run {
+  border: 2px dashed var(--outline);
+  background: none;
+}
+
+.ui .status-icon.turning > .icon {
+  animation: status-turn 2.4s linear infinite;
+}
+
+/* A turning ring, while something loads */
 .ui .status-ring {
   inline-size: 80%;
   block-size: 80%;
@@ -674,7 +948,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui .status-ring {
+  .ui .status-ring,
+  .ui .status-icon.turning > .icon {
     animation: none;
   }
 }
