@@ -37,7 +37,7 @@
     "minimist": "^1.2.8",
     "mitt": "^3.0.1",
     "prettier": "^3.9.10",
-    "vite": "^8.3.5",
+    "vite": "^8.3.7",
     "vue": "^3.5.44",
     "vue-codemirror": "^6.1.1",
     "vue-router": "^5.4.0",
