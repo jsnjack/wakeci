@@ -8,6 +8,16 @@
   box-sizing: border-box;
 }
 
+/* The browser's own controls (checkboxes, lists, the page's scrollbar)
+   follow the theme, which may differ from the system's */
+:root {
+  color-scheme: light;
+}
+
+:root:has(body.dark) {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);

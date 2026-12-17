@@ -520,8 +520,13 @@ export default {
     align-items: center;
 }
 
-.job-choice {
-    cursor: pointer;
+.ui .menu-list > .job-choice {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.job-choice input {
+    flex: none;
 }
 
 /* Stays at the top of a long list */

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { AnsiParser, color256, prefixEnd } from "../src/log/ansi.js";
+import { AnsiParser, color256, prefixEnd, shortTime } from "../src/log/ansi.js";
 import { contrast, readableColor } from "../src/log/colors.js";
 
 // The log viewer's parser of the colour log (B4)
@@ -57,4 +57,17 @@ test("a colour on its own background is readable on it", () => {
     const shown = readableColor([255, 255, 255], "light", [0, 0, 0]);
     const rgb = shown.match(/\d+/g).slice(0, 3).map(Number);
     expect(contrast(rgb, [191.25, 191.25, 191.25])).toBeGreaterThanOrEqual(4.5);
+});
+
+test("a line's time is cut to the width of its column", () => {
+    for (const [time, short] of [
+        ["707ms", "707ms"],
+        ["59.999s", "59.999s"],
+        ["4m0.211s", "4m0.2s"],
+        ["13m33.142s", "13m33.1s"],
+        ["13m33s", "13m33s"],
+        ["1h12m33.142s", "1h12m33s"],
+    ]) {
+        expect(shortTime(time)).toBe(short);
+    }
 });

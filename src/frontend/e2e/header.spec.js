@@ -36,6 +36,8 @@ test("should follow the system's theme until the user picks one", async ({ page 
     // Picked, it stays, whatever the system says
     await page.getByTestId("toggle-theme").click();
     await expect(page.locator("body")).toHaveClass(/\bdark\b/);
+    // The browser's own controls, such as checkboxes, follow it too
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
     await page.emulateMedia({ colorScheme: "light" });
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/\bdark\b/);

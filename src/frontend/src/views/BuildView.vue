@@ -696,6 +696,11 @@ export default {
 </script>
 
 <style scoped>
+/* A job's name can be one long word */
+.build-header .title {
+    overflow-wrap: anywhere;
+}
+
 .build-status {
     inline-size: 28px;
     block-size: 28px;
@@ -784,7 +789,8 @@ export default {
 
 .params-list {
     display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
+    /* A long name takes at most half, or the values had no room on a phone */
+    grid-template-columns: fit-content(50%) minmax(0, 1fr);
     gap: var(--space-1) var(--space-4);
 }
 

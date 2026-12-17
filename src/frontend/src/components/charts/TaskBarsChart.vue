@@ -33,7 +33,7 @@
             </g>
             <text
                 :x="left - 6"
-                :y="markerY + 9"
+                :y="markerY + 12"
                 text-anchor="end"
             >
                 result

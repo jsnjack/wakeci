@@ -556,6 +556,8 @@
   color: var(--on-surface);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
   overflow: auto;
+  /* A long job name wraps instead of making the dialog scroll sideways */
+  overflow-wrap: anywhere;
   overscroll-behavior: contain;
 }
 

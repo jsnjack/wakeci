@@ -335,6 +335,11 @@ export default {
     font-size: 28px;
 }
 
+.app-header .version {
+    flex: none;
+    white-space: nowrap;
+}
+
 .app-header .page-title {
     flex: 1 1 auto;
     font-size: var(--text-md);

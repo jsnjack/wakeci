@@ -424,4 +424,34 @@ export default {
 .tool-input {
     margin-block-end: var(--space-1);
 }
+
+/* Four columns don't fit on a phone: each tool's name and scope share a
+   line, with the rest under it */
+@media (max-width: 600px) {
+    .tools thead {
+        display: none;
+    }
+    .tools tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding-block: var(--space-2);
+        border-block-end: 1px solid var(--outline-variant);
+    }
+    .tools td {
+        grid-column: 1 / -1;
+        padding: var(--space-1) 0;
+        border: none;
+        overflow-wrap: anywhere;
+    }
+    .tools td:first-child {
+        grid-column: 1;
+    }
+    .tools td:last-child {
+        grid-area: 1 / 2;
+        color: var(--on-surface-variant);
+    }
+    .tools td:last-child::before {
+        content: "Scope: ";
+    }
+}
 </style>

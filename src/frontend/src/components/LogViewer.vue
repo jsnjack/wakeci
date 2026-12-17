@@ -155,7 +155,7 @@
 
 <script>
 import "@/assets/log.css";
-import { AnsiParser, prefixEnd } from "@/log/ansi.js";
+import { AnsiParser, prefixEnd, shortTime } from "@/log/ansi.js";
 import { backgroundColor, readableColor } from "@/log/colors.js";
 import { LogSearch, lineMatches } from "@/log/search.js";
 import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
@@ -447,6 +447,7 @@ export default {
                             paddingInlineEnd: "1ch",
                             textAlign: "end",
                             textIndent: "0",
+                            whiteSpace: "nowrap",
                             color: "var(--log-muted)",
                             userSelect: "none",
                         },
@@ -471,7 +472,7 @@ export default {
                     const marks = [];
                     const end = prefixEnd(line.text);
                     if (end > 0) {
-                        marks.push([0, end, Decoration.replace({ widget: new TimeWidget(line.text.slice(1, end - 2).trim()) })]);
+                        marks.push([0, end, Decoration.replace({ widget: new TimeWidget(shortTime(line.text.slice(1, end - 2).trim())) })]);
                     } else {
                         builder.add(line.from, line.from, plainLine);
                     }
@@ -836,8 +837,9 @@ export default {
    the bar and the editor round their own corners, and the bar wraps on a
    narrow screen instead of scrolling */
 .log-view {
-    /* The time column: 7 characters for times such as 13m33.1s, and a space */
-    --log-time: 8ch;
+    /* The time column: 8 characters for times such as 13m33.1s (shortTime),
+       and a space */
+    --log-time: 9ch;
     position: relative;
     container-type: inline-size;
     border: 1px solid var(--outline-variant);

@@ -317,6 +317,7 @@
 
   .ui.analytics-page .toolbar .range-text {
     margin-inline-start: auto;
+    overflow-wrap: anywhere;
     color: var(--on-surface-variant);
     font-size: var(--text-sm);
   }

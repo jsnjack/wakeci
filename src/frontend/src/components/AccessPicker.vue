@@ -357,10 +357,13 @@ fieldset {
 }
 
 .choice input {
+    flex: none;
     margin-block-start: 3px;
 }
 
 .option-text {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     display: flex;
     flex-direction: column;
     align-items: flex-start;

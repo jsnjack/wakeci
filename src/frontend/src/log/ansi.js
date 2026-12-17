@@ -19,6 +19,16 @@ export function prefixEnd(line) {
     return 0;
 }
 
+// shortTime cuts a line's time (a Go duration, 13m33.142s) to what fits the
+// viewer's time column: tenths from a minute on, whole seconds from an hour
+// on. The raw log has all of it.
+export function shortTime(time) {
+    if (time.includes("h")) {
+        return time.replace(/\.\d+s$/, "s");
+    }
+    return time.includes("m") && !time.endsWith("ms") ? time.replace(/(\.\d)\d*s$/, "$1s") : time;
+}
+
 // The colours of the 256-colour table above the 16 basic ones, as [r, g, b]
 export function color256(n) {
     if (n < 16) {
