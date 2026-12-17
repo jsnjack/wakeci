@@ -65,12 +65,18 @@
                     <div
                         v-for="key in section.keys"
                         :key="key.id"
-                        class="card-row key"
+                        class="card-row key opens"
                         :data-cy="'key-' + key.name"
+                        @click="openRow($event, $router, editPath(key))"
+                        @auxclick="openRow($event, $router, editPath(key))"
                     >
                         <div class="details stack gap-1">
                             <div class="cluster gap-2">
-                                <b>{{ key.name }}</b>
+                                <router-link
+                                    :to="editPath(key)"
+                                    class="row-name"
+                                    >{{ key.name }}</router-link
+                                >
                                 <span
                                     v-for="scope in key.scopes"
                                     :key="scope"
@@ -81,7 +87,7 @@
                                 </span>
                                 <!-- Logs, the audit log and build pages name a key by its ID -->
                                 <code
-                                    class="muted key-id"
+                                    class="muted key-id row-text"
                                     title="Key ID, as logs name the key"
                                     data-cy="key-id"
                                 >
@@ -137,25 +143,29 @@
                         >
                             Expired
                         </span>
-                        <router-link
-                            :to="'/keys/' + encodeURIComponent(key.id) + '/edit'"
-                            class="btn btn-sm btn-outline btn-ghost edit"
-                            :aria-label="'Edit ' + key.name"
-                            data-cy="edit-key"
-                        >
-                            <i class="icon small">edit</i>
-                            <span class="wide-label">Edit</span>
-                        </router-link>
-                        <button
-                            type="button"
-                            class="btn btn-sm btn-outline btn-ghost revoke"
-                            :aria-label="'Revoke ' + key.name"
-                            data-cy="revoke-key"
-                            @click="revoke(key)"
-                        >
-                            <i class="icon small">key_off</i>
-                            <span class="wide-label">Revoke key</span>
-                        </button>
+                        <div class="row-actions">
+                            <UiMenu
+                                :label="`More for ${key.name}`"
+                                cy="key-menu"
+                            >
+                                <router-link
+                                    :to="editPath(key)"
+                                    role="menuitem"
+                                    data-cy="edit-key"
+                                >
+                                    <i class="icon">edit</i> Edit
+                                </router-link>
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    class="danger"
+                                    data-cy="revoke-key"
+                                    @click="revoke(key)"
+                                >
+                                    <i class="icon">key_off</i> Revoke key
+                                </button>
+                            </UiMenu>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -182,6 +192,8 @@
 <script>
 import { ask } from "@/ask.js";
 import KeyUsageChart from "@/components/KeyUsageChart.vue";
+import UiMenu from "@/components/ui/UiMenu.vue";
+import { openRow } from "@/rows.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
 import TimeAgo from "javascript-time-ago";
@@ -191,7 +203,7 @@ TimeAgo.addLocale(en);
 const timeAgo = new TimeAgo("en-US");
 
 export default {
-    components: { KeyUsageChart },
+    components: { KeyUsageChart, UiMenu },
     data: function () {
         return {
             keys: [],
@@ -249,6 +261,10 @@ export default {
         this.fetch();
     },
     methods: {
+        openRow,
+        editPath(key) {
+            return `/keys/${encodeURIComponent(key.id)}/edit`;
+        },
         fetch() {
             axios
                 .get("/api/keys/")
@@ -365,11 +381,6 @@ export default {
     background-color: var(--chip);
 }
 
-.edit,
-.revoke {
-    flex: none;
-}
-
 .stats {
     display: flex;
     flex-wrap: wrap;
@@ -399,11 +410,5 @@ export default {
     inline-size: 28px;
     block-size: 28px;
     --_c: var(--primary);
-}
-
-@media (max-width: 600px) {
-    .wide-label {
-        display: none;
-    }
 }
 </style>

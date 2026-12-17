@@ -31,13 +31,19 @@
             <div
                 v-for="group in groups"
                 :key="group.name"
-                class="card-row group"
+                class="card-row group opens"
                 :data-cy="'group-' + group.name"
+                @click="openRow($event, $router, editOf(group))"
+                @auxclick="openRow($event, $router, editOf(group))"
             >
                 <i class="icon muted wide-only">group</i>
                 <div class="details stack gap-1">
                     <div class="cluster gap-2">
-                        <b>{{ group.name }}</b>
+                        <router-link
+                            :to="editOf(group)"
+                            class="row-name"
+                            >{{ group.name }}</router-link
+                        >
                         <span
                             v-for="scope in group.scopes"
                             :key="scope"
@@ -72,26 +78,28 @@
                         <span :title="new Date(group.updatedAt).toLocaleString()">Changed {{ ago(group.updatedAt) }}</span>
                     </small>
                 </div>
-                <div class="cluster nowrap gap-1">
-                    <router-link
-                        :to="{ name: 'groupEdit', params: { name: group.name } }"
-                        class="btn btn-ghost btn-icon"
-                        :aria-label="'Edit ' + group.name"
-                        data-tip="Edit"
-                        data-cy="edit-group"
+                <div class="row-actions">
+                    <UiMenu
+                        :label="`More for ${group.name}`"
+                        cy="group-menu"
                     >
-                        <i class="icon">edit</i>
-                    </router-link>
-                    <button
-                        type="button"
-                        class="btn btn-ghost btn-icon"
-                        :aria-label="'Remove ' + group.name"
-                        data-tip="Remove"
-                        data-cy="remove-group"
-                        @click="remove(group)"
-                    >
-                        <i class="icon">delete</i>
-                    </button>
+                        <router-link
+                            :to="editOf(group)"
+                            role="menuitem"
+                            data-cy="edit-group"
+                        >
+                            <i class="icon">edit</i> Edit
+                        </router-link>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="danger"
+                            data-cy="remove-group"
+                            @click="remove(group)"
+                        >
+                            <i class="icon">delete</i> Remove
+                        </button>
+                    </UiMenu>
                 </div>
             </div>
 
@@ -112,13 +120,19 @@
             </div>
 
             <div
-                class="card-row group"
+                class="card-row group opens"
                 data-cy="no-group"
+                @click="openRow($event, $router, '/settings/no-group')"
+                @auxclick="openRow($event, $router, '/settings/no-group')"
             >
                 <i class="icon muted wide-only">person</i>
                 <div class="details stack gap-1">
                     <div class="cluster gap-2">
-                        <b>People in no group</b>
+                        <router-link
+                            to="/settings/no-group"
+                            class="row-name"
+                            >Everyone else</router-link
+                        >
                         <template v-if="noGroup">
                             <span
                                 v-for="scope in noGroup.scopes"
@@ -159,39 +173,40 @@
                         >Can't sign in. Allow it to give people whose groups match none above permissions of their own.</small
                     >
                 </div>
-                <div
-                    v-if="noGroup"
-                    class="cluster nowrap gap-1"
-                >
+                <div class="row-actions">
+                    <UiMenu
+                        v-if="noGroup"
+                        label="More for everyone else"
+                        cy="no-group-menu"
+                    >
+                        <router-link
+                            to="/settings/no-group"
+                            role="menuitem"
+                            data-cy="edit-no-group"
+                        >
+                            <i class="icon">edit</i> Edit
+                        </router-link>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            class="danger"
+                            data-cy="turn-off-no-group"
+                            @click="turnOff"
+                        >
+                            <i class="icon">block</i> Turn off
+                        </button>
+                    </UiMenu>
                     <router-link
+                        v-else
                         to="/settings/no-group"
-                        class="btn btn-ghost btn-icon"
-                        aria-label="Edit people in no group"
-                        data-tip="Edit"
-                        data-cy="edit-no-group"
+                        class="btn btn-sm btn-outline btn-ghost"
+                        aria-label="Allow everyone else"
+                        data-cy="allow-no-group"
                     >
-                        <i class="icon">edit</i>
+                        <i class="icon small">login</i>
+                        <span>Allow</span>
                     </router-link>
-                    <button
-                        type="button"
-                        class="btn btn-ghost btn-icon"
-                        aria-label="Turn off people in no group"
-                        data-tip="Turn off"
-                        data-cy="turn-off-no-group"
-                        @click="turnOff"
-                    >
-                        <i class="icon">block</i>
-                    </button>
                 </div>
-                <router-link
-                    v-else
-                    to="/settings/no-group"
-                    class="btn btn-outline btn-ghost"
-                    data-cy="allow-no-group"
-                >
-                    <i class="icon small">login</i>
-                    <span>Allow</span>
-                </router-link>
             </div>
         </div>
     </section>
@@ -199,6 +214,8 @@
 
 <script>
 import { ask } from "@/ask.js";
+import UiMenu from "@/components/ui/UiMenu.vue";
+import { openRow } from "@/rows.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
 import TimeAgo from "javascript-time-ago";
@@ -211,6 +228,7 @@ const timeAgo = new TimeAgo("en-US");
 // sign-on groups. SettingsView shows it to the admin password only, and the
 // API refuses everyone else.
 export default {
+    components: { UiMenu },
     data: function () {
         return {
             groups: [],
@@ -225,6 +243,10 @@ export default {
         this.fetch();
     },
     methods: {
+        openRow,
+        editOf(group) {
+            return { name: "groupEdit", params: { name: group.name } };
+        },
         fetch() {
             return axios
                 .get("/api/groups/")

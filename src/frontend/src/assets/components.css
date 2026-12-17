@@ -190,6 +190,38 @@
   background-color: var(--card-hover);
 }
 
+/* A click anywhere on the row opens what it is about (rows.js) */
+.ui .rows > .card-row.opens {
+  cursor: pointer;
+}
+
+/* The end of a row: its main action by name, and a menu with the rest, in the
+   same place in every list. On a phone the action is its icon alone */
+.ui .row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  cursor: default;
+}
+
+.ui .row-name {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .ui .row-actions > .btn {
+    inline-size: 34px;
+    block-size: 34px;
+    padding: 0;
+    border-color: transparent;
+  }
+  .ui .row-actions > .btn > :not(.icon) {
+    display: none;
+  }
+}
+
 /* A group's name above its rows */
 .ui .rows-title {
   padding: 0 var(--space-1);
@@ -902,7 +934,12 @@
   outline: none;
 }
 
-.ui .menu-list > [aria-current="page"] {
+/* What can't be undone */
+.ui .menu-list > .danger {
+  color: var(--error);
+}
+
+.ui .menu-list > [aria-current] {
   color: var(--primary);
   font-weight: 500;
 }

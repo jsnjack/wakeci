@@ -1,10 +1,11 @@
 <template>
     <div
-        class="card-row feed-row"
+        class="card-row feed-row opens"
         :class="{ compact }"
         :data-cy-build="build.id"
         :aria-current="selected ? 'true' : null"
         @click="openFromRow"
+        @auxclick="openFromRow"
     >
         <StatusIcon
             :status="build.status"
@@ -50,57 +51,13 @@
         </div>
         <div
             v-if="!compact"
-            class="feed-actions"
-        >
-            <button
-                v-if="canAbort"
-                type="button"
-                class="btn btn-ghost btn-icon"
-                data-cy="abort-build-button"
-                aria-label="Abort"
-                data-tip="Abort"
-                @click.stop="abort"
-            >
-                <i class="icon">stop</i>
-            </button>
-            <button
-                v-if="canStartNow"
-                type="button"
-                class="btn btn-ghost btn-icon"
-                data-cy="start-build-button"
-                aria-label="Start now"
-                data-tip="Start now, past the limit of concurrent builds"
-                @click.stop="startNow"
-            >
-                <i class="icon">play_arrow</i>
-            </button>
-            <button
-                v-if="canRunAgain"
-                type="button"
-                class="btn btn-ghost btn-icon"
-                data-cy="run-again-button"
-                aria-label="Run again"
-                data-tip="Run again"
-                @click.stop="$emit('runAgain', build)"
-            >
-                <i class="icon">replay</i>
-            </button>
-            <a
-                :href="buildPath"
-                target="_blank"
-                rel="noopener"
-                class="btn btn-ghost btn-icon"
-                aria-label="Open in a new tab"
-                data-tip="Open in a new tab"
-                @click.stop
-            >
-                <i class="icon">open_in_new</i>
-            </a>
-        </div>
-        <div
-            v-if="!compact"
             class="feed-meta muted text-sm nums"
         >
+            <span
+                class="feed-meta-id"
+                aria-hidden="true"
+                >#{{ build.id }}</span
+            >
             <template v-if="build.status === 'pending'">
                 <span
                     class="feed-duration"
@@ -122,45 +79,55 @@
                 >
             </template>
         </div>
-        <UiMenu
+        <div
             v-if="!compact"
-            class="feed-menu"
-            label="Build actions"
+            class="row-actions"
         >
             <button
                 v-if="canAbort"
                 type="button"
-                role="menuitem"
-                @click.stop="abort"
+                class="btn btn-sm btn-danger btn-outline"
+                data-cy="abort-build-button"
+                :aria-label="`Abort #${build.id}`"
+                @click="abort"
             >
-                <i class="icon">stop</i> Abort
-            </button>
-            <button
-                v-if="canStartNow"
-                type="button"
-                role="menuitem"
-                @click.stop="startNow"
-            >
-                <i class="icon">play_arrow</i> Start now
+                <i class="icon small">stop</i>
+                <span>Abort</span>
             </button>
             <button
                 v-if="canRunAgain"
                 type="button"
-                role="menuitem"
-                @click.stop="$emit('runAgain', build)"
+                class="btn btn-sm btn-outline btn-ghost"
+                data-cy="run-again-button"
+                :aria-label="`Run ${build.name} again`"
+                @click="$emit('runAgain', build)"
             >
-                <i class="icon">replay</i> Run again
+                <i class="icon small">replay</i>
+                <span>Run again</span>
             </button>
-            <a
-                :href="buildPath"
-                target="_blank"
-                rel="noopener"
-                role="menuitem"
-                @click.stop
+            <UiMenu
+                :label="`More for #${build.id}`"
+                cy="build-menu"
             >
-                <i class="icon">open_in_new</i> Open in a new tab
-            </a>
-        </UiMenu>
+                <button
+                    v-if="canStartNow"
+                    type="button"
+                    role="menuitem"
+                    data-cy="start-build-button"
+                    @click="startNow"
+                >
+                    <i class="icon">play_arrow</i> Start now and skip the queue
+                </button>
+                <a
+                    :href="buildPath"
+                    target="_blank"
+                    rel="noopener"
+                    role="menuitem"
+                >
+                    <i class="icon">open_in_new</i> Open in a new tab
+                </a>
+            </UiMenu>
+        </div>
         <div
             v-if="build.status === 'running'"
             class="feed-progress-track"
@@ -182,6 +149,7 @@ import ParamTag from "@/components/ParamTag.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { ordinal, rowValues } from "@/feed.js";
+import { openRow } from "@/rows.js";
 import { searchTerm } from "@/store/utils.js";
 import vuex from "vuex";
 
@@ -189,8 +157,7 @@ const NS = 1e9;
 
 // A build in the feed: its job and number on the first line, its labels and
 // changed params as tags on the second; duration and time on the right. The
-// row opens the build; its actions show on hover and focus, and in a menu on
-// phones, only when they can act.
+// row opens the build, and what can be done to it is at its end
 export default {
     components: { ParamTag, StatusIcon, UiMenu },
     props: {
@@ -314,21 +281,9 @@ export default {
         },
     },
     methods: {
-        // A click anywhere on the row opens the build, unless it was on a
-        // control or selected text
+        // Beside the feed on a wide window, on its page otherwise
         openFromRow(event) {
-            if (event.target.closest("a, button, .menu") || window.getSelection()?.toString()) {
-                return;
-            }
-            if (event.ctrlKey || event.metaKey) {
-                window.open(this.buildPath, "_blank", "noopener");
-                return;
-            }
-            if (this.selectable) {
-                this.$emit("select", this.build.id);
-                return;
-            }
-            this.$router.push(this.buildPath);
+            openRow(event, this.$router, this.buildPath, this.selectable ? () => this.$emit("select", this.build.id) : undefined);
         },
         // The name is a link, so it opens in a new tab as links do; a plain
         // click selects the build where the feed shows builds beside it
@@ -360,7 +315,6 @@ export default {
     gap: 14px;
     min-block-size: 58px;
     padding: 6px 14px;
-    cursor: pointer;
 }
 
 .feed-row[aria-current="true"] {
@@ -424,18 +378,13 @@ export default {
     font-weight: 500;
 }
 
-.feed-actions {
-    display: flex;
-    gap: 2px;
-    opacity: 0;
+/* As wide for every action, so the times line up */
+.row-actions {
+    min-inline-size: 9.25rem;
 }
 
-.feed-row:hover .feed-actions,
-.feed-row:focus-within .feed-actions {
-    opacity: 1;
-}
-
-.feed-menu {
+/* The number in the times' line, on a phone */
+.feed-meta-id {
     display: none;
 }
 
@@ -480,43 +429,58 @@ export default {
     }
 }
 
-/* A phone: the number under the job, beside the times, and the tag on a line
-   of its own, so more of a long job or branch name shows */
+/* A phone: the number and the times on a line under the job, and the tag on
+   one of its own, so more of a long job or branch name shows */
 @media (max-width: 600px) {
     .feed-row {
         grid-template-areas:
-            "icon name meta menu"
-            ". tags tags tags";
-        gap: 4px 10px;
+            "icon name actions"
+            "icon meta actions"
+            ". tags tags";
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-content: center;
+        gap: 0 10px;
         padding-inline: 12px 6px;
+    }
+    .feed-row.compact {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            "icon name"
+            ". tags";
+    }
+    .status-icon {
+        grid-area: icon;
     }
     .feed-main {
         display: contents;
     }
     .feed-name {
         grid-area: name;
-        flex-direction: column;
-        align-items: flex-start;
-        align-self: center;
+        align-self: end;
         justify-self: start;
-        gap: 0;
-    }
-    .feed-job {
-        max-inline-size: 100%;
     }
     .feed-tags {
         grid-area: tags;
+        margin-block-start: 4px;
     }
     .feed-meta {
         grid-area: meta;
+        flex-direction: row;
+        gap: 10px;
         min-inline-size: 0;
+        text-align: start;
     }
-    .feed-actions {
-        display: none;
+    .feed-row:not(.compact) .feed-id {
+        position: absolute;
+        clip-path: inset(50%);
     }
-    .feed-menu {
-        grid-area: menu;
-        display: inline-flex;
+    .feed-meta-id {
+        display: inline;
+    }
+    .row-actions {
+        grid-area: actions;
+        min-inline-size: 0;
+        gap: 0;
     }
 }
 </style>

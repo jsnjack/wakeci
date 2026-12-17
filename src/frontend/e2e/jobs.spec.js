@@ -15,6 +15,7 @@ function row(page, name) {
 
 async function deleteJob(page, name) {
     const job = page.getByTestId(name);
+    await job.getByTestId("job-menu").click();
     await job.getByTestId("delete-job-button").click();
     const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/jobs/" && response.request().method() === "GET");
     await page.getByTestId("delete-job-confirm").click();
@@ -79,6 +80,7 @@ test("should handle reserved URL characters in a job name", async ({ page, wake 
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     await expect(page.locator("[data-cy-status]").first()).toHaveAttribute("data-cy-status", "finished");
     await page.goto("/jobs");
+    await row(page, name).getByTestId("job-menu").click();
     await row(page, name).getByTestId("edit-job-button").click();
     await expect(page).toHaveURL(`${wake.url}/job/${encodeURIComponent(name)}`);
     const editor = page.locator("[data-cy=editor] .cm-content");
@@ -94,6 +96,7 @@ test("should edit a job", async ({ page, wake }) => {
     const name = wake.trackJob();
     await page.goto("/jobs");
     await createJob(page, name);
+    await page.getByTestId(name).getByTestId("job-menu").click();
     await page.getByTestId(name).getByTestId("edit-job-button").click();
     await expect(page).toHaveURL(`${wake.url}/job/${name}`);
     await page.locator("[data-cy=editor] .cm-content").fill("desc: Empty job");

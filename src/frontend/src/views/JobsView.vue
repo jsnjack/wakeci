@@ -57,7 +57,6 @@
 
         <div
             class="stack gap-4"
-            :style="{ '--_actions': canAny('write') ? 4 : 3 }"
             data-cy="jobs-container"
         >
             <section
@@ -86,9 +85,11 @@
                     <div
                         v-for="job in group.jobs"
                         :key="job.name"
-                        class="card-row job-row"
+                        class="card-row job-row opens"
                         :class="{ inactive: job.active !== 'true' }"
                         :data-cy="job.name"
+                        @click="openRow($event, $router, insightsOf(job))"
+                        @auxclick="openRow($event, $router, insightsOf(job))"
                     >
                         <button
                             type="button"
@@ -107,8 +108,8 @@
                         </button>
                         <div class="job-main">
                             <router-link
-                                :to="{ name: 'jobInsights', params: { name: job.name } }"
-                                class="job-name ellipsis"
+                                :to="insightsOf(job)"
+                                class="job-name row-name ellipsis"
                                 >{{ job.name }}</router-link
                             >
                             <span
@@ -166,62 +167,34 @@
                                 @click.prevent="toggleActive(job)"
                             />
                         </label>
-                        <div class="cluster nowrap gap-1 job-actions">
+                        <div class="row-actions job-actions">
                             <button
                                 v-if="can('run', job.name)"
                                 type="button"
-                                class="btn btn-ghost btn-icon"
+                                class="btn btn-sm btn-outline btn-ghost"
                                 :disabled="job.active !== 'true'"
-                                aria-label="Run"
-                                data-tip="Run"
+                                :aria-label="`Run ${job.name}`"
                                 data-cy="run-job-button"
                                 @click="openRun(job)"
                             >
-                                <i class="icon">play_arrow</i>
-                            </button>
-                            <router-link
-                                :to="{ name: 'jobInsights', params: { name: job.name } }"
-                                class="btn btn-ghost btn-icon wide-action"
-                                aria-label="Insights"
-                                data-tip="Insights"
-                                data-cy="job-insights-button"
-                            >
-                                <i class="icon">insights</i>
-                            </router-link>
-                            <router-link
-                                :to="{ name: 'jobEdit', params: { name: job.name } }"
-                                class="btn btn-ghost btn-icon wide-action"
-                                :aria-label="canAny('write') ? 'Edit' : 'View'"
-                                :data-tip="canAny('write') ? 'Edit' : 'View'"
-                                data-cy="edit-job-button"
-                            >
-                                <i class="icon">{{ canAny("write") ? "edit" : "visibility" }}</i>
-                            </router-link>
-                            <button
-                                v-if="canAny('write')"
-                                type="button"
-                                class="btn btn-ghost btn-icon wide-action"
-                                aria-label="Delete"
-                                data-tip="Delete"
-                                data-cy="delete-job-button"
-                                @click="deleteJob(job.name)"
-                            >
-                                <i class="icon">delete</i>
+                                <i class="icon small">play_arrow</i>
+                                <span>Run</span>
                             </button>
                             <UiMenu
-                                class="job-menu"
-                                label="Job actions"
+                                :label="`More for ${job.name}`"
                                 cy="job-menu"
                             >
                                 <router-link
-                                    :to="{ name: 'jobInsights', params: { name: job.name } }"
+                                    :to="insightsOf(job)"
                                     role="menuitem"
+                                    data-cy="job-insights-button"
                                 >
                                     <i class="icon">insights</i> Insights
                                 </router-link>
                                 <router-link
                                     :to="{ name: 'jobEdit', params: { name: job.name } }"
                                     role="menuitem"
+                                    data-cy="edit-job-button"
                                 >
                                     <i class="icon">{{ canAny("write") ? "edit" : "visibility" }}</i> {{ canAny("write") ? "Edit" : "View" }}
                                 </router-link>
@@ -229,6 +202,8 @@
                                     v-if="canAny('write')"
                                     type="button"
                                     role="menuitem"
+                                    class="danger"
+                                    data-cy="delete-job-button"
                                     @click="deleteJob(job.name)"
                                 >
                                     <i class="icon">delete</i> Delete
@@ -320,6 +295,7 @@ import StatusIcon from "@/components/StatusIcon.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { keepPlace, position, takePlace } from "@/places.js";
+import { openRow } from "@/rows.js";
 import { escapeHtml } from "@/store/utils.js";
 import axios from "axios";
 import vuex from "vuex";
@@ -443,6 +419,10 @@ export default {
         keepPlace(this.position, { jobs: this.jobs, sort: this.sort, fetchingDone: this.fetchingDone });
     },
     methods: {
+        openRow,
+        insightsOf(job) {
+            return { name: "jobInsights", params: { name: job.name } };
+        },
         toggleGrouped() {
             this.grouped = !this.isGrouped;
             try {
@@ -568,7 +548,7 @@ export default {
     display: grid;
     grid-template-columns:
         28px minmax(0, 1fr) 11.5rem var(--_strip) 8.5rem 48px
-        calc(var(--_actions) * 40px - 4px);
+        7rem;
     grid-template-areas: "pin main state strip schedule active actions";
     align-items: center;
     column-gap: var(--space-3);
@@ -605,11 +585,6 @@ export default {
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-}
-
-.job-name {
-    color: var(--on-surface);
-    font-weight: 600;
 }
 
 .job-state {
@@ -692,15 +667,8 @@ export default {
     justify-content: center;
 }
 
-/* Level from the right, also where the user may not run a job */
 .job-actions {
     grid-area: actions;
-    justify-content: flex-end;
-}
-
-/* On a phone the menu has the actions that don't fit */
-.job-menu {
-    display: none;
 }
 
 /* Touch: room for a finger on the switch and the name */
@@ -766,12 +734,6 @@ export default {
     }
     .job-schedule {
         text-align: start;
-    }
-    .wide-action {
-        display: none;
-    }
-    .job-menu {
-        display: inline-flex;
     }
 }
 </style>

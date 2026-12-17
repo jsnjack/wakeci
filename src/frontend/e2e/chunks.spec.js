@@ -21,7 +21,8 @@ test("should load the job editor's code only when the editor opens", async ({ pa
     // In the app, so the browser keeps counting what it loaded
     await page.getByTestId("nav-jobs").click();
     await page.getByTestId("filter").fill(name);
-    await expect(page.getByTestId("edit-job-button")).toHaveCount(1);
+    await expect(page.getByTestId("job-menu")).toHaveCount(1);
+    await page.getByTestId("job-menu").click();
     await page.getByTestId("edit-job-button").click();
     await expect(page.locator("[data-cy=editor] .cm-content")).toContainText("desc: Lazy");
     expect((await scriptBytes(page)) - feed).toBeGreaterThan(300 * 1000);

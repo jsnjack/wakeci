@@ -36,6 +36,7 @@ test("should let the admin add, change and remove a single sign-on group", async
     await expect(row.getByTestId("group-scope-run")).toHaveCount(0);
 
     // Editing starts from what the group may do now
+    await row.getByTestId("group-menu").click();
     await row.getByTestId("edit-group").click();
     await expect(page.getByTestId("group-title")).toHaveText(group);
     await expect(page.getByTestId(`group-job-${job}`).locator("input")).toBeChecked();
@@ -47,6 +48,7 @@ test("should let the admin add, change and remove a single sign-on group", async
     await expect(row.getByTestId("group-scope-run")).toBeVisible();
     await expect(row.getByTestId("group-jobs")).toHaveText(`${job}, nightly_*`);
 
+    await row.getByTestId("group-menu").click();
     await row.getByTestId("remove-group").click();
     await page.getByTestId("remove-group-confirm").click();
     await expect(row).toHaveCount(0);
@@ -112,8 +114,9 @@ test("should only offer a group member what their groups allow", async ({ page, 
     const row = page.getByTestId(job);
     await expect(row).toBeVisible();
     await expect(row.getByTestId("run-job-button")).toHaveCount(0);
+    await row.getByTestId("job-menu").click();
     await expect(row.getByTestId("delete-job-button")).toHaveCount(0);
-    await expect(row.getByTestId("edit-job-button")).toHaveAttribute("aria-label", "View");
+    await expect(row.getByTestId("edit-job-button")).toContainText("View");
     await expect(page.getByTestId("create-job")).toHaveCount(0);
     await expect(page.getByTestId("nav-settings")).toHaveCount(0);
     await expect(page.getByTestId("nav-keys")).toBeVisible();
@@ -159,6 +162,8 @@ test("should keep the run buttons for a group member who may run the job", async
 
     await page.goto("/jobs");
     await expect(page.getByTestId(job).getByTestId("run-job-button")).toBeVisible();
+    await page.getByTestId(job).getByTestId("job-menu").click();
+    await expect(page.getByTestId(job).getByTestId("edit-job-button")).toBeVisible();
     await expect(page.getByTestId(job).getByTestId("delete-job-button")).toHaveCount(0);
 });
 
@@ -233,6 +238,7 @@ test("should let the admin allow people in no group, and warn about write", asyn
         await expect(row.getByTestId("no-group-signed-in")).toHaveText("nobody signed in");
 
         // Editing starts from the rule
+        await row.getByTestId("no-group-menu").click();
         await row.getByTestId("edit-no-group").click();
         await expect(page.getByTestId("save-group")).toHaveText("Save");
         await page.getByTestId("scope-run").check({ force: true });
@@ -241,6 +247,7 @@ test("should let the admin allow people in no group, and warn about write", asyn
         await page.goto("/settings");
         await expect(row.getByTestId("no-group-scope-run")).toBeVisible();
 
+        await row.getByTestId("no-group-menu").click();
         await row.getByTestId("turn-off-no-group").click();
         await page.getByTestId("turn-off-no-group-confirm").click();
         await expect(row.getByTestId("no-group-off")).toBeVisible();

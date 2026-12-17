@@ -132,6 +132,7 @@ test("should revoke a key", async ({ page, backend, playwright }) => {
         // Made while logged in with the admin password, so listed under it
         const card = page.getByTestId("key-group-admin-password").getByTestId(`key-${name}`);
         await expect(card).toContainText("Never expires");
+        await card.getByTestId("key-menu").click();
         await card.getByTestId("revoke-key").click();
         await page.getByTestId("revoke-key-confirm").click();
         await expect(page.locator(".notification-content")).toContainText("revoked");
@@ -164,6 +165,7 @@ test("should change a key's jobs and drop a scope, keeping its token", async ({ 
         const card = page.getByTestId(`key-${name}`);
         await expect(card.getByTestId("key-jobs")).toHaveText(first);
         await expect(card.getByTestId("key-updated")).toHaveCount(0);
+        await card.getByTestId("key-menu").click();
         await card.getByTestId("edit-key").click();
         await expect(page).toHaveURL(/\/keys\/[0-9a-f]{12}\/edit$/);
         await expect(page.getByTestId("key-name")).toHaveValue(name);

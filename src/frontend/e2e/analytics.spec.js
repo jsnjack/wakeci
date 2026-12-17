@@ -396,6 +396,7 @@ test("job insights keep the build count and parameter in the address, through a 
 test("the jobs list and the job page lead to insights", async ({ page, wake }) => {
     const name = await wake.createJob("tasks:\n  - name: hello\n    run: echo hello\n");
     await page.goto("/jobs");
+    await page.getByTestId(name).getByTestId("job-menu").click();
     await page.getByTestId(name).getByTestId("job-insights-button").click();
     await expect(page).toHaveURL(`/job/${encodeURIComponent(name)}/insights`);
     await expect(page.getByTestId("insights-empty")).toBeVisible();

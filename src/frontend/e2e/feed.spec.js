@@ -300,7 +300,8 @@ concurrency: 1
     const secondStatus = page.locator(`[data-cy-build="${second}"] [data-cy-status]`);
     await expect(firstStatus).toHaveAttribute("data-cy-status", "running");
     await expect(secondStatus).toHaveAttribute("data-cy-status", "pending");
-    await page.locator(`[data-cy-build="${second}"] [data-cy=start-build-button]:not([disabled])`).click();
+    await page.locator(`[data-cy-build="${second}"]`).getByTestId("build-menu").click();
+    await page.getByTestId("start-build-button").click();
     await expect(secondStatus).toHaveAttribute("data-cy-status", "running");
     await expect(firstStatus).toHaveAttribute("data-cy-status", "running");
     await gate.release();
