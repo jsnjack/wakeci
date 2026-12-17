@@ -458,8 +458,14 @@ export default {
     }
 }
 
+/* The title needs the room more; Settings shows the version too */
+@media (max-width: 800px) {
+    .app-header .version {
+        display: none;
+    }
+}
+
 @media (max-width: 600px) {
-    .app-header .version,
     .app-nav,
     .app-header .wide-only {
         display: none;

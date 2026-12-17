@@ -350,6 +350,11 @@ fieldset {
     border: none;
 }
 
+legend {
+    padding: 0;
+    margin-block-end: var(--space-1);
+}
+
 .choices {
     margin: 0;
     padding: 0;

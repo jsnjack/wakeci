@@ -463,7 +463,7 @@
   min-inline-size: 0;
 }
 
-.ui .form-field > .label-text {
+.ui .label-text {
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--on-surface-variant);

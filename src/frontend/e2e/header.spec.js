@@ -128,3 +128,18 @@ test("a long job name in the title doesn't make the page wider than a phone", as
     await expect(page.getByTestId("insights-empty")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("should show a build's whole number in the title at every width", async ({ page, wake }) => {
+    const job = await wake.createJob("tasks:\n  - name: Talk\n    run: echo hi\n");
+    const id = await wake.runJob(job);
+    await wake.waitForBuild(id);
+    await page.goto(`/build/${id}`);
+    const title = page.getByTestId("page-title");
+    await expect(title).toHaveText(`#${id}`);
+    for (const width of [360, 601, 700, 801, 900, 1024, 1025, 1440]) {
+        await page.setViewportSize({ width, height: 800 });
+        // As wide as the number of a build on a busy server
+        await title.evaluate((el) => (el.textContent = "#692455"));
+        expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth), `${width} px`).toBeLessThanOrEqual(0);
+    }
+});
