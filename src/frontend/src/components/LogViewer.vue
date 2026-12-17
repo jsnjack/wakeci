@@ -458,6 +458,11 @@ export default {
         for (const type of ["wheel", "touchmove", "keydown"]) {
             window.addEventListener(type, this.onUserScroll, { passive: true });
         }
+        // What is above the log can grow after its last line came, such as
+        // the logs of earlier tasks
+        this.layout = new ResizeObserver(() => this.onLayout());
+        this.layout.observe(document.body);
+        window.addEventListener("resize", this.onLayout);
         this.emitter.on(this.messageType(), this.onMessage);
         // A marked line is rarely among the last ones
         this.all = this.mark !== null;
@@ -468,6 +473,8 @@ export default {
         for (const type of ["wheel", "touchmove", "keydown"]) {
             window.removeEventListener(type, this.onUserScroll);
         }
+        this.layout.disconnect();
+        window.removeEventListener("resize", this.onLayout);
         this.emitter.off(this.messageType(), this.onMessage);
         cancelAnimationFrame(this.frame);
         clearTimeout(this.searchTimer);
@@ -776,6 +783,17 @@ export default {
             if (this.belowWindow() > 0 || this.isAbove()) {
                 this.holdEnd(window.innerHeight - 12);
             }
+        },
+        // onLayout puts the log's end back where it was after the page or the
+        // window changed its size
+        onLayout() {
+            if (!this.running || this.loading) {
+                return;
+            }
+            if (this.follow) {
+                this.keepInSight();
+            }
+            this.checkEnd();
         },
         // onUserScroll: scrolling up means reading, so following stops before
         // the page has moved: the browser moves it over some frames, and a

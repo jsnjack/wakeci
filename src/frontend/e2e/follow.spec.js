@@ -33,6 +33,29 @@ test("should keep the running task in sight, task after task", async ({ page, wa
     await expect(page.getByTestId("follow-pill")).toHaveCount(0);
 });
 
+test("should keep the end in sight when the logs above it come later", async ({ page, wake }) => {
+    // The running task prints its lines at once, then none that would move
+    // the page again
+    const quiet = await wake.gate();
+    const held = [];
+    await page.route(/\/log\/[1-4]\?/, (route) => new Promise((go) => held.push(go)).then(() => route.continue()));
+    const { gate } = await longBuild(page, wake, { last: `${lines("last", 30)}; ${quiet.command}` });
+    await gate.release();
+    const last = lastLog(page).getByText("last 30");
+    await expect(last).toBeInViewport();
+    await expect.poll(() => held.length).toBeGreaterThanOrEqual(4);
+    const came = [1, 2, 3, 4].map((n) => page.waitForResponse((response) => response.url().includes(`/log/${n}?`)));
+    held.forEach((go) => go());
+    await Promise.all(came);
+    await page.waitForTimeout(500);
+    await expect(last).toBeInViewport();
+    await expect(follow(page)).toBeChecked();
+
+    await page.setViewportSize({ width: 1200, height: 450 });
+    await expect(last).toBeInViewport();
+    await quiet.release();
+});
+
 test("should stop following while the user reads above, and go on from the button or the log's end", async ({ page, wake }) => {
     const { gate } = await longBuild(page, wake);
     await gate.release();

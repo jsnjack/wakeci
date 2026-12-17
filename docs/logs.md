@@ -77,7 +77,9 @@ CodeMirror draws only the lines in the window here too. A running task's end
 keeps its height while its lines change.
 
 Following keeps the newest line of a running build in sight, task after task:
-the page moves when that line is outside the window, and only then. It is one
+the page moves when that line is outside the window, and only then: after a
+new line, and after the page or the window changed its size, since the logs of
+earlier tasks can come later and push it down. It is one
 setting of the build's page (`BuildView`), on at first and remembered by the
 browser; the switch is in the bar of the running task's log, and Ctrl+Alt+F
 does the same. It waits while the user looks at something else: after a scroll
