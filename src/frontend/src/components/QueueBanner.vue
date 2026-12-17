@@ -27,50 +27,22 @@
             class="btn btn-outline btn-ghost"
             data-cy="queue-abort"
             :disabled="aborting"
-            @click="confirming = true"
+            @click="abortNow"
         >
-            Restart now
+            {{ queue.restartVersion ? "Restart now" : "Stop now" }}
         </button>
-        <UiDialog
-            v-model:open="confirming"
-            title="Restart now?"
-        >
-            <p>
-                Abort the running builds now? Their on_aborted and finally tasks still run, then wakeci
-                {{ queue.restartVersion ? `restarts into version ${queue.restartVersion}` : "stops" }}. Queued builds start when wakeci is back.
-            </p>
-            <template #actions>
-                <button
-                    type="button"
-                    class="btn btn-ghost"
-                    @click="confirming = false"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-danger"
-                    data-cy="queue-abort-confirm"
-                    @click="abortNow"
-                >
-                    Abort builds and restart
-                </button>
-            </template>
-        </UiDialog>
     </div>
 </template>
 
 <script>
-import UiDialog from "@/components/ui/UiDialog.vue";
+import { ask } from "@/ask.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
 import vuex from "vuex";
 
 export default {
-    components: { UiDialog },
     data: function () {
         return {
-            confirming: false,
             aborting: false,
         };
     },
@@ -91,8 +63,17 @@ export default {
         },
     },
     methods: {
-        abortNow() {
-            this.confirming = false;
+        async abortNow() {
+            const then = this.queue.restartVersion ? "restart" : "stop";
+            const yes = await ask({
+                title: `Abort the running builds and ${then} now?`,
+                text: "Their on_aborted and finally tasks still run. Queued builds start when wakeci is back.",
+                action: `Abort builds and ${then}`,
+                cy: "queue-abort-confirm",
+            });
+            if (!yes) {
+                return;
+            }
             this.aborting = true;
             axios
                 .post("/api/queue/abort")

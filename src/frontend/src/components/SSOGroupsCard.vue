@@ -1,56 +1,4 @@
 <template>
-    <UiDialog
-        :open="removing !== null"
-        title="Remove the group?"
-        @update:open="removing = null"
-    >
-        <p v-if="removing">
-            Remove <b>{{ removing.name }}</b
-            >? Its members lose these permissions at once and can't sign in unless another group lets them.
-        </p>
-        <template #actions>
-            <button
-                type="button"
-                class="btn btn-ghost"
-                @click="removing = null"
-            >
-                Cancel
-            </button>
-            <button
-                type="button"
-                class="btn btn-danger"
-                data-cy="remove-group-confirm"
-                @click="remove"
-            >
-                Remove
-            </button>
-        </template>
-    </UiDialog>
-
-    <UiDialog
-        v-model:open="turningOff"
-        title="Turn off people in no group?"
-    >
-        <p>Stop people in no group from signing in? Those signed in lose these permissions at once.</p>
-        <template #actions>
-            <button
-                type="button"
-                class="btn btn-ghost"
-                @click="turningOff = false"
-            >
-                Cancel
-            </button>
-            <button
-                type="button"
-                class="btn btn-danger"
-                data-cy="turn-off-no-group-confirm"
-                @click="turnOff"
-            >
-                Turn off
-            </button>
-        </template>
-    </UiDialog>
-
     <section
         v-if="loaded"
         class="stack gap-3"
@@ -140,7 +88,7 @@
                         :aria-label="'Remove ' + group.name"
                         data-tip="Remove"
                         data-cy="remove-group"
-                        @click="removing = group"
+                        @click="remove(group)"
                     >
                         <i class="icon">delete</i>
                     </button>
@@ -230,7 +178,7 @@
                         aria-label="Turn off people in no group"
                         data-tip="Turn off"
                         data-cy="turn-off-no-group"
-                        @click="turningOff = true"
+                        @click="turnOff"
                     >
                         <i class="icon">block</i>
                     </button>
@@ -250,7 +198,7 @@
 </template>
 
 <script>
-import UiDialog from "@/components/ui/UiDialog.vue";
+import { ask } from "@/ask.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
 import TimeAgo from "javascript-time-ago";
@@ -263,17 +211,14 @@ const timeAgo = new TimeAgo("en-US");
 // sign-on groups. SettingsView shows it to the admin password only, and the
 // API refuses everyone else.
 export default {
-    components: { UiDialog },
     data: function () {
         return {
             groups: [],
             // The rule for people in none of the groups, null while they
             // can't sign in
             noGroup: null,
-            turningOff: false,
             ssoEnabled: true,
             loaded: false,
-            removing: null,
         };
     },
     mounted() {
@@ -291,9 +236,16 @@ export default {
                 })
                 .catch(() => {});
         },
-        remove() {
-            const group = this.removing;
-            this.removing = null;
+        async remove(group) {
+            const yes = await ask({
+                title: `Remove ${group.name}?`,
+                text: "Its members lose these permissions at once and can't sign in unless another group lets them.",
+                action: "Remove",
+                cy: "remove-group-confirm",
+            });
+            if (!yes) {
+                return;
+            }
             axios
                 .delete(`/api/groups/${encodeURIComponent(group.name)}`)
                 .then(() => {
@@ -302,8 +254,16 @@ export default {
                 })
                 .catch(() => {});
         },
-        turnOff() {
-            this.turningOff = false;
+        async turnOff() {
+            const yes = await ask({
+                title: "Turn off sign-in for everyone else?",
+                text: "People in none of the groups can't sign in any more, and those signed in lose these permissions at once.",
+                action: "Turn off",
+                cy: "turn-off-no-group-confirm",
+            });
+            if (!yes) {
+                return;
+            }
             axios
                 .delete("/api/nogroup")
                 .then(() => {

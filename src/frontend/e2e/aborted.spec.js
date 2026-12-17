@@ -12,7 +12,15 @@ tasks:
     const id = await wake.runJob(name);
     await wake.showFeed(name);
     await expect(page.locator("[data-cy-status]")).toHaveAttribute("data-cy-status", "running");
+    // It asks first, and Cancel leaves the build running
     await page.getByTestId("abort-build-button").click();
+    await expect(page.getByTestId("ask")).toContainText(`Abort #${id}?`);
+    await page.getByTestId("ask-cancel").click();
+    await expect(page.getByTestId("ask")).toBeHidden();
+    await expect(page.locator("[data-cy-status]")).toHaveAttribute("data-cy-status", "running");
+    await page.getByTestId("abort-build-button").click();
+    await page.getByTestId("abort-build-confirm").click();
+    await expect(page.locator(".notification-content")).toContainText(`#${id} aborted`);
     await expect(page.locator("[data-cy-status]")).toHaveAttribute("data-cy-status", "aborted");
     await page.getByTestId("open-build-button").click();
     await expect(page).toHaveURL(`${wake.url}/build/${id}`);
@@ -37,6 +45,7 @@ on_aborted:
     await wake.waitForBuild(id, "running");
     await wake.livePage(`/build/${id}`);
     await page.getByTestId("abort-build-button").click();
+    await page.getByTestId("abort-build-confirm").click();
     await expect(page.locator("[data-cy-status]").first()).toHaveAttribute("data-cy-status", "aborted");
     await expect(page.locator("[data-cy-status]")).toHaveCount(3);
     await openLog(page, 0);

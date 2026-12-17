@@ -176,13 +176,13 @@
 </template>
 
 <script>
+import { abortBuild, startBuild } from "@/buildActions.js";
 import { ago, dateTime, formatDuration, isZeroTime } from "@/analytics.js";
 import ParamTag from "@/components/ParamTag.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { ordinal, rowValues } from "@/feed.js";
 import { searchTerm } from "@/store/utils.js";
-import axios from "axios";
 import vuex from "vuex";
 
 const NS = 1e9;
@@ -342,16 +342,10 @@ export default {
             this.$emit("setFilter", { term: searchTerm(item.name, item.value), append: event.ctrlKey || event.metaKey });
         },
         abort() {
-            axios
-                .post(`/api/build/${this.build.id}/abort`)
-                .then(() => this.$notify({ text: `#${this.build.id} has been aborted`, type: "primary" }))
-                .catch(() => {});
+            abortBuild(this.build.id);
         },
         startNow() {
-            axios
-                .post(`/api/build/${this.build.id}/start`)
-                .then(() => this.$notify({ text: `#${this.build.id} has been started`, type: "primary" }))
-                .catch(() => {});
+            startBuild(this.build.id);
         },
     },
 };

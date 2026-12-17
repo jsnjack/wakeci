@@ -204,7 +204,7 @@
                                 aria-label="Delete"
                                 data-tip="Delete"
                                 data-cy="delete-job-button"
-                                @click="deleting = job.name"
+                                @click="deleteJob(job.name)"
                             >
                                 <i class="icon">delete</i>
                             </button>
@@ -229,7 +229,7 @@
                                     v-if="canAny('write')"
                                     type="button"
                                     role="menuitem"
-                                    @click="deleting = job.name"
+                                    @click="deleteJob(job.name)"
                                 >
                                     <i class="icon">delete</i> Delete
                                 </button>
@@ -307,40 +307,13 @@
                 </button>
             </template>
         </UiDialog>
-
-        <UiDialog
-            :open="deleting !== null"
-            title="Delete the job?"
-            @update:open="deleting = null"
-        >
-            <p>
-                Delete <b>{{ deleting }}</b
-                >? Its file goes, and the history keeps its builds.
-            </p>
-            <template #actions>
-                <button
-                    type="button"
-                    class="btn btn-ghost"
-                    @click="deleting = null"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-danger"
-                    data-cy="delete-job-confirm"
-                    @click="deleteJob"
-                >
-                    Delete
-                </button>
-            </template>
-        </UiDialog>
     </div>
 </template>
 
 <script>
 import "@/assets/charts.css";
 import { ago, statusOf } from "@/analytics.js";
+import { ask } from "@/ask.js";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
 import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
@@ -403,7 +376,6 @@ export default {
             runOpen: false,
             createOpen: false,
             newJobName: "new_job",
-            deleting: null,
             ...takePlace(),
         };
     },
@@ -555,13 +527,20 @@ export default {
                 })
                 .catch(() => {});
         },
-        deleteJob() {
-            const name = this.deleting;
-            this.deleting = null;
+        async deleteJob(name) {
+            const yes = await ask({
+                title: `Delete ${name}?`,
+                text: "This deletes the job file. Past builds stay.",
+                action: "Delete",
+                cy: "delete-job-confirm",
+            });
+            if (!yes) {
+                return;
+            }
             axios
                 .delete(`/api/job/${encodeURIComponent(name)}`)
                 .then(() => {
-                    this.$notify({ text: `${escapeHtml(name)} has been deleted`, type: "primary" });
+                    this.$notify({ text: `${escapeHtml(name)} deleted`, type: "primary" });
                     this.fetch();
                 })
                 .catch(() => {});

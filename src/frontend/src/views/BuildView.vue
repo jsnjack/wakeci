@@ -38,7 +38,7 @@
                     <button
                         v-if="canRun && !isDone"
                         type="button"
-                        class="btn btn-primary btn-lg"
+                        class="btn btn-danger btn-outline btn-lg"
                         data-cy="abort-build-button"
                         @click="abort"
                     >
@@ -291,6 +291,7 @@
 </template>
 
 <script>
+import { abortBuild, startBuild } from "@/buildActions.js";
 import { ago, formatDuration, isZeroTime } from "@/analytics.js";
 import ArtifactItem from "@/components/ArtifactItem.vue";
 import LogViewer from "@/components/LogViewer.vue";
@@ -522,16 +523,10 @@ export default {
                 .catch(() => {});
         },
         abort() {
-            axios
-                .post(`/api/build/${this.id}/abort`)
-                .then(() => this.$notify({ text: `#${this.id} has been aborted`, type: "primary" }))
-                .catch(() => {});
+            abortBuild(this.id);
         },
         startNow() {
-            axios
-                .post(`/api/build/${this.id}/start`)
-                .then(() => this.$notify({ text: `#${this.id} has been started`, type: "primary" }))
-                .catch(() => {});
+            startBuild(this.id);
         },
         applyBuildUpdate(ev) {
             this.statusUpdate = Object.assign({}, this.statusUpdate, ev);

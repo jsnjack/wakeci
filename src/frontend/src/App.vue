@@ -88,6 +88,7 @@
         <QueueBanner v-if="auth.isLoggedIn" />
         <router-view />
     </main>
+    <AskDialog />
     <notifications
         class="ui"
         classes="toast"
@@ -102,6 +103,7 @@
 import "@/assets/styles.css";
 
 import QueueBanner from "@/components/QueueBanner.vue";
+import AskDialog from "@/components/ui/AskDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { getWSURL } from "@/store/communication.js";
 import axios from "axios";
@@ -109,7 +111,7 @@ import vuex from "vuex";
 import wsMessageHandler from "./store/communication.js";
 
 export default {
-    components: { QueueBanner, UiMenu },
+    components: { AskDialog, QueueBanner, UiMenu },
     data: function () {
         return {
             // How many times the page asked for the queue status

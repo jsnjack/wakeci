@@ -134,7 +134,7 @@ test("should revoke a key", async ({ page, backend, playwright }) => {
         await expect(card).toContainText("Never expires");
         await card.getByTestId("revoke-key").click();
         await page.getByTestId("revoke-key-confirm").click();
-        await expect(page.locator(".notification-content")).toContainText("Key revoked");
+        await expect(page.locator(".notification-content")).toContainText("revoked");
         await expect(card).toHaveCount(0);
         expect((await api.get("/api/jobs/")).status()).toBe(401);
     } finally {
@@ -228,7 +228,7 @@ test("should let the admin password revoke the access of a person", async ({ pag
     await expect(alice.getByTestId("key-group-status")).toHaveText("· signed in");
     await expect(page.getByTestId("key-group-bob@example.com").getByTestId("key-group-status")).toHaveCount(0);
     await alice.getByTestId("revoke-person").click();
-    await expect(page.getByTestId("revoke-person-dialog")).toContainText("revokes their 2 keys");
+    await expect(page.getByTestId("ask")).toContainText("revokes their 2 keys");
     await page.getByTestId("revoke-person-confirm").click();
     await expect(page.locator(".notification-content").filter({ hasText: "Signed out alice@example.com and revoked 2 keys" })).toBeVisible();
 

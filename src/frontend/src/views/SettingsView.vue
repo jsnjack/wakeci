@@ -1,32 +1,5 @@
 <template>
     <div class="ui settings-page stack gap-6">
-        <UiDialog
-            v-model:open="confirmingUpdate"
-            title="Update and restart?"
-        >
-            <p v-if="update">
-                Install version <b>{{ update.latest }}</b> and restart? wakeci waits for the running builds and aborts any still running after the drain timeout
-                (30 minutes by default). New builds wait in the queue and start after the restart.
-            </p>
-            <template #actions>
-                <button
-                    type="button"
-                    class="btn btn-ghost"
-                    @click="confirmingUpdate = false"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-cy="update-confirm"
-                    @click="install"
-                >
-                    Update and restart
-                </button>
-            </template>
-        </UiDialog>
-
         <section
             class="cluster gap-3 update-row"
             data-cy="update-card"
@@ -65,7 +38,7 @@
                 class="btn btn-primary"
                 data-cy="update-install"
                 :disabled="!canUpdate || installing"
-                @click="confirmingUpdate = true"
+                @click="install"
             >
                 {{ installing ? "Installing..." : canUpdate ? "Update to " + update.latest : "Update" }}
             </button>
@@ -245,8 +218,8 @@
 </template>
 
 <script>
+import { ask } from "@/ask.js";
 import SSOGroupsCard from "@/components/SSOGroupsCard.vue";
-import UiDialog from "@/components/ui/UiDialog.vue";
 import SettingsFileCard from "@/components/SettingsFileCard.vue";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
@@ -271,7 +244,7 @@ function duration(seconds) {
 }
 
 export default {
-    components: { SSOGroupsCard, SettingsFileCard, UiDialog },
+    components: { SSOGroupsCard, SettingsFileCard },
     data: function () {
         return {
             password: "",
@@ -282,7 +255,6 @@ export default {
             apiKeyBurst: 120,
             update: null,
             installing: false,
-            confirmingUpdate: false,
             // Changing it reloads the groups after an import
             groupsKey: 0,
         };
@@ -386,8 +358,17 @@ export default {
                 })
                 .catch(() => {});
         },
-        install() {
-            this.confirmingUpdate = false;
+        async install() {
+            const yes = await ask({
+                title: `Update to ${this.update.latest}?`,
+                text: "wakeci restarts when the running builds end, and aborts any left after the drain timeout (30 minutes by default). New builds start after the restart.",
+                action: "Update and restart",
+                danger: false,
+                cy: "update-confirm",
+            });
+            if (!yes) {
+                return;
+            }
             this.installing = true;
             const data = new FormData();
             data.append("version", this.update.latest);

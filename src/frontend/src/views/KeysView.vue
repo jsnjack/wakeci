@@ -1,62 +1,5 @@
 <template>
     <div class="ui keys-page stack gap-3">
-        <UiDialog
-            :open="revoking !== null"
-            title="Revoke the key?"
-            @update:open="revoking = null"
-        >
-            <p v-if="revoking">
-                Revoke <b>{{ revoking.name }}</b
-                >? Anything using it stops working at once.
-            </p>
-            <template #actions>
-                <button
-                    type="button"
-                    class="btn btn-ghost"
-                    @click="revoking = null"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-danger"
-                    data-cy="revoke-key-confirm"
-                    @click="revoke"
-                >
-                    Revoke
-                </button>
-            </template>
-        </UiDialog>
-
-        <UiDialog
-            :open="revokingPerson !== null"
-            title="Revoke access?"
-            data-cy="revoke-person-dialog"
-            @update:open="revokingPerson = null"
-        >
-            <p v-if="revokingPerson">
-                Revoke access of <b>{{ revokingPerson.person }}</b
-                >? This signs them out and revokes their {{ revokingPerson.keys.length }} keys. Anything using the keys stops working at once.
-            </p>
-            <template #actions>
-                <button
-                    type="button"
-                    class="btn btn-ghost"
-                    @click="revokingPerson = null"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="button"
-                    class="btn btn-danger"
-                    data-cy="revoke-person-confirm"
-                    @click="revokePerson"
-                >
-                    Revoke access
-                </button>
-            </template>
-        </UiDialog>
-
         <div class="cluster between gap-2">
             <label
                 v-if="admin && people.length > 4"
@@ -112,7 +55,7 @@
                         type="button"
                         class="btn btn-sm btn-filter"
                         data-cy="revoke-person"
-                        @click="revokingPerson = section"
+                        @click="revokePerson(section)"
                     >
                         <i class="icon small">person_remove</i>
                         <span>Revoke access</span>
@@ -208,7 +151,7 @@
                             class="btn btn-sm btn-outline btn-ghost revoke"
                             :aria-label="'Revoke ' + key.name"
                             data-cy="revoke-key"
-                            @click="revoking = key"
+                            @click="revoke(key)"
                         >
                             <i class="icon small">key_off</i>
                             <span class="wide-label">Revoke key</span>
@@ -237,8 +180,8 @@
 </template>
 
 <script>
+import { ask } from "@/ask.js";
 import KeyUsageChart from "@/components/KeyUsageChart.vue";
-import UiDialog from "@/components/ui/UiDialog.vue";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
 import TimeAgo from "javascript-time-ago";
@@ -248,7 +191,7 @@ TimeAgo.addLocale(en);
 const timeAgo = new TimeAgo("en-US");
 
 export default {
-    components: { KeyUsageChart, UiDialog },
+    components: { KeyUsageChart },
     data: function () {
         return {
             keys: [],
@@ -257,9 +200,6 @@ export default {
             // The admin password sees and revokes every key, an SSO user only their own
             admin: false,
             fetchingDone: false,
-            revoking: null,
-            // The section of the person whose access is being revoked
-            revokingPerson: null,
             // Everyone with a key or signed in with SSO, from the server
             people: [],
             // Lowercased emails of the people signed in with SSO
@@ -324,23 +264,40 @@ export default {
                     this.fetchingDone = true;
                 });
         },
-        revoke() {
-            const key = this.revoking;
-            this.revoking = null;
+        async revoke(key) {
+            const yes = await ask({
+                title: `Revoke ${key.name}?`,
+                text: "Anything using it stops working at once.",
+                action: "Revoke",
+                cy: "revoke-key-confirm",
+            });
+            if (!yes) {
+                return;
+            }
             axios
                 .delete("/api/keys/" + encodeURIComponent(key.id))
                 .then(() => {
                     this.$notify({
-                        text: "Key revoked",
+                        text: `${escapeHtml(key.name)} revoked`,
                         type: "primary",
                     });
                     this.fetch();
                 })
                 .catch(() => {});
         },
-        revokePerson() {
-            const person = this.revokingPerson.person;
-            this.revokingPerson = null;
+        async revokePerson({ person, keys }) {
+            const yes = await ask({
+                title: `Revoke access for ${person}?`,
+                text:
+                    keys.length === 0
+                        ? "This signs them out."
+                        : `This signs them out and revokes their ${keys.length === 1 ? "key" : `${keys.length} keys`}. Anything using ${keys.length === 1 ? "it" : "them"} stops working at once.`,
+                action: "Revoke access",
+                cy: "revoke-person-confirm",
+            });
+            if (!yes) {
+                return;
+            }
             axios
                 .delete("/api/keys/", { params: { createdBy: person } })
                 .then((response) => {

@@ -1,33 +1,4 @@
 <template>
-    <UiDialog
-        :open="chosen !== null"
-        title="Import the settings?"
-        @update:open="chosen = null"
-    >
-        <p v-if="chosen">
-            Import <b>{{ chosen.name }}</b
-            >? It sets every setting the file has, and its SSO groups replace all groups. A file with a mistake changes nothing.
-        </p>
-        <template #actions>
-            <button
-                type="button"
-                class="btn btn-ghost"
-                @click="chosen = null"
-            >
-                Cancel
-            </button>
-            <button
-                type="button"
-                class="btn btn-primary"
-                data-cy="settings-import-confirm"
-                :disabled="importing"
-                @click="importFile"
-            >
-                Import
-            </button>
-        </template>
-    </UiDialog>
-
     <section
         class="stack gap-3"
         data-cy="settings-file"
@@ -69,7 +40,7 @@
 </template>
 
 <script>
-import UiDialog from "@/components/ui/UiDialog.vue";
+import { ask } from "@/ask.js";
 import axios from "axios";
 
 // How the notification names what an import set
@@ -86,20 +57,26 @@ const names = {
 // SettingsView shows it to the admin password only, and the API refuses
 // everyone else.
 export default {
-    components: { UiDialog },
     emits: ["imported"],
-    data: function () {
-        return { chosen: null, importing: false };
-    },
     methods: {
-        choose(event) {
-            this.chosen = event.target.files[0] || null;
-            // So choosing the same file again opens the dialog again
+        async choose(event) {
+            const file = event.target.files[0];
+            // So choosing the same file again asks again
             event.target.value = "";
+            const yes =
+                file &&
+                (await ask({
+                    title: `Import ${file.name}?`,
+                    text: "It changes every setting in the file. If it has SSO groups, they replace all the groups here. A file with a mistake changes nothing.",
+                    action: "Import",
+                    danger: false,
+                    cy: "settings-import-confirm",
+                }));
+            if (yes) {
+                this.importFile(file);
+            }
         },
-        importFile() {
-            const file = this.chosen;
-            this.importing = true;
+        importFile(file) {
             file.text()
                 .then((text) => axios.post("/api/settings/import", text, { headers: { "Content-Type": "application/yaml" } }))
                 .then((response) => {
@@ -107,11 +84,7 @@ export default {
                     this.$notify({ text: `Imported ${applied.join(", ")}`, type: "primary" });
                     this.$emit("imported");
                 })
-                .catch(() => {})
-                .finally(() => {
-                    this.chosen = null;
-                    this.importing = false;
-                });
+                .catch(() => {});
         },
     },
 };

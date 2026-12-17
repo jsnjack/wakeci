@@ -364,6 +364,17 @@
   border-color: var(--outline-variant);
 }
 
+/* What can't be undone, beside other actions: red, but not filled */
+.ui .btn-danger.btn-outline {
+  border-color: currentColor;
+  background-color: transparent;
+  color: var(--error);
+}
+
+.ui .btn-danger.btn-outline:hover {
+  background-color: color-mix(in srgb, var(--error) 10%, transparent);
+}
+
 .ui .btn-sm {
   block-size: 28px;
   padding: 0 10px;
