@@ -63,9 +63,13 @@ such as after a reconnect, reads the log again.
 
 Only the page scrolls. The log has no height of its own, as a box that
 scrolls inside the page takes the wheel at its ends and the page seems stuck.
-So a log opens with its end, as many of its last lines as fit in 20 rows (a
-failed task's in fewer, down to 10, so its last line is in the window),
-read with `tail=100`: opening one costs the same for 1 MB and 50 MB. "Show the
+So a log opens with its end, as many of its last lines as fit in 20 rows,
+read with `tail=100`: opening one costs the same for 1 MB and 50 MB. A failed
+task's shows its last 60 lines, in 120 rows at most, because test runners
+print the error above a summary: in 32 failed logs of a CI server, the error
+was in the last 20 lines of 2, and in the last 60 of 22. In the rest it was
+over 200 lines up, too far for any end. The limit is in lines, as 60 rows of a
+phone hold about 28 of them. "Show the
 N lines above" reads the rest (as do the search and an address with a line)
 and puts it above them without moving them, and the bar then stays under the
 page's header, with a button that folds the log again and frees its memory.

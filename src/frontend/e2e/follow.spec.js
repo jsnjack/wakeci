@@ -107,7 +107,7 @@ test("should show the failure when the task it follows fails", async ({ page, wa
     await gate.release();
     await expect(lastLog(page).getByText("last 30")).toBeInViewport();
     await wake.waitForBuild(id, "failed");
-    await expect(page.getByTestId("task-failed")).toContainText("Exit code: 1");
+    await expect(page.getByTestId("task-failed").locator(".cm-line", { hasText: /last 1$/ })).toBeInViewport();
     await expect.poll(() => scrollY(page)).toBe(0);
 });
 

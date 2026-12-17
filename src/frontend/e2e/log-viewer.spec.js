@@ -278,21 +278,73 @@ test("should open a coloured log with a stored theme it doesn't know", async ({ 
     await expect(page.getByTestId("task-log").locator("span[style*='color']", { hasText: "warn" })).toHaveCount(1);
 });
 
-test("should open a failed log at its end without moving the page", async ({ page, wake }) => {
+// Test runners print the error above a summary, here of 24 lines
+for (const [screen, width] of [
+    ["a desktop", 1366],
+    ["a phone", 390],
+]) {
+    test(`should show a failed log's error above the summary at its end, on ${screen}`, async ({ page, wake }) => {
+        const name = await wake.createJob(`
+tasks:
+  - name: Passes
+    run: for i in $(seq 1 200); do echo "pass $i"; done
+  - name: Tests
+    run: |
+      for i in $(seq 1 200); do echo "line $i"; done
+      echo "AssertionError: 1 is ""not 2"
+      for i in $(seq 1 24); do echo "0.$i s tests.test_module_$i.TestSomethingWithALongName.test_that_takes_long"; done
+      exit 1
+`);
+        const id = await wake.runJob(name);
+        await wake.waitForBuild(id, "failed");
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto(`/build/${id}`);
+        const log = page.getByTestId("task-failed").getByTestId("task-log");
+        await expect(log).toContainText("AssertionError: 1 is not 2");
+        // 60 lines, the last one the exit code; here, as many on a phone
+        await expect(page.getByTestId("task-failed").getByTestId("log-show-all")).toContainText(/Show the 1\d\d lines above/);
+        await expect(log).toContainText("line 180");
+        await expect(log).not.toContainText("line 150");
+        // The page didn't move
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        await expect(page.locator("h1.title")).toBeInViewport();
+
+        // A task that passed shows 20
+        await page.getByTestId("task-title").filter({ hasText: "Passes" }).click();
+        const passed = page.getByTestId("tasks").getByTestId("task-log").first();
+        await expect(passed).toContainText("pass");
+        // Only the lines in the window are drawn
+        await passed.evaluate((el) => el.scrollIntoView({ block: "end" }));
+        await expect(passed).toContainText("pass 190");
+        await expect(passed).not.toContainText("pass 175");
+    });
+}
+
+test("should show more of a hook's log when it fails while open", async ({ page, wake }) => {
+    const gate = await wake.gate();
     const name = await wake.createJob(`
 tasks:
-  - name: Long
-    run: for i in $(seq 1 200); do echo "line $i"; done; echo "the last li""ne"; exit 1
+  - name: Quick
+    run: echo ok
+finally:
+  - name: Report
+    run: for i in $(seq 1 200); do echo "line $i"; done; ${gate.command}; exit 1
 `);
     const id = await wake.runJob(name);
-    await wake.waitForBuild(id, "failed");
-    await page.setViewportSize({ width: 390, height: 700 });
-    await page.goto(`/build/${id}`);
-    const log = page.getByTestId("task-log").first();
-    await expect(log.getByText("the last line")).toBeInViewport();
-    // The title stays in sight: only the viewer scrolled
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(page.locator("h1.title")).toBeInViewport();
+    await page.setViewportSize({ width: 1366, height: 700 });
+    await wake.livePage(`/build/${id}`);
+    const report = page.getByTestId("task-title").filter({ hasText: "Report" });
+    await expect(report).toBeVisible();
+    if ((await report.getAttribute("aria-expanded")) === "false") {
+        await report.click();
+    }
+    const log = page.getByTestId("task-log").filter({ hasText: "line 200" });
+    await expect(log).toContainText("line 190");
+    await expect(log).not.toContainText("line 170");
+    await gate.release();
+    await expect(log).toContainText("line 150");
+    // The log grows above its end, which stays in sight
+    await expect(log.getByText("Exit code: 1")).toBeInViewport();
 });
 
 test("should show a long log's end first, and the rest in the page when asked", async ({ page, wake }) => {
@@ -300,16 +352,18 @@ test("should show a long log's end first, and the rest in the page when asked", 
 color: true
 tasks:
   - name: Long
-    run: for i in $(seq 1 3000); do echo "PASS tests/suite_$i.py::test_case_$i ($i ms)"; done; printf '\\033[31mthe last li''ne\\033[0m\\n'; exit 1
+    run: for i in $(seq 1 3000); do echo "PASS tests/suite_$i.py::test_case_$i ($i ms)"; done; printf '\\033[31mthe last li''ne\\033[0m\\n'
 `);
     const id = await wake.runJob(name);
-    await wake.waitForBuild(id, "failed");
+    await wake.waitForBuild(id);
     const reads = [];
     page.on("request", (request) => request.url().includes(`/api/build/${id}/log/`) && reads.push(new URL(request.url()).search));
     await page.setViewportSize({ width: 1366, height: 640 });
     await page.goto(`/build/${id}`);
+    await openLog(page);
     const log = page.getByTestId("task-log").first();
     const lastLine = log.locator(".ansi-fg-1", { hasText: "the last line" });
+    await lastLine.scrollIntoViewIfNeeded();
     await expect(lastLine).toBeInViewport();
     expect(await log.locator(".cm-line").count()).toBeLessThanOrEqual(20);
     // Only the end was read

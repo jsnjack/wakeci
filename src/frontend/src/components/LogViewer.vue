@@ -182,7 +182,7 @@
             ref="editor"
             class="log-editor"
             :class="{ loading }"
-            :style="!all && dropped && running ? { '--log-min': `${endRows * ROW_HEIGHT + 12}px` } : null"
+            :style="!all && dropped && running ? { '--log-min': END_HEIGHT } : null"
             data-cy="task-log"
         ></div>
     </div>
@@ -203,11 +203,16 @@ import vuex from "vuex";
 const MAX_LOG_BYTES = 50 * 1024 * 1024;
 const TAIL_LINES = 10000;
 
-// A log opens with its end: as many of its last lines as fit in END_ROWS
-// rows, of the END_LINES it reads for them. A log with only a few lines more
-// than that shows them all
+// A log opens with its end: as many of its last lines as fit in these rows,
+// of the END_LINES it reads for them. A log with only a few lines more than
+// that shows them all
 const END_ROWS = 20;
 const END_LINES = 100;
+// A failed task's shows more, as test runners print the error above a summary
+// of 20 lines or so: FAILED_LINES, whatever their width, so a phone shows the
+// same ones, unless they take more than FAILED_ROWS
+const FAILED_LINES = 60;
+const FAILED_ROWS = 120;
 const FEW_MORE = 10;
 const ROW_HEIGHT = 19.5;
 // The app's header, over the top of the page
@@ -333,8 +338,7 @@ export default {
             type: Object,
             required: true,
         },
-        // The log of what failed, on a card of its own colour. It shows no
-        // more lines than leave its end in the window
+        // The log of what failed the build, on a card of its own colour
         failed: {
             type: Boolean,
             default: false,
@@ -367,7 +371,6 @@ export default {
             wrap: true,
             // Whether the whole log shows, or only its end
             all: false,
-            endRows: END_ROWS,
             // Whether the bar is stuck to the top of the window
             isStuck: false,
             newLines: 0,
@@ -393,7 +396,10 @@ export default {
             return (this.task.logSize || 0) > MAX_LOG_BYTES;
         },
         canFold() {
-            return this.all && !this.loading && this.dropped + this.lineCount > END_ROWS + FEW_MORE;
+            return this.all && !this.loading && this.dropped + this.lineCount > (this.taskFailed ? FAILED_LINES : END_ROWS) + FEW_MORE;
+        },
+        taskFailed() {
+            return ["failed", "timed out"].includes(this.task.status);
         },
     },
     watch: {
@@ -412,6 +418,13 @@ export default {
         theme() {
             this.view.dispatch({ effects: redraw.of(null) });
         },
+        // A task that fails while its log is open, such as a hook
+        taskFailed(failed) {
+            if (failed && !this.all && this.dropped > 0) {
+                const end = this.$refs.editor.getBoundingClientRect().bottom;
+                this.load(() => this.holdEnd(end));
+            }
+        },
         follow(on) {
             if (on && !this.loading) {
                 this.keepInSight();
@@ -426,7 +439,7 @@ export default {
         },
     },
     created() {
-        this.ROW_HEIGHT = ROW_HEIGHT;
+        this.END_HEIGHT = `${END_ROWS * ROW_HEIGHT + 12}px`;
     },
     mounted() {
         // Not reactive: CodeMirror keeps its own state
@@ -636,7 +649,6 @@ export default {
             // Without the last line break, which would show an empty line
             this.view.setState(this.newState(visible.join("\n")));
             if (!this.all) {
-                this.fitEnd();
                 this.keepEnd();
             }
             this.loading = false;
@@ -809,25 +821,17 @@ export default {
         stickyTop() {
             return parseFloat(getComputedStyle(this.$refs.bar).insetBlockStart) || 0;
         },
-        // fitEnd sets how many rows a log's end may take. A failed task's
-        // leaves its last line in the window, as it says why the task failed
-        fitEnd() {
-            this.endRows = END_ROWS;
-            if (this.failed) {
-                const room = window.innerHeight - (this.$refs.editor.getBoundingClientRect().top + window.scrollY) - 50;
-                this.endRows = Math.max(10, Math.min(END_ROWS, Math.floor(room / ROW_HEIGHT)));
-            }
-        },
-        // keepEnd drops all but the last lines that fit in endRows rows
+        // keepEnd drops all but the last lines that a log opens with
         keepEnd() {
+            const [maxLines, maxRows] = this.taskFailed ? [FAILED_LINES, FAILED_ROWS] : [END_ROWS, END_ROWS];
             const { doc } = this.view.state;
             const width = this.view.contentDOM.clientWidth / this.view.defaultCharacterWidth - 11;
             const perRow = this.wrap && width > 10 ? width : Infinity;
             let rows = 0;
             let keep = 0;
-            while (keep < doc.lines) {
+            while (keep < Math.min(doc.lines, maxLines)) {
                 rows += Math.max(1, Math.ceil(doc.line(doc.lines - keep).length / perRow));
-                if (rows > this.endRows && keep > 0) {
+                if (rows > maxRows && keep > 0) {
                     break;
                 }
                 keep++;
@@ -869,7 +873,6 @@ export default {
             this.newLines = 0;
             this.newMatches = 0;
             this.closeSearch();
-            this.fitEnd();
             this.load(() => {
                 const { top } = this.$refs.root.getBoundingClientRect();
                 const bar = this.stickyTop() + 8;
