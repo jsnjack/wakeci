@@ -12,7 +12,7 @@ lowest first:
 |---|---|---|
 | base | `base.css` | Element defaults for the page around the app: the body, thin scrollbars, the browser's controls in fields |
 | app | `tokens.css` | Colours (light and dark), spacing, corners, type scale, the system font, status colours |
-| app | `components.css` | The components: layout, buttons, fields, segmented control, tabs, tooltips, dialogs, menus, status icons, notifications, the icon font |
+| app | `components.css` | The components: layout, connected cards, buttons, fields, switches, segmented control, tabs, tags, tooltips, dialogs, menus, status icons, notifications, the icon font |
 | app | `log.css`, `charts.css` | Colours of task logs and of the analytics charts, loaded by the pages that use them |
 
 A component's own `<style>` is in no layer, so it wins over both without
@@ -44,7 +44,46 @@ predictable.
 
 The Vue components built on these classes are in `src/components/ui/`
 (`UiDialog` on the native `<dialog>`, `UiMenu`) and next to them
-(`StatusIcon`, `JobTabs`, `RunDialog`, `LogViewer`).
+(`StatusIcon`, `ParamTag`, `JobTabs`, `RunDialog`, `LogViewer`).
+
+## Lists
+
+A list of things, such as builds, jobs, tasks or keys, is one or more groups
+of connected cards: a `.rows-title` (the day, the job group) over a `.rows`
+with a `.card-row` for each thing. `.rows` rounds the group's outer corners
+and leaves 3 px between its rows, so a group reads as one block. A row that
+opens, such as a task with its log, is an element around both, without
+`.card-row`, so only its own line changes colour under the pointer. Tables of
+numbers stay tables, on a `.panel`.
+
+A row with several facts, as on the jobs page, gives every column but the name
+a fixed width, so the facts line up in all groups, and names the columns once,
+on the first group's title line. Each cell holds one kind of fact. Columns as
+wide as their text start at another place in every row.
+
+The header names the open page once: the highlighted link does where links
+have names, and the title where they are only icons or in the phone's menu,
+and on pages without a link, such as a build.
+
+## A build in the feed
+
+A row answers three questions, in this order: which job, what it built, and
+how it went.
+
+- The job's name comes first, in bold, and the build's number after it.
+- What it built shows as tags with their names (`branch` `T-4821`), because a
+  value alone, such as `16`, says nothing. `rowValues` in `feed.js` picks
+  them: the job's labels first, filled, then the other parameters that differ
+  from the job's defaults, outlined. The first label shows also at its
+  default, so a build of main says so, unless that is the placeholder
+  `unknown`.
+- Three tags show, two on a tablet and one on a phone or beside an open
+  build; "+2" opens the rest. They stay on one line, so every row is equally
+  high.
+- A click on a tag searches for it. Its copy button shows under the pointer,
+  over what is next to it, so nothing moves.
+- Builds go under the day they were created, the order they are in
+  (`groupByDay`).
 
 ## Icons
 
@@ -58,7 +97,7 @@ cd src/frontend && npm run icons
 ```
 
 `scripts/icons.mjs` finds the names in the source and has Google Fonts cut
-the font to them, keeping the FILL axis that the status icons use. It finds
+the font to them, keeping the FILL axis that a pinned job's pin uses. It finds
 a name written in one of these ways:
 
 - the text of `<i class="icon">name</i>`, or what a `{{ }}` there results
@@ -79,21 +118,21 @@ by markup, so markup can change freely.
 
 ## The look
 
-Material's colours at the density of a developer tool.
+The look wakeci had with BeerCSS, with its faults repaired: tinted cards, a
+lavender header, filled status circles, tags and switches.
 
 - **Colour.** Material's tonal palette from wakeci's purple, so hover,
   selection, light and dark all follow from the same roles. Dark follows the
-  system unless the user picks one. Colour means status only, always with a
-  shape (a filled check, cross or clock; a grey outline for queued and not
-  run; a turning ring while running). One accent colour.
-- **Shape and density.** 12 px corners on containers, 8 to 10 px on
-  controls, pills only for navigation; thin dividers instead of cards and
-  shadows; text about 15 px. Material's own components are sized for touch
-  (40 px chips, 48 px targets), and fit far fewer builds on a screen.
+  system unless the user picks one. Other colours mean a status, always with a
+  shape: an icon on a filled circle, dashed and empty for a task that didn't
+  run. `e2e/status-colours.spec.js` keeps each icon's contrast at 5:1 or more;
+  white on BeerCSS's yellow had 1.4:1.
+- **Shape and density.** 20 px corners on cards, pills for buttons, filters
+  and navigation, 8 px on fields. A feed row is about 60 px high: 10 builds or
+  more fit on a 1440 × 900 screen, and 7 did with BeerCSS.
 - **Type.** The system font: no download, and familiar on every platform.
-- Tried and not chosen: Material 3 Expressive (28 px corners, list items as
-  separate tiles, bolder titles) fitted 10 builds on a screen and looked
-  playful; a neutral grey style like GitHub's fitted 13 but lost the wakeci
-  look.
+- Tried and not chosen: separate cards (they fit one more build, but a day's
+  builds or a group's jobs look unrelated), and plain rows with thin lines,
+  which fit 12 builds but lost the wakeci look.
 - Not Tailwind, which rewrites every class use and adds a build plugin, nor
   a component kit, which is another lock-in with larger chunks.
