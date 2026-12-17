@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 test("should open the builds page", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator("a[href='/']").filter({ hasText: "Builds" })).toBeVisible();
-    await expect(page.locator("a[href='/jobs']")).toContainText("Jobs");
+    await expect(page.getByTestId("nav-jobs")).toContainText("Jobs");
     await expect(page.locator("a[href='/settings']")).toContainText("Settings");
 });
 

@@ -563,7 +563,9 @@ export default {
             }
         },
         // selectBuild shows a build beside the feed, from its start; the
-        // address names it, so a reload or a shared link shows it again
+        // address names it, so a reload or a shared link shows it again. It
+        // shows once the address has changed (readSelected): before, it would
+        // open the tasks that the address has for the previous build
         selectBuild(id) {
             if (!this.split) {
                 // The list stays where the user had scrolled it
@@ -576,11 +578,7 @@ export default {
             // Only opening it is a step for Back, which closes it, however many
             // builds the user looked at
             const location = { query: { ...this.$route.query, build: String(id) } };
-            if (this.split) {
-                this.$router.replace(location);
-            } else {
-                this.$router.push(location);
-            }
+            return this.split ? this.$router.replace(location) : this.$router.push(location);
         },
         openRun(build) {
             this.runBuild = build;
@@ -609,7 +607,7 @@ export default {
         },
         // Up and down move to the next build, Esc closes, while a build
         // shows beside the feed and the user isn't typing or in a dialog
-        onKeyDown(event) {
+        async onKeyDown(event) {
             if (!this.split || event.target.closest?.("input, textarea, select, [contenteditable], .cm-editor") || document.querySelector("dialog[open]")) {
                 return;
             }
@@ -624,8 +622,8 @@ export default {
             const next = this.sortedBuilds[i + (event.key === "ArrowDown" ? 1 : -1)];
             if (next) {
                 event.preventDefault();
-                this.selectBuild(next.id);
-                this.selected = next.id;
+                await this.selectBuild(next.id);
+                await this.$nextTick();
                 this.showSelected();
             }
         },

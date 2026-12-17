@@ -455,6 +455,8 @@ export default {
         this.emitter.off(this.messageType(), this.onMessage);
         cancelAnimationFrame(this.frame);
         clearTimeout(this.searchTimer);
+        // A log that arrives now has nowhere to go
+        this.request = null;
         this.view.destroy();
     },
     methods: {

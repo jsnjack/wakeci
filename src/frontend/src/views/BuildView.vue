@@ -235,8 +235,16 @@
                             >
                             <i class="icon muted">{{ isOpen(task) ? "expand_less" : "expand_more" }}</i>
                         </button>
+                        <!-- No log to ask for -->
+                        <p
+                            v-if="isOpen(task) && task.status === 'pending'"
+                            class="no-log muted text-sm"
+                            data-cy="no-log"
+                        >
+                            {{ notRun(task) ? "This task didn't run, so it has no log." : "This task hasn't started. Its log shows here once it does." }}
+                        </p>
                         <LogViewer
-                            v-if="isOpen(task)"
+                            v-else-if="isOpen(task)"
                             :build-id="id"
                             :task="task"
                             :mark="markFor(task)"
@@ -687,6 +695,10 @@ export default {
 </script>
 
 <style scoped>
+.no-log {
+    padding: 0 var(--space-4) var(--space-3) calc(var(--space-4) + 36px);
+}
+
 /* A job's name can be one long word */
 .build-header .title {
     overflow-wrap: anywhere;
