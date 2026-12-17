@@ -65,7 +65,7 @@ tasks:
     await expect(page.getByTestId("feed-container").locator("[data-cy-build]")).toHaveCount(1);
 });
 
-test("should show the params a build changed, five at most", async ({ page, wake }) => {
+test("should show the params a build changed with their names, three at first", async ({ page, wake }) => {
     const name = await wake.createJob(`
 desc: Test env variables
 params:
@@ -81,9 +81,15 @@ tasks:
 `);
     await wake.runJob(name, { param1: "new0", param2: "new1", param3: "new2", param4: "new3", param5: "new4", param6: "new5" });
     await wake.showFeed(name);
-    await expect(page.getByTestId("params-value")).toHaveText(["new0", "new1", "new2", "new3", "new4"]);
-    // The build page lists the rest
-    await expect(page.locator("[data-cy-build]")).toContainText("+1");
+    await expect(page.getByTestId("params-value")).toHaveText([/^param1\s*new0$/, /^param2\s*new1$/, /^param3\s*new2$/]);
+    // A click shows the rest, another hides them again
+    const more = page.getByTestId("more-tags");
+    await expect(more).toHaveText("+3");
+    await more.click();
+    await expect(page.getByTestId("tag-value")).toHaveText(["new0", "new1", "new2", "new3", "new4", "new5"]);
+    await more.click();
+    await expect(page.getByTestId("tag-value")).toHaveCount(3);
+    await expect(page).toHaveURL(/\/\?q=/);
 });
 
 test("should show only the params that differ from the job's defaults", async ({ page, wake }) => {
@@ -100,7 +106,7 @@ tasks:
 `);
     await wake.runJob(name, { COMMIT: "abc123", AUTHOR: "alice" });
     await wake.showFeed(name);
-    await expect(page.getByTestId("params-value")).toHaveText(["abc123", "alice"]);
+    await expect(page.getByTestId("tag-value")).toHaveText(["abc123", "alice"]);
     // The name and the full value show on hover
     await expect(page.getByTestId("params-value").first()).toHaveAttribute("data-tip", "COMMIT: abc123");
 });
@@ -120,10 +126,73 @@ tasks:
 `);
     await wake.runJob(name, { COMMIT: commit, AUTHOR: "alice", BRANCH: "T-4821-fix-login" });
     await wake.showFeed(name);
-    await expect(page.getByTestId("params-value")).toHaveText(["T-4821-fix-login", "alice", "3f9c2a1"]);
+    await expect(page.getByTestId("params-value")).toHaveText([/^branch\s*T-4821-fix-login$/, /^author\s*alice$/, /^COMMIT\s*3f9c2a1$/]);
     // A label's value searches by its name
     await page.getByTestId("params-value").first().click();
     await expect(page.getByTestId("filter")).toHaveValue("+branch=T-4821-fix-login");
+});
+
+test("should say what a build of the job's default branch built", async ({ page, wake }) => {
+    const name = await wake.createJob(`
+desc: Labels
+labels: [BRANCH, AUTHOR]
+params:
+  - AUTHOR: unknown
+  - BRANCH: main
+tasks:
+  - name: hello
+    run: echo hello
+`);
+    await wake.runJob(name);
+    await wake.showFeed(name);
+    await expect(page.getByTestId("params-value")).toHaveText([/^branch\s*main$/]);
+});
+
+test("should copy a tag's value without searching for it", async ({ page, context, wake }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const commit = "3f9c2a1e5d4b8a0c7f6e2d1b9a8c7f6e5d4b3a2c";
+    const name = await wake.createJob(`
+desc: Copy
+params:
+  - COMMIT: ""
+  - SUITE: all
+tasks:
+  - name: hello
+    run: echo hello
+`);
+    await wake.runJob(name, { COMMIT: commit, SUITE: "unit" });
+    await wake.showFeed(name);
+    const copy = page.getByTestId("copy-value").first();
+    await expect(copy).toHaveCSS("opacity", "0");
+    await page.getByTestId("params-value").first().hover();
+    await expect(copy).toHaveCSS("opacity", "1");
+    await copy.click();
+    // The whole value, not the short one the tag shows
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(commit);
+    await expect(page.getByTestId("filter")).toHaveValue(name);
+});
+
+test("should show builds under the day they were created", async ({ page, wake }) => {
+    const name = await wake.createJob();
+    const older = await wake.runJob(name);
+    const newer = await wake.runJob(name);
+    await wake.waitForBuild(newer);
+    // The older one as if it was created the day before
+    await page.route("**/api/feed?*", async (route) => {
+        const response = await route.fetch();
+        const builds = (await response.json()) || [];
+        for (const build of builds.filter((b) => b.id === older)) {
+            build.queuedAt = new Date(new Date(build.queuedAt).getTime() - 24 * 3600 * 1000).toISOString();
+        }
+        await route.fulfill({ response, json: builds });
+    });
+    await wake.showFeed(name);
+    const days = page.getByTestId("feed-day");
+    await expect(days).toHaveCount(2);
+    await expect(days.first().getByRole("heading")).toHaveText("Today");
+    await expect(days.first().locator("[data-cy-build]")).toHaveAttribute("data-cy-build", String(newer));
+    await expect(days.last().getByRole("heading")).toHaveText("Yesterday");
+    await expect(days.last().locator("[data-cy-build]")).toHaveAttribute("data-cy-build", String(older));
 });
 
 test("should say where a queued build waits", async ({ page, wake }) => {
@@ -161,7 +230,7 @@ tasks:
     await builds.first().getByTestId("run-again-button").click();
     await expect(page.locator(".notification-content")).toContainText(`${name} has been scheduled`);
     await expect(builds).toHaveCount(2);
-    await expect(builds.first().getByTestId("params-value")).toHaveText(["prod"]);
+    await expect(builds.first().getByTestId("tag-value")).toHaveText(["prod"]);
     // A finished build can't be aborted, nor a running one run again
     await expect(builds.last().getByTestId("abort-build-button")).toHaveCount(0);
 });
@@ -236,12 +305,12 @@ test("should filter by a build's parameter when it is clicked", async ({ page, w
     await expect(builds).toHaveCount(2);
 
     // The search finds the value exactly, so not the build with -fix
-    await builds.getByTestId("params-value").getByText(target, { exact: true }).click();
+    await builds.getByTestId("tag-value").getByText(target, { exact: true }).click();
     await expect(page.getByTestId("filter")).toHaveValue(`+target=${target}`);
     await expect(builds).toHaveCount(1);
     // Ctrl+click adds the parameter once
     await builds
-        .getByTestId("params-value")
+        .getByTestId("tag-value")
         .getByText(target, { exact: true })
         .click({ modifiers: ["Control"] });
     await expect(page.getByTestId("filter")).toHaveValue(`+target=${target}`);

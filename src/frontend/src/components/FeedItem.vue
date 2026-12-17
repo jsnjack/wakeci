@@ -1,6 +1,6 @@
 <template>
     <div
-        class="feed-row"
+        class="card-row feed-row"
         :class="{ compact }"
         :data-cy-build="build.id"
         :aria-current="selected ? 'true' : null"
@@ -8,60 +8,45 @@
     >
         <StatusIcon
             :status="build.status"
+            :small="compact"
             tip
         />
         <div class="feed-main">
             <router-link
                 :to="buildPath"
-                class="feed-name ellipsis"
+                class="feed-name"
                 data-cy="open-build-button"
                 @click="onNameClick"
             >
-                <span class="muted nums">#{{ build.id }}</span> {{ build.name }}
+                <span class="feed-job ellipsis">{{ build.name }}</span>
+                <span class="feed-id muted text-sm nums">#{{ build.id }}</span>
             </router-link>
             <div
                 v-if="values.length"
-                class="feed-values muted text-sm"
+                class="feed-tags"
+                :class="{ open: allTags }"
             >
-                <template
-                    v-for="(item, i) in shownValues"
+                <ParamTag
+                    v-for="item in shownValues"
                     :key="item.name"
+                    :item="item"
+                    searchable
+                    @search="search"
+                />
+                <button
+                    v-if="values.length > maxTags"
+                    type="button"
+                    class="tag-more"
+                    data-cy="more-tags"
+                    :aria-expanded="allTags ? 'true' : 'false'"
+                    :aria-label="
+                        allTags ? 'Show fewer parameters' : `Show ${values.length - maxTags} more ${values.length - maxTags === 1 ? 'parameter' : 'parameters'}`
+                    "
+                    @click.stop="allTags = !allTags"
                 >
-                    <span
-                        v-if="i"
-                        aria-hidden="true"
-                        >·</span
-                    >
-                    <button
-                        type="button"
-                        class="feed-value"
-                        data-cy="params-value"
-                        :data-tip="`${item.name}: ${item.value}`"
-                        :aria-label="`Search for ${item.name} ${item.value}`"
-                        @click.stop="search(item, $event)"
-                    >
-                        {{ item.short }}
-                    </button>
-                </template>
-                <span v-if="values.length > shownValues.length">· +{{ values.length - shownValues.length }}</span>
+                    {{ allTags ? "less" : `+${values.length - maxTags}` }}
+                </button>
             </div>
-        </div>
-        <div
-            v-if="!compact"
-            class="feed-meta muted text-sm nums"
-        >
-            <template v-if="build.status === 'pending'">
-                <span data-cy="queue-place">{{ queuePlace }}</span>
-                <span data-cy="started-ago">{{ waited }}</span>
-            </template>
-            <template v-else>
-                <span data-cy="duration">{{ durationText }}</span>
-                <span
-                    data-cy="started-ago"
-                    :data-tip="startedAtText"
-                    >{{ startedAgo }}</span
-                >
-            </template>
         </div>
         <div
             v-if="!compact"
@@ -111,6 +96,31 @@
             >
                 <i class="icon">open_in_new</i>
             </a>
+        </div>
+        <div
+            v-if="!compact"
+            class="feed-meta muted text-sm nums"
+        >
+            <template v-if="build.status === 'pending'">
+                <span
+                    class="feed-duration"
+                    data-cy="queue-place"
+                    >{{ queuePlace }}</span
+                >
+                <span data-cy="started-ago">{{ waited }}</span>
+            </template>
+            <template v-else>
+                <span
+                    class="feed-duration"
+                    data-cy="duration"
+                    >{{ durationText }}</span
+                >
+                <span
+                    data-cy="started-ago"
+                    :data-tip="startedAtText"
+                    >{{ startedAgo }}</span
+                >
+            </template>
         </div>
         <UiMenu
             v-if="!compact"
@@ -167,21 +177,22 @@
 
 <script>
 import { ago, dateTime, formatDuration, isZeroTime } from "@/analytics.js";
+import ParamTag from "@/components/ParamTag.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
-import { MAX_ROW_VALUES, ordinal, rowValues, runValues } from "@/feed.js";
+import { ordinal, rowValues, runValues } from "@/feed.js";
 import { escapeHtml, searchTerm } from "@/store/utils.js";
 import axios from "axios";
 import vuex from "vuex";
 
 const NS = 1e9;
 
-// A build in the feed: two plain lines, the status, ID and job on the first,
-// the labels and changed params on the second; duration and time on the
-// right. The row opens the build; its actions show on hover and focus, and
-// in a menu on phones, only when they can act.
+// A build in the feed: its job and number on the first line, its labels and
+// changed params as tags on the second; duration and time on the right. The
+// row opens the build; its actions show on hover and focus, and in a menu on
+// phones, only when they can act.
 export default {
-    components: { StatusIcon, UiMenu },
+    components: { ParamTag, StatusIcon, UiMenu },
     props: {
         build: {
             type: Object,
@@ -212,8 +223,22 @@ export default {
             type: Boolean,
             default: false,
         },
+        // How many tags show before "+n"; a click shows the rest
+        maxTags: {
+            type: Number,
+            default: 3,
+        },
+        // Times in fewer letters, on a phone
+        shortTimes: {
+            type: Boolean,
+            default: false,
+        },
     },
     emits: ["setFilter", "select"],
+    data() {
+        // Whether the user asked for every tag
+        return { allTags: false };
+    },
     computed: {
         ...vuex.mapGetters(["can"]),
         ...vuex.mapState(["queue"]),
@@ -224,7 +249,7 @@ export default {
             return rowValues(this.build.params, this.job);
         },
         shownValues() {
-            return this.values.slice(0, MAX_ROW_VALUES);
+            return this.allTags ? this.values : this.values.slice(0, this.maxTags);
         },
         isDone() {
             return ["failed", "finished", "aborted", "skipped", "timed out"].includes(this.build.status);
@@ -250,6 +275,9 @@ export default {
             if (this.build.status === "running" && this.started) {
                 return formatDuration(this.elapsed * NS);
             }
+            if (this.isDone && !this.started) {
+                return "not started";
+            }
             return this.build.duration ? formatDuration(this.build.duration) : "";
         },
         elapsed() {
@@ -262,12 +290,16 @@ export default {
             }
             return Math.min(100, (this.elapsed / (this.build.eta / NS)) * 100);
         },
+        // When it started, or was created if it never did
+        since() {
+            return this.started ? this.build.startedAt : this.build.queuedAt;
+        },
         startedAgo() {
             // `now` makes it move on
-            return this.now && this.started ? ago(this.build.startedAt) : "";
+            return this.now && ago(this.since, this.shortTimes);
         },
         startedAtText() {
-            return this.started ? dateTime(this.build.startedAt) : null;
+            return dateTime(this.since) || null;
         },
         queuePlace() {
             const i = this.queue.queuedIDs.indexOf(this.build.id);
@@ -278,7 +310,7 @@ export default {
                 return "";
             }
             const seconds = Math.max(0, (this.now - new Date(this.build.queuedAt).getTime()) / 1000);
-            return `waiting ${formatDuration(seconds * NS)}`;
+            return `${this.shortTimes ? "" : "waiting "}${formatDuration(seconds * NS)}`;
         },
     },
     methods: {
@@ -345,15 +377,10 @@ export default {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: var(--space-3);
-    min-block-size: 60px;
-    padding: var(--space-2) var(--space-3);
-    border-block-end: 1px solid var(--outline-variant);
+    gap: 14px;
+    min-block-size: 58px;
+    padding: 6px 14px;
     cursor: pointer;
-}
-
-.feed-row:hover {
-    background-color: color-mix(in srgb, var(--on-surface) 4%, transparent);
 }
 
 .feed-row[aria-current="true"] {
@@ -362,62 +389,59 @@ export default {
 
 .feed-row.compact {
     grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
     min-block-size: 48px;
+    padding-inline: 10px;
 }
 
 .feed-main {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     min-inline-size: 0;
 }
 
+/* The link is as wide as its text, so a click beside it is on the row */
 .feed-name {
-    color: var(--on-surface);
-    font-weight: 500;
-}
-
-.feed-values {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 var(--space-1);
     align-items: baseline;
-}
-
-.feed-value {
+    align-self: flex-start;
+    gap: 7px;
     max-inline-size: 100%;
-    padding: 0;
-    border: none;
-    background: none;
-    color: inherit;
-    font: inherit;
-    /* One line, from the start: a button centres text that wraps */
-    text-align: start;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    cursor: pointer;
-}
-
-/* Touch: a value is a button too, so it gets room for a finger */
-@media (pointer: coarse), (max-width: 600px) {
-    .feed-value {
-        padding-block: 4px;
-    }
-}
-
-.feed-value:hover {
     color: var(--on-surface);
-    text-decoration: underline;
+}
+
+.feed-job {
+    font-weight: 600;
+}
+
+.feed-id {
+    flex: none;
+}
+
+/* One line, where long tags give way; every tag once the user asks */
+.feed-tags {
+    display: flex;
+    gap: 5px;
+    min-inline-size: 0;
+}
+
+.feed-tags.open {
+    flex-wrap: wrap;
 }
 
 .feed-meta {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    min-inline-size: 7rem;
+    min-inline-size: 8rem;
     text-align: end;
     white-space: nowrap;
+}
+
+.feed-duration {
+    color: var(--on-surface);
+    font-weight: 500;
 }
 
 .feed-actions {
@@ -435,13 +459,14 @@ export default {
     display: none;
 }
 
-/* Along the bottom edge: the running time against the usual duration, or a
-   moving stripe without one */
+/* Along the bottom edge, between the round corners: the running time
+   against the usual duration, or a moving stripe without one */
 .feed-progress-track {
     position: absolute;
-    inset-inline: 0;
-    inset-block-end: -1px;
+    inset-inline: 18px;
+    inset-block-end: 0;
     block-size: 2px;
+    border-radius: 2px;
     overflow: hidden;
 }
 
@@ -449,7 +474,7 @@ export default {
     position: absolute;
     inset-inline-start: 0;
     block-size: 100%;
-    background-color: var(--status-running);
+    background-color: var(--primary);
     transition: inline-size 1s linear;
 }
 
@@ -477,9 +502,8 @@ export default {
 
 @media (max-width: 600px) {
     .feed-row {
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
-        gap: var(--space-2);
-        padding-inline: var(--space-2);
+        gap: 10px;
+        padding-inline: 12px 6px;
     }
     .feed-meta {
         min-inline-size: 0;

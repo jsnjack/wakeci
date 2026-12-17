@@ -1,28 +1,29 @@
-import { LABEL_SUFFIX } from "./store/utils.js";
-
-// How many values a feed row shows; the build page lists them all
-export const MAX_ROW_VALUES = 5;
+import { LABEL_SUFFIX, shownName } from "./store/utils.js";
 
 // Values longer than this are cut in the middle
 const MAX_VALUE_LENGTH = 32;
 
 // rowValues returns what a feed row shows of a build's params, as
-// { name, value, short }: the labels first, in the job's order, then the
-// other params the build changed. Empty values and values at the job's
-// default say nothing about the build and are left out, labels too. job is
-// { defaults: { NAME: value }, labels: [NAME] }, or null while unknown:
-// then every value counts as changed. Without labels, the *_LABEL params
-// are the labels, as on the server (Job.labelNames).
+// { name, title, value, short, label }, where a label's title is the name the
+// search finds it by (branch for BRANCH_LABEL): the labels first, in the job's
+// order, then the other params the build changed. Empty values and values at
+// the job's default say nothing about the build and are left out, except the
+// job's first label: it tells what was built, and a build of main should say
+// so, though not the placeholder jobs use for none, unknown. job is { defaults: { NAME: value }, labels: [NAME] }, or null while
+// unknown: then every value counts as changed. Without labels, the *_LABEL
+// params are the labels, as on the server (Job.labelNames).
 export function rowValues(params, job) {
     const defaults = job?.defaults || {};
     const labels = job?.labels?.length ? job.labels : (params || []).map((param) => Object.keys(param)[0]).filter((name) => name.endsWith(LABEL_SUFFIX));
     const shown = [];
     for (const param of params || []) {
         const [name, value] = Object.entries(param)[0] || [];
-        if (name === undefined || value === "" || (Object.hasOwn(defaults, name) && defaults[name] === value)) {
+        const isDefault = Object.hasOwn(defaults, name) && defaults[name] === value;
+        if (name === undefined || value === "" || (isDefault && (name !== labels[0] || value === "unknown"))) {
             continue;
         }
-        shown.push({ name, value, short: shortValue(value) });
+        const label = labels.includes(name);
+        shown.push({ name, title: label ? shownName(name) : name, value, short: shortValue(value), label });
     }
     const rank = (name) => {
         const i = labels.indexOf(name);
@@ -132,4 +133,51 @@ export function runValues(params, defaults) {
     return (params || [])
         .flatMap((param) => Object.entries(param))
         .filter(([name, value]) => !defaults || !Object.hasOwn(defaults, name) || defaults[name] !== value);
+}
+
+// dayStart is the start of a time's day, in the browser's time zone
+function dayStart(time) {
+    const day = new Date(time);
+    day.setHours(0, 0, 0, 0);
+    return day.getTime();
+}
+
+// dayTitle names a day: Today, Yesterday, Monday, 14 December, and with the
+// year when it isn't this one
+export function dayTitle(day, now) {
+    const today = dayStart(now);
+    if (day >= today) {
+        return "Today";
+    }
+    // The day before noon yesterday is yesterday, also when the clocks
+    // change and a day has 23 or 25 hours
+    if (day === dayStart(today - 12 * 3600 * 1000)) {
+        return "Yesterday";
+    }
+    const options = { weekday: "long", day: "numeric", month: "long" };
+    if (new Date(day).getFullYear() !== new Date(now).getFullYear()) {
+        options.year = "numeric";
+    }
+    return new Intl.DateTimeFormat(undefined, options).format(day);
+}
+
+// groupByDay splits builds, newest first, into [{ day, builds }] by the day
+// they were created, which is the order they are in. Builds from before
+// wakeci recorded that go by their start. A build with neither goes with the
+// one above it, and so does one that started later than that one's day, so
+// each day shows once.
+export function groupByDay(builds, now) {
+    const groups = [];
+    let day = dayStart(now);
+    for (const build of builds) {
+        const time = [build.queuedAt, build.startedAt].find((t) => t && !t.startsWith("0001-"));
+        if (time) {
+            day = Math.min(day, dayStart(time));
+        }
+        if (groups.at(-1)?.day !== day) {
+            groups.push({ day, builds: [] });
+        }
+        groups.at(-1).builds.push(build);
+    }
+    return groups;
 }

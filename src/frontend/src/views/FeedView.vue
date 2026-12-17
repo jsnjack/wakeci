@@ -28,21 +28,32 @@
             </div>
 
             <div
-                class="feed-list"
+                class="stack gap-4"
                 data-cy="feed-container"
             >
-                <FeedItem
-                    v-for="item in sortedBuilds"
-                    :key="item.id"
-                    :build="item"
-                    :job="jobs.get(item.name) || null"
-                    :now="now"
-                    :selectable="wide"
-                    :selected="item.id === selected"
-                    :compact="split"
-                    @set-filter="handleSetFilter"
-                    @select="selectBuild"
-                />
+                <section
+                    v-for="group in days"
+                    :key="group.day"
+                    data-cy="feed-day"
+                >
+                    <h2 class="rows-title">{{ group.title }}</h2>
+                    <div class="rows">
+                        <FeedItem
+                            v-for="item in group.builds"
+                            :key="item.id"
+                            :build="item"
+                            :job="jobs.get(item.name) || null"
+                            :now="now"
+                            :selectable="wide"
+                            :selected="item.id === selected"
+                            :compact="split"
+                            :max-tags="maxTags"
+                            :short-times="phone"
+                            @set-filter="handleSetFilter"
+                            @select="selectBuild"
+                        />
+                    </div>
+                </section>
             </div>
 
             <div
@@ -105,6 +116,7 @@
 <script>
 import FeedItem from "@/components/FeedItem.vue";
 import FeedSearch from "@/components/FeedSearch.vue";
+import { dayTitle, groupByDay } from "@/feed.js";
 import { defineAsyncComponent } from "vue";
 import { createFilterObj, findInContainer, isFilteredUpdate } from "@/store/utils.js";
 import axios from "axios";
@@ -116,6 +128,8 @@ const FetchItemsSize = 10;
 // From this width a click on a row shows the build beside the feed (F9);
 // below, it opens the build's page
 const WIDE = "(min-width: 1440px)";
+const TABLET = "(max-width: 900px)";
+const PHONE = "(max-width: 600px)";
 
 export default {
     components: {
@@ -142,14 +156,21 @@ export default {
             now: Date.now(),
             // The build shown beside the feed (F9), from the address's build
             selected: null,
-            // Whether the window is wide enough for it
+            // Whether the window is wide enough for it, or a tablet's or a
+            // phone's, which is one of a tablet's too
             wide: false,
+            tablet: false,
+            phone: false,
         };
     },
     computed: {
         ...vuex.mapState(["ws"]),
         split() {
             return this.wide && this.selected !== null;
+        },
+        // As many tags as a row has room for, with their names
+        maxTags() {
+            return this.split || this.phone ? 1 : this.tablet ? 2 : 3;
         },
         sortedBuilds: function () {
             return [...this.builds].sort((a, b) => {
@@ -161,6 +182,15 @@ export default {
                 }
                 return 0;
             });
+        },
+        // now to the quarter of an hour, where every time zone's midnight
+        // falls: the days are worked out again when it changes, not on every
+        // tick
+        quarter() {
+            return Math.floor(this.now / 900e3) * 900e3;
+        },
+        days() {
+            return groupByDay(this.sortedBuilds, this.quarter).map((group) => ({ ...group, title: dayTitle(group.day, this.quarter) }));
         },
     },
     watch: {
@@ -207,9 +237,9 @@ export default {
         this.emitter.on(this.subscription, this.applyUpdate);
         this.clock = setInterval(() => (this.now = Date.now()), 1000);
 
-        this.wideQuery = window.matchMedia(WIDE);
-        this.wide = this.wideQuery.matches;
-        this.wideQuery.addEventListener("change", this.onWideChange);
+        this.widths = [WIDE, TABLET, PHONE].map((query) => window.matchMedia(query));
+        this.widths.forEach((query) => query.addEventListener("change", this.readWidth));
+        this.readWidth();
         document.addEventListener("keydown", this.onKeyDown);
         this.readSelected();
         // A shared address with a build opens its page where the window is
@@ -222,7 +252,7 @@ export default {
         this.unsubscribe();
         this.emitter.off(this.subscription, this.applyUpdate);
         clearInterval(this.clock);
-        this.wideQuery.removeEventListener("change", this.onWideChange);
+        this.widths.forEach((query) => query.removeEventListener("change", this.readWidth));
         document.removeEventListener("keydown", this.onKeyDown);
     },
     created() {
@@ -349,8 +379,8 @@ export default {
             const id = Number(this.$route.query.build);
             this.selected = Number.isInteger(id) && id > 0 ? id : null;
         },
-        onWideChange(event) {
-            this.wide = event.matches;
+        readWidth() {
+            [this.wide, this.tablet, this.phone] = this.widths.map((query) => query.matches);
         },
         // selectBuild shows a build beside the feed; the address names it,
         // so a reload or a shared link shows it again
@@ -422,10 +452,6 @@ export default {
     padding-inline-end: var(--space-4);
     padding-inline-start: var(--space-4);
     border-inline-start: 1px solid var(--outline-variant);
-}
-
-.feed-list {
-    border-block-start: 1px solid var(--outline-variant);
 }
 
 .feed-empty {

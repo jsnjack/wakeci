@@ -1,18 +1,25 @@
 import { test, expect } from "@playwright/test";
-import { ordinal, rowValues, runValues, shortValue } from "../src/feed.js";
+import { dayTitle, groupByDay, ordinal, rowValues, runValues, shortValue } from "../src/feed.js";
 import { searchTerm } from "../src/store/utils.js";
 
 // What a feed row shows of a build's params (F1)
 test("labels come first, then the other changed params", () => {
     const params = [{ COMMIT: "abc" }, { TARGET: "prod" }, { AUTHOR_LABEL: "alice" }, { BRANCH_LABEL: "main" }, { SUITE: "" }];
     const job = { defaults: { TARGET: "staging", BRANCH_LABEL: "unknown" }, labels: ["BRANCH_LABEL", "AUTHOR_LABEL"] };
-    expect(rowValues(params, job).map((v) => v.name)).toEqual(["BRANCH_LABEL", "AUTHOR_LABEL", "COMMIT", "TARGET"]);
+    const values = rowValues(params, job);
+    expect(values.map((v) => v.name)).toEqual(["BRANCH_LABEL", "AUTHOR_LABEL", "COMMIT", "TARGET"]);
+    // A label is named as the search finds it
+    expect(values.map((v) => v.title)).toEqual(["branch", "author", "COMMIT", "TARGET"]);
+    expect(values.map((v) => v.label)).toEqual([true, true, false, false]);
 });
 
-test("values at the job's default are left out, labels too", () => {
-    const params = [{ BRANCH_LABEL: "unknown" }, { TARGET: "staging" }, { NOTE: "x" }];
-    const job = { defaults: { BRANCH_LABEL: "unknown", TARGET: "staging" }, labels: ["BRANCH_LABEL"] };
-    expect(rowValues(params, job).map((v) => v.name)).toEqual(["NOTE"]);
+test("values at the job's default are left out, except the first label's", () => {
+    const params = [{ AUTHOR: "unknown" }, { BRANCH: "main" }, { TARGET: "staging" }, { NOTE: "x" }];
+    const job = { defaults: { AUTHOR: "unknown", BRANCH: "main", TARGET: "staging" }, labels: ["BRANCH", "AUTHOR"] };
+    expect(rowValues(params, job).map((v) => v.name)).toEqual(["BRANCH", "NOTE"]);
+    // An empty one says nothing, nor does a placeholder
+    expect(rowValues([{ BRANCH: "unknown" }], { defaults: { BRANCH: "unknown" }, labels: ["BRANCH"] })).toEqual([]);
+    expect(rowValues([{ BRANCH: "" }], { defaults: { BRANCH: "" }, labels: ["BRANCH"] })).toEqual([]);
 });
 
 test("without the job, every value counts and *_LABEL params are the labels", () => {
@@ -30,6 +37,30 @@ test("long values are shortened", () => {
 
 test("places in the queue read as ordinals", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st"]);
+});
+
+// The feed's days, in the browser's time zone
+test("builds go under the day they were created, each day once", () => {
+    const at = (day, hour) => new Date(2026, 11, day, hour).toISOString();
+    const never = "0001-01-01T00:00:00Z";
+    const now = new Date(2026, 11, 17, 12).getTime();
+    const builds = [
+        { id: 9, queuedAt: at(17, 11), startedAt: never },
+        // Queued yesterday and started today: with the builds around it
+        { id: 8, queuedAt: at(16, 23), startedAt: at(17, 1) },
+        // From before wakeci recorded when a build was created
+        { id: 7, queuedAt: never, startedAt: at(16, 9) },
+        { id: 6, queuedAt: never, startedAt: never },
+        { id: 5, queuedAt: never, startedAt: at(14, 9) },
+        // Started late, after builds created later
+        { id: 4, queuedAt: never, startedAt: at(16, 10) },
+    ];
+    const days = groupByDay(builds, now);
+    expect(days.map((day) => day.builds.map((b) => b.id))).toEqual([[9], [8, 7, 6], [5, 4]]);
+    expect(days.slice(0, 2).map((day) => dayTitle(day.day, now))).toEqual(["Today", "Yesterday"]);
+    expect(dayTitle(days[2].day, now)).toContain("14");
+    expect(dayTitle(days[2].day, now)).not.toContain("2026");
+    expect(dayTitle(new Date(2025, 11, 14).getTime(), now)).toContain("2025");
 });
 
 // Running a build again leaves out its values at the job's defaults, so one

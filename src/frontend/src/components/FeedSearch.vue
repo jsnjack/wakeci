@@ -2,7 +2,7 @@
     <div class="stack gap-2 feed-search">
         <div class="cluster nowrap gap-1">
             <div class="search-box grow">
-                <label class="input-icon">
+                <label class="input-icon lg">
                     <i class="icon">search</i>
                     <input
                         ref="input"
@@ -70,12 +70,12 @@
         </div>
 
         <div
-            class="cluster gap-1"
+            class="cluster gap-2"
             data-cy="quick-filters"
         >
             <button
                 type="button"
-                class="btn btn-sm btn-outline btn-ghost"
+                class="btn btn-sm btn-filter"
                 :aria-pressed="has(FAILED) ? 'true' : 'false'"
                 data-cy="filter-failed"
                 @click="toggle(FAILED)"
@@ -84,7 +84,7 @@
             </button>
             <button
                 type="button"
-                class="btn btn-sm btn-outline btn-ghost"
+                class="btn btn-sm btn-filter"
                 :aria-pressed="has(ACTIVE) ? 'true' : 'false'"
                 data-cy="filter-active"
                 @click="toggle(ACTIVE)"
@@ -94,7 +94,7 @@
             <button
                 v-if="scheduledTerms.length"
                 type="button"
-                class="btn btn-sm btn-outline btn-ghost"
+                class="btn btn-sm btn-filter"
                 :aria-pressed="has(scheduledTerms) ? 'true' : 'false'"
                 data-cy="filter-scheduled"
                 @click="toggle(scheduledTerms)"
@@ -106,7 +106,7 @@
                 label="Jobs"
                 icon=""
                 :close-on-click="false"
-                :button-class="`btn btn-sm btn-outline btn-ghost${pickedJobs.length ? ' picked' : ''}`"
+                :button-class="`btn btn-sm btn-filter${pickedJobs.length ? ' picked' : ''}`"
                 cy="filter-jobs"
             >
                 <template #button>
@@ -153,7 +153,7 @@
             >
                 <button
                     type="button"
-                    class="btn btn-sm btn-outline btn-ghost"
+                    class="btn btn-sm btn-filter"
                     :aria-pressed="modelValue.trim() === item.q ? 'true' : 'false'"
                     :data-tip="item.q"
                     data-cy="saved-search"
@@ -548,7 +548,7 @@ export default {
     gap: 2px;
     padding: 0 2px 0 8px;
     border-radius: var(--radius-control);
-    background-color: var(--surface-container-high);
+    background-color: var(--chip);
 }
 
 .term-remove {

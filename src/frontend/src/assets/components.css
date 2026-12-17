@@ -667,6 +667,10 @@
   line-height: 1;
 }
 
+.ui .tag.whole {
+  flex: none;
+}
+
 .ui .tag.label {
   background-color: var(--chip);
   box-shadow: none;
