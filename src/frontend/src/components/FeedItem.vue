@@ -80,8 +80,8 @@
                 class="btn btn-ghost btn-icon"
                 data-cy="run-again-button"
                 aria-label="Run again"
-                data-tip="Run again with these parameters"
-                @click.stop="runAgain"
+                data-tip="Run again"
+                @click.stop="$emit('runAgain', build)"
             >
                 <i class="icon">replay</i>
             </button>
@@ -147,7 +147,7 @@
                 v-if="canRunAgain"
                 type="button"
                 role="menuitem"
-                @click.stop="runAgain"
+                @click.stop="$emit('runAgain', build)"
             >
                 <i class="icon">replay</i> Run again
             </button>
@@ -180,8 +180,8 @@ import { ago, dateTime, formatDuration, isZeroTime } from "@/analytics.js";
 import ParamTag from "@/components/ParamTag.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
-import { ordinal, rowValues, runValues } from "@/feed.js";
-import { escapeHtml, searchTerm } from "@/store/utils.js";
+import { ordinal, rowValues } from "@/feed.js";
+import { searchTerm } from "@/store/utils.js";
 import axios from "axios";
 import vuex from "vuex";
 
@@ -234,7 +234,7 @@ export default {
             default: false,
         },
     },
-    emits: ["setFilter", "select"],
+    emits: ["setFilter", "select", "runAgain"],
     data() {
         // Whether the user asked for every tag
         return { allTags: false };
@@ -263,7 +263,7 @@ export default {
         canStartNow() {
             return this.canRun && this.build.status === "pending" && this.queue.queuedIDs.includes(this.build.id);
         },
-        // Once the job's defaults are known, which runAgain leaves out
+        // Once the job's defaults are known, which the run form compares with
         canRunAgain() {
             return this.canRun && this.isDone && this.job !== null;
         },
@@ -351,20 +351,6 @@ export default {
             axios
                 .post(`/api/build/${this.build.id}/start`)
                 .then(() => this.$notify({ text: `#${this.build.id} has been started`, type: "primary" }))
-                .catch(() => {});
-        },
-        runAgain() {
-            const params = new URLSearchParams(runValues(this.build.params, this.job?.defaults || null));
-            axios
-                .post(`/api/job/${encodeURIComponent(this.build.name)}/run?${params}`)
-                .then((response) => {
-                    const id = escapeHtml(response.data);
-                    this.$notify({
-                        text: `${escapeHtml(this.build.name)} has been scheduled (<a href="/build/${id}/">#${id}</a>)`,
-                        type: "primary",
-                        duration: 10000,
-                    });
-                })
                 .catch(() => {});
         },
     },

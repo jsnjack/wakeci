@@ -51,6 +51,7 @@
                             :short-times="phone"
                             @set-filter="handleSetFilter"
                             @select="selectBuild"
+                            @run-again="openRun"
                         />
                     </div>
                 </section>
@@ -110,12 +111,23 @@
                 embedded
             />
         </aside>
+
+        <RunDialog
+            v-if="runBuild"
+            v-model:open="runOpen"
+            :job-name="runBuild.name"
+            :params="runBuild.params || []"
+            :defaults="jobs.get(runBuild.name)?.defaults || {}"
+            :labels="jobs.get(runBuild.name)?.labels || []"
+            :param-info="jobs.get(runBuild.name)?.info || {}"
+        />
     </div>
 </template>
 
 <script>
 import FeedItem from "@/components/FeedItem.vue";
 import FeedSearch from "@/components/FeedSearch.vue";
+import RunDialog from "@/components/RunDialog.vue";
 import { dayTitle, groupByDay } from "@/feed.js";
 import { defineAsyncComponent } from "vue";
 import { createFilterObj, findInContainer, isFilteredUpdate } from "@/store/utils.js";
@@ -135,6 +147,7 @@ export default {
     components: {
         FeedItem,
         FeedSearch,
+        RunDialog,
         // Loaded with the first build shown beside the feed
         BuildView: defineAsyncComponent(() => import("@/views/BuildView.vue")),
     },
@@ -149,13 +162,17 @@ export default {
             filteredUpdates: 0, // When `filter` is active, updates which do not much are counted here
             filterObj: null,
             // Each job's { defaults: { NAME: value }, labels: [NAME],
-            // interval }, so a row can show the labels first and leave
-            // defaults out, and the search can suggest and filter
+            // interval, info }, so a row can show the labels first and leave
+            // defaults out, the search can suggest and filter, and the run
+            // form can explain the params
             jobs: new Map(),
             // The time the rows show durations against, moved on every second
             now: Date.now(),
             // The build shown beside the feed (F9), from the address's build
             selected: null,
+            // The build to run again, whose params the run form starts from
+            runBuild: null,
+            runOpen: false,
             // Whether the window is wide enough for it, or a tablet's or a
             // phone's, which is one of a tablet's too
             wide: false,
@@ -336,6 +353,7 @@ export default {
                             defaults: Object.assign({}, ...(job.defaultParams || [])),
                             labels: job.labels || [],
                             interval: job.interval || "",
+                            info: job.paramInfo || {},
                         });
                     }
                     this.jobs = jobs;
@@ -386,6 +404,10 @@ export default {
         // so a reload or a shared link shows it again
         selectBuild(id) {
             this.$router.replace({ query: { ...this.$route.query, build: String(id) } });
+        },
+        openRun(build) {
+            this.runBuild = build;
+            this.runOpen = true;
         },
         closeBuild() {
             const query = { ...this.$route.query };

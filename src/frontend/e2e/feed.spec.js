@@ -228,6 +228,11 @@ tasks:
     const builds = page.locator("[data-cy-build]");
     await expect(builds).toHaveCount(1);
     await builds.first().getByTestId("run-again-button").click();
+    // The same form as on the build's page: nothing runs until it is sent
+    await expect(page.getByTestId("run-param-TARGET")).toHaveValue("prod");
+    await expect(page).toHaveURL(/\/\?q=/);
+    await expect(builds).toHaveCount(1);
+    await page.getByTestId("start-job-confirm").click();
     await expect(page.locator(".notification-content")).toContainText(`${name} has been scheduled`);
     await expect(builds).toHaveCount(2);
     await expect(builds.first().getByTestId("tag-value")).toHaveText(["prod"]);
