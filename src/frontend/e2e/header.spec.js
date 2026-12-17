@@ -40,3 +40,12 @@ test("should follow the system's theme until the user picks one", async ({ page 
     await page.reload();
     await expect(page.locator("body")).toHaveClass(/\bdark\b/);
 });
+
+test("a long job name in the title doesn't make the page wider than a phone", async ({ page, wake }) => {
+    const name = await wake.createJob("tasks: []\n", `job-${"long-name-".repeat(6)}${Date.now()}`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/job/${encodeURIComponent(name)}/insights`);
+    await expect(page.getByTestId("page-title")).toContainText(name);
+    await expect(page.getByTestId("insights-empty")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

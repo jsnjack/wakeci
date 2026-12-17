@@ -295,12 +295,24 @@
     align-items: start;
   }
 
+  /* The controls stand on one line, the labels of the fields above it */
   .ui.analytics-page .toolbar {
     position: relative;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-end;
     gap: var(--space-3);
+  }
+
+  .ui.analytics-page .toolbar > :not(.search-select, .reload-bar) {
+    display: inline-flex;
+    align-items: center;
+    align-self: auto;
+    min-block-size: 36px;
+  }
+
+  .ui.analytics-page .toolbar > .segmented > * {
+    block-size: 34px;
   }
 
   .ui.analytics-page .toolbar .range-text {

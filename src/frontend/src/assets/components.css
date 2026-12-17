@@ -447,6 +447,11 @@
   white-space: nowrap;
 }
 
+/* In a row it lines up with what is beside it */
+.ui .cluster > .segmented {
+  align-self: auto;
+}
+
 .ui .segmented > * {
   display: inline-flex;
   flex: none;

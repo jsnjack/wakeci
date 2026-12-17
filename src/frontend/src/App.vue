@@ -275,9 +275,12 @@ export default {
 </script>
 
 <style>
-/* The header on top, the page below it filling the window */
+/* The header on top, the page below it filling the window. One column as
+   wide as the window: an automatic one grows to the header's title, which
+   doesn't wrap, so a long job name in it made the page wider than a phone */
 #app {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     min-block-size: 100dvh;
 }
