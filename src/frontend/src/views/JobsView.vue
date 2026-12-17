@@ -57,19 +57,31 @@
 
         <div
             class="stack gap-4"
+            :style="{ '--_actions': canAny('write') ? 4 : 3 }"
             data-cy="jobs-container"
         >
             <section
-                v-for="group in groups"
+                v-for="(group, i) in groups"
                 :key="group.name"
             >
-                <h2
-                    v-if="group.name"
-                    class="rows-title"
-                    data-cy="job-group"
+                <div
+                    class="job-head"
+                    :class="{ columns: i === 0 && group.jobs.length }"
                 >
-                    {{ group.name }}
-                </h2>
+                    <h2
+                        v-if="group.name"
+                        class="rows-title"
+                        data-cy="job-group"
+                    >
+                        {{ group.name }}
+                    </h2>
+                    <template v-if="i === 0 && group.jobs.length">
+                        <span class="job-state">Last build</span>
+                        <span class="job-strip">Recent builds</span>
+                        <span class="job-schedule">Schedule</span>
+                        <span class="job-active">On</span>
+                    </template>
+                </div>
                 <div class="rows">
                     <div
                         v-for="job in group.jobs"
@@ -105,34 +117,38 @@
                                 >{{ job.desc }}</span
                             >
                         </div>
-                        <OutcomeStrip
-                            class="job-strip"
-                            :builds="job.recent || []"
-                        />
-                        <div class="job-meta muted text-sm nums">
-                            <span
-                                v-if="job.failing"
-                                class="failing"
-                                data-cy="job-failing"
-                                :data-tip="`Failed ${job.failing.builds} ${job.failing.builds === 1 ? 'time' : 'times'} in a row`"
-                                >failing since #{{ job.failing.first.id
-                                }}{{ job.failing.first.startedAt && !isZero(job.failing.first.startedAt) ? `, ${ago(job.failing.first.startedAt)}` : "" }}</span
-                            >
-                            <span
-                                v-else-if="lastRun(job)"
-                                data-cy="job-last-run"
-                                >last run {{ ago(lastRun(job)) }}</span
-                            >
+                        <div
+                            class="job-state text-sm"
+                            :class="{ failing: job.failing }"
+                            :data-tip="job.failing ? `Failed ${job.failing.builds} ${job.failing.builds === 1 ? 'time' : 'times'} in a row` : null"
+                            :data-cy="job.failing ? 'job-failing' : 'job-last-run'"
+                        >
+                            <StatusIcon
+                                v-if="stateOf(job).status"
+                                :status="stateOf(job).status"
+                                small
+                            />
+                            <span class="job-lines">
+                                <span class="job-result">{{ stateOf(job).text }}</span>
+                                <span class="muted nums">{{ ago(stateOf(job).at) }}</span>
+                            </span>
+                        </div>
+                        <div class="job-strip">
+                            <OutcomeStrip :builds="job.recent || []" />
+                        </div>
+                        <div
+                            class="job-schedule job-lines text-sm"
+                            :data-tip="job.interval || null"
+                        >
                             <span
                                 v-if="job.nextRun && job.active === 'true'"
+                                class="nums"
                                 data-cy="job-next-run"
-                                :data-tip="job.interval"
                                 >next {{ ago(job.nextRun) }}</span
                             >
                             <span
-                                v-else-if="job.interval"
-                                :data-tip="'Interval'"
-                                class="mono"
+                                v-if="job.interval"
+                                class="mono muted ellipsis job-interval"
                                 >{{ job.interval }}</span
                             >
                         </div>
@@ -324,9 +340,10 @@
 
 <script>
 import "@/assets/charts.css";
-import { ago, isZeroTime } from "@/analytics.js";
+import { ago, statusOf } from "@/analytics.js";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
 import RunDialog from "@/components/RunDialog.vue";
+import StatusIcon from "@/components/StatusIcon.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { escapeHtml } from "@/store/utils.js";
@@ -371,7 +388,7 @@ function groupOf(job) {
 // name as people expect or by recent failure, grouped by the jobs' group
 // when they have one, or on demand
 export default {
-    components: { OutcomeStrip, RunDialog, UiDialog, UiMenu },
+    components: { OutcomeStrip, RunDialog, StatusIcon, UiDialog, UiMenu },
     data() {
         return {
             jobs: [],
@@ -459,12 +476,19 @@ export default {
         ago(value) {
             return ago(value);
         },
-        isZero(value) {
-            return isZeroTime(value);
-        },
-        lastRun(job) {
+        // stateOf is how the job is doing: since when it fails, or how its
+        // last build went
+        stateOf(job) {
+            if (job.failing) {
+                const { first, last } = job.failing;
+                return { status: last.status, text: `Failing since #${first.id}`, at: first.startedAt };
+            }
             const last = job.recent?.[job.recent.length - 1];
-            return last && !isZeroTime(last.startedAt) ? last.startedAt : null;
+            if (!last) {
+                return { status: "", text: "No builds", at: null };
+            }
+            const { label } = statusOf(last.status);
+            return { status: last.status, text: label[0].toUpperCase() + label.slice(1), at: last.startedAt };
         },
         fetch() {
             axios
@@ -551,18 +575,43 @@ export default {
     font-variation-settings: "FILL" 1;
 }
 
-.job-row {
+/* Every column but the name has a fixed width, so the jobs line up in all
+   groups, under the headings above the first one */
+.job-row,
+.job-head.columns {
+    --_strip: 140px;
     display: grid;
-    /* The status takes the room it needs, so it never runs into the strip */
-    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-    grid-template-areas: "pin main strip meta active actions";
+    grid-template-columns:
+        28px minmax(0, 1fr) 11.5rem var(--_strip) 8.5rem 48px
+        calc(var(--_actions) * 40px - 4px);
+    grid-template-areas: "pin main state strip schedule active actions";
     align-items: center;
-    gap: var(--space-3);
+    column-gap: var(--space-3);
+}
+
+.job-row {
     min-block-size: 58px;
     padding: 6px 14px 6px 10px;
 }
 
+.job-head {
+    margin-block-end: var(--space-2);
+    color: var(--on-surface-variant);
+    font-size: var(--text-sm);
+}
+
+.job-head.columns {
+    padding-inline-end: 14px;
+}
+
+.job-head .rows-title {
+    grid-column: pin-start / main-end;
+    grid-row: 1;
+    margin: 0;
+}
+
 .job-row.inactive .job-main,
+.job-row.inactive .job-state,
 .job-row.inactive .job-strip {
     opacity: 0.55;
 }
@@ -578,16 +627,31 @@ export default {
     font-weight: 600;
 }
 
-.job-meta {
+.job-state {
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    text-align: end;
+    align-items: center;
+    gap: var(--space-2);
+    min-inline-size: 0;
     white-space: nowrap;
 }
 
-.failing {
+/* Two lines, level with the job's name and description */
+.job-lines {
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+}
+
+.job-result {
+    font-weight: 500;
+}
+
+.failing .job-result {
     color: var(--status-failed);
+}
+
+.job-interval {
+    font-size: var(--text-xs);
 }
 
 .jobs-empty {
@@ -611,12 +675,29 @@ export default {
     grid-area: main;
 }
 
-.job-strip {
-    grid-area: strip;
+.job-state {
+    grid-area: state;
 }
 
-.job-meta {
-    grid-area: meta;
+/* The newest builds are on the right, so those stay where it is narrower */
+.job-strip {
+    grid-area: strip;
+    display: flex;
+    justify-content: flex-end;
+    overflow: hidden;
+}
+
+.job-head .job-strip {
+    justify-content: flex-start;
+    white-space: nowrap;
+}
+
+.job-strip > * {
+    flex: none;
+}
+
+.job-schedule {
+    grid-area: schedule;
 }
 
 .job-active {
@@ -626,8 +707,10 @@ export default {
     justify-content: center;
 }
 
+/* Level from the right, also where the user may not run a job */
 .job-actions {
     grid-area: actions;
+    justify-content: flex-end;
 }
 
 /* On a phone the menu has the actions that don't fit */
@@ -645,32 +728,59 @@ export default {
     }
 }
 
-/* Narrow: the status under the name, and no room for the strip */
-@media (max-width: 900px) {
-    .job-row {
-        grid-template-columns: auto minmax(0, 1fr) auto auto;
-        grid-template-areas:
-            "pin main active actions"
-            ". meta meta meta";
-        row-gap: 0;
+@media (max-width: 1200px) {
+    .job-row,
+    .job-head.columns {
+        --_strip: 98px;
     }
+}
+
+/* Narrow: the state and the next run under the name, and no room for the
+   strip */
+@media (max-width: 1000px) {
+    .job-row {
+        grid-template-columns: 28px minmax(0, 1fr) auto auto auto;
+        grid-template-areas:
+            "pin main main active actions"
+            ". state schedule schedule schedule";
+        row-gap: 2px;
+    }
+    .job-head.columns {
+        display: block;
+    }
+    .job-head > span,
     .job-strip {
         display: none;
     }
-    .job-meta {
+    .job-state {
+        gap: 6px;
+    }
+    .job-state .status-icon.small {
+        --_size: 20px;
+    }
+    .job-state .job-lines {
         flex-direction: row;
-        flex-wrap: wrap;
-        gap: 0 var(--space-2);
-        align-items: baseline;
-        text-align: start;
-        white-space: normal;
+        gap: 6px;
+    }
+    .job-schedule {
+        text-align: end;
+    }
+    .job-lines > .job-interval:not(:only-child) {
+        display: none;
     }
 }
 
 @media (max-width: 600px) {
     .job-row {
-        gap: 0 var(--space-2);
+        grid-template-areas:
+            "pin main main active actions"
+            ". state state state state"
+            ". schedule schedule schedule schedule";
+        gap: 2px var(--space-2);
         padding-inline: 6px;
+    }
+    .job-schedule {
+        text-align: start;
     }
     .wide-action {
         display: none;

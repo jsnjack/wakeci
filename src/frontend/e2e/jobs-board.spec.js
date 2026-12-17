@@ -14,10 +14,39 @@ test("should show each job's builds, its failure and its next run", async ({ pag
     await page.goto(`/jobs?q=${prefix}`);
     const row = page.getByTestId(failing);
     await expect(row.getByTestId("outcome-strip").locator("[data-cy-status=failed]")).toHaveCount(2);
-    await expect(row.getByTestId("job-failing")).toContainText(`failing since #${first}`);
+    await expect(row.getByTestId("job-failing")).toContainText(`Failing since #${first}`);
     await expect(page.getByTestId(scheduled).getByTestId("job-next-run")).toContainText("next in");
     // The filter is in the address, so it stays after a reload
     await expect(page.getByTestId("filter")).toHaveValue(prefix);
+});
+
+test("should line up the jobs' columns in all groups, under their headings", async ({ page, wake }) => {
+    const id = randomUUID().slice(0, 8);
+    const failing = await wake.createJob(`group: A ${id}\ntasks:\n  - name: Fail\n    run: exit 1\n`, `a${id}`);
+    const passing = await wake.createJob(
+        `group: B ${id}\ninterval: "0 0 1 1 *"\ntasks:\n  - name: Pass\n    run: "true"\n`,
+        `b-${"long-name-".repeat(5)}${id}`,
+    );
+    await wake.createJob(`group: B ${id}\ntasks: []\n`, `c${id}`);
+    await wake.waitForBuild(await wake.runJob(failing), "failed");
+    for (let i = 0; i < 3; i++) await wake.waitForBuild(await wake.runJob(passing), "finished");
+    for (const width of [1440, 1024]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto(`/jobs?q=${id}`);
+        await expect(page.getByTestId(passing).getByTestId("job-last-run")).toContainText("Finished");
+        await expect(page.getByTestId(`c${id}`).getByTestId("job-last-run")).toContainText("No builds");
+        for (const heading of ["Last build", "Recent builds", "Schedule"]) {
+            await expect(page.getByTestId("jobs-container").getByText(heading, { exact: true })).toHaveCount(1);
+        }
+        // One left edge for each column, the heading's included
+        const edges = await page.getByTestId("jobs-container").evaluate((container) =>
+            ["state", "strip", "schedule", "active"].map((column) => {
+                const cells = [...container.querySelectorAll(`.job-${column}`)];
+                return { cells: cells.length, edges: new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().left))).size };
+            }),
+        );
+        expect(edges, `at ${width} px`).toEqual(Array(4).fill({ cells: 4, edges: 1 }));
+    }
 });
 
 test("should pin jobs above the others, and sort by recent failure", async ({ page, wake }) => {

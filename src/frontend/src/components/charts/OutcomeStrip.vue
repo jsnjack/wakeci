@@ -8,6 +8,16 @@
         data-cy="outcome-strip"
     >
         <HatchPattern :id="hatchID" />
+        <rect
+            v-for="i in offset"
+            :key="`empty-${i}`"
+            class="empty"
+            :x="(i - 1) * step"
+            :y="height - 2"
+            :width="step - 2"
+            height="2"
+            rx="1"
+        />
         <g
             v-for="(bar, i) in bars"
             :key="bar.id"
@@ -42,7 +52,8 @@ import HatchPattern from "./HatchPattern.vue";
 
 // OutcomeStrip shows a job's last builds, newest on the right. Height as
 // well as colour tells the result: a short bar finished, a full one failed
-// or timed out, a middle one was aborted. A bar opens its build
+// or timed out, a middle one was aborted. A bar opens its build. Faint dashes
+// stand for the builds a job doesn't have, so strips line up
 export default {
     components: { HatchPattern },
     props: {
@@ -100,6 +111,9 @@ export default {
 <style scoped>
 .strip {
     display: block;
+}
+.empty {
+    fill: var(--outline-variant);
 }
 .hit {
     fill: transparent;
