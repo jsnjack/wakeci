@@ -3,8 +3,8 @@
         <router-link
             to="/"
             class="brand"
-            aria-label="wakeci, the feed"
-            data-tip="Feed"
+            aria-label="wakeci, the builds"
+            data-tip="Builds"
         >
             <i class="icon">water</i>
         </router-link>
@@ -14,11 +14,27 @@
             >{{ getVesion }}</span
         >
         <h1
-            class="page-title ellipsis"
-            :class="{ 'in-nav': links.some((link) => link.label === currentPage) }"
-            data-cy="page-title"
+            class="page-title"
+            :class="{ 'in-nav': !section && links.some((link) => link.label === currentPage) }"
         >
-            {{ currentPage }}
+            <template v-if="section">
+                <router-link
+                    :to="section.to"
+                    class="crumb"
+                    data-cy="section-link"
+                    >{{ section.label }}</router-link
+                >
+                <span
+                    class="muted"
+                    aria-hidden="true"
+                    >›</span
+                >
+            </template>
+            <span
+                class="ellipsis"
+                data-cy="page-title"
+                >{{ currentPage }}</span
+            >
         </h1>
         <nav
             class="app-nav"
@@ -31,6 +47,7 @@
                 :data-cy="link.cy"
                 :data-tip="link.label"
                 :aria-label="link.label"
+                :aria-current="currentOf(link)"
             >
                 <i class="icon">{{ link.icon }}</i>
                 <span class="link-label">{{ link.label }}</span>
@@ -69,6 +86,7 @@
                     :key="link.to"
                     :to="link.to"
                     role="menuitem"
+                    :aria-current="currentOf(link)"
                 >
                     <i class="icon">{{ link.icon }}</i>
                     {{ link.label }}
@@ -133,13 +151,17 @@ export default {
                 return [{ to: "/help", label: "Help", icon: "help", cy: "nav-help" }];
             }
             return [
-                { to: "/", label: "Feed", icon: "list", cy: "nav-feed" },
+                { to: "/", label: "Builds", icon: "list", cy: "nav-feed" },
                 { to: "/jobs", label: "Jobs", icon: "apps", cy: "nav-jobs" },
                 ...(this.canAny("read") ? [{ to: "/analytics", label: "Analytics", icon: "monitoring", cy: "nav-analytics" }] : []),
                 { to: "/keys", label: "API keys", icon: "key", cy: "nav-keys" },
                 ...(this.canAny("write") ? [{ to: "/settings", label: "Settings", icon: "settings", cy: "nav-settings" }] : []),
                 { to: "/help", label: "Help", icon: "help", cy: "nav-help" },
             ];
+        },
+        // The menu's page that this page belongs to
+        section() {
+            return this.links.find((link) => link.to === this.$route.meta.section);
         },
         themeLabel() {
             return this.theme === "light" ? "Dark theme" : "Light theme";
@@ -156,6 +178,12 @@ export default {
         this.systemTheme?.removeEventListener("change", this.onSystemTheme);
     },
     methods: {
+        currentOf(link) {
+            if (link.to === this.$route.path) {
+                return "page";
+            }
+            return link === this.section ? "true" : null;
+        },
         connect: function () {
             if (!this.$store.state.ws.connected) {
                 if (!this.auth.isLoggedIn) {
@@ -347,7 +375,11 @@ export default {
 }
 
 .app-header .page-title {
+    display: flex;
+    gap: var(--space-2);
     flex: 1 1 auto;
+    min-inline-size: 0;
+    white-space: nowrap;
     font-size: var(--text-lg);
     font-weight: 500;
 }
@@ -376,7 +408,7 @@ export default {
     text-decoration: none;
 }
 
-.app-nav > a[aria-current="page"] {
+.app-nav > a[aria-current] {
     background-color: var(--primary);
     color: var(--on-primary);
 }

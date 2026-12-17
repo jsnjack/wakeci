@@ -132,7 +132,10 @@ export default {
         },
     },
     mounted() {
-        this.$store.commit("SET_CURRENT_PAGE", this.isNew ? "Add single sign-on group" : this.noGroup ? "People in no group" : `Edit ${this.groupName}`);
+        this.$store.commit(
+            "SET_CURRENT_PAGE",
+            this.isNew ? "New SSO group" : this.noGroup ? "Everyone else" : { title: this.groupName, tab: `${this.groupName}: edit group` },
+        );
         if (this.noGroup) {
             axios
                 .get("/api/groups/")

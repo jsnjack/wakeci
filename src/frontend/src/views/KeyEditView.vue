@@ -95,12 +95,16 @@ export default {
                 this.name = key.name;
                 this.grant = { scopes: key.scopes, allJobs: key.allJobs, jobs: key.jobs || [], patterns: key.patterns || [] };
                 this.key = key;
+                this.showName(key.name);
                 this.markSaved();
                 this.$nextTick(() => this.$refs.nameInput.focus());
             })
             .catch(() => {});
     },
     methods: {
+        showName(name) {
+            this.$store.commit("SET_CURRENT_PAGE", { title: name, tab: `${name}: edit` });
+        },
         formValues() {
             return { name: this.name, ...grantValues(this.grant) };
         },
@@ -132,6 +136,7 @@ export default {
                         this.name = response.data.name;
                     }
                     this.markSaved({ ...values, name: response.data.name });
+                    this.showName(response.data.name);
                 })
                 .catch(() => {})
                 .finally(() => {

@@ -1,9 +1,9 @@
 import { test, expect } from "./fixtures.js";
 import { randomUUID } from "node:crypto";
 
-test("should open Feed page", async ({ page }) => {
+test("should open the builds page", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator("a[href='/']").filter({ hasText: "Feed" })).toContainText("Feed");
+    await expect(page.locator("a[href='/']").filter({ hasText: "Builds" })).toBeVisible();
     await expect(page.locator("a[href='/jobs']")).toContainText("Jobs");
     await expect(page.locator("a[href='/settings']")).toContainText("Settings");
 });
@@ -412,7 +412,7 @@ test("should show a build beside the feed on a wide window", async ({ page, wake
     await page.locator(`[data-cy-build="${second}"]`).getByTestId("open-build-button").click();
     await expect(page).toHaveURL(new RegExp(`[?&]build=${second}(&|$)`));
     await expect(page.getByTestId("build-pane")).toContainText(`#${second}`);
-    await expect(page.getByTestId("page-title")).toHaveText("Feed");
+    await expect(page.getByTestId("page-title")).toHaveText("Builds");
     await expect(page.locator(`[data-cy-build="${second}"]`)).toHaveAttribute("aria-current", "true");
     // Down moves to the next, older build
     await page.keyboard.press("ArrowDown");

@@ -17,7 +17,7 @@
             <router-link
                 to="/"
                 class="btn btn-primary"
-                >Open the feed</router-link
+                >Open Builds</router-link
             >
         </div>
     </div>
@@ -30,7 +30,7 @@ export default {
     props: {
         title: {
             type: String,
-            default: "There's no such page",
+            default: "Page not found",
         },
         detail: {
             type: String,
@@ -39,7 +39,7 @@ export default {
     },
     mounted() {
         if (this.$route.name === "notFound") {
-            this.$store.commit("SET_CURRENT_PAGE", "Not found");
+            this.$store.commit("SET_CURRENT_PAGE", "Page not found");
         }
     },
     methods: {

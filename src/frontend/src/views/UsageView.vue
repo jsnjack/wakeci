@@ -387,7 +387,7 @@ export default {
         },
     },
     mounted() {
-        this.$store.commit("SET_CURRENT_PAGE", "Analytics");
+        this.$store.commit("SET_CURRENT_PAGE", "API usage");
         this.fetch();
         // After the first fetch, which already has the address's filters
         this.$watch("paramsKey", () => this.fetch());

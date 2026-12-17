@@ -454,7 +454,7 @@ export default {
         formatDuration,
         formatRate,
         setPage() {
-            this.$store.commit("SET_CURRENT_PAGE", `Insights: ${this.name}`);
+            this.$store.commit("SET_CURRENT_PAGE", { title: this.name, tab: `${this.name}: insights` });
         },
         // fetch asks for the job's insights. quiet, for builds that ended
         // and reconnections, doesn't dim the page while it waits

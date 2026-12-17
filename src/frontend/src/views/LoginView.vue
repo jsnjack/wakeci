@@ -98,7 +98,7 @@ export default {
         },
     },
     mounted() {
-        this.$store.commit("SET_CURRENT_PAGE", "Login");
+        this.$store.commit("SET_CURRENT_PAGE", "Sign in");
         this.showLoginError();
         // Wait for both, so the page doesn't show the password field and then
         // swap it for single sign-on

@@ -1,8 +1,8 @@
 <template>
     <NotFound
         v-if="empty"
-        :title="`Build #${id} isn't here`"
-        detail="It doesn't exist, cleanup removed it with the older builds, or you may not see its job."
+        :title="`Build #${id} not found`"
+        detail="It was cleaned up with older builds, or you don't have access to its job."
     />
     <div
         v-else
@@ -509,6 +509,9 @@ export default {
                 })
                 .catch(() => {
                     this.empty = true;
+                    if (!this.embedded) {
+                        this.$store.commit("SET_CURRENT_PAGE", "Build not found");
+                    }
                 });
         },
         fetchSummary() {
@@ -543,7 +546,11 @@ export default {
                 return;
             }
             const icons = { failed: "❌", finished: "✅", aborted: "🛑", "timed out": "⏱️", skipped: "⤵️", pending: "⏳", running: "▶️" };
-            this.$store.commit("SET_CURRENT_PAGE", { title: `#${this.id} - ${this.statusUpdate.status}`, icon: icons[this.statusUpdate.status] || "" });
+            this.$store.commit("SET_CURRENT_PAGE", {
+                title: `#${this.id}`,
+                tab: `${this.statusUpdate.name} #${this.id}`,
+                icon: icons[this.statusUpdate.status] || "",
+            });
         },
         taskDuration(task) {
             if (task.status === "running" && !isZeroTime(task.startedAt)) {

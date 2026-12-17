@@ -226,7 +226,7 @@ export default {
             // Where the job choice goes back to when write is unticked
             jobAccessBeforeWrite: this.modelValue.allJobs ? "all" : "selected",
             scopes: [
-                { name: "read", description: "View jobs, the feed, builds, logs and artifacts" },
+                { name: "read", description: "View jobs, builds, logs and artifacts" },
                 { name: "run", description: "Run jobs, start and abort builds" },
                 {
                     name: "write",

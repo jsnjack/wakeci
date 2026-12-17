@@ -74,7 +74,7 @@ export default {
         },
     },
     mounted() {
-        this.$store.commit("SET_CURRENT_PAGE", `${this.canAny("write") ? "Edit" : "View"} ${this.name}`);
+        this.$store.commit("SET_CURRENT_PAGE", { title: this.name, tab: `${this.name}: ${this.canAny("write") ? "edit" : "view"}` });
         this.fetch();
     },
     methods: {

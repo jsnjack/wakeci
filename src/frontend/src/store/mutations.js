@@ -43,14 +43,12 @@ const mutations = {
         }
     },
     SET_CURRENT_PAGE(state, value) {
-        // value can be a string or object with keys 'title' and 'icon'
-        if (typeof value === "object" && value !== null) {
-            state.currentPage = value.title;
-            document.title = value.icon + " " + value.title + " - wakeci";
-        } else {
-            state.currentPage = value;
-            document.title = value + " - wakeci";
-        }
+        // The header's title, or an object with it and, for the browser's
+        // tab, tab instead of it and an icon before it. A tab starts with
+        // the name of what it shows, as its end is cut off
+        const { title, tab, icon } = typeof value === "string" ? { title: value } : value;
+        state.currentPage = title;
+        document.title = `${icon ? `${icon} ` : ""}${tab || title} · wakeci`;
     },
     SET_QUEUE_STATUS(state, status) {
         state.queue = {

@@ -293,7 +293,7 @@ export default {
         },
     },
     mounted() {
-        this.$store.commit("SET_CURRENT_PAGE", "Feed");
+        this.$store.commit("SET_CURRENT_PAGE", "Builds");
 
         // Restore filter from URL in address bar. Links written before
         // wakeci encoded it once carry it in `filter`, encoded twice

@@ -317,7 +317,6 @@ export default {
         },
     },
     mounted() {
-        this.$store.commit("SET_CURRENT_PAGE", "Help");
         // A link such as /help#mcp opens that tab
         const tab = this.$route.hash.slice(1);
         this.open(this.tabs.some((t) => t.id === tab) ? tab : "job");
@@ -325,6 +324,7 @@ export default {
     methods: {
         open(tab) {
             this.active = tab;
+            this.$store.commit("SET_CURRENT_PAGE", { title: "Help", tab: `${this.tabs.find((t) => t.id === tab).title}: help` });
             if (this.$route.hash !== "#" + tab) {
                 this.$router.replace({ hash: "#" + tab });
             }
