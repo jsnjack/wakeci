@@ -336,3 +336,46 @@ tasks:
     await page.getByTestId("start-job-confirm").click();
     await expect(page.locator(".notification-content")).toContainText(/ #\d+ is queued/);
 });
+
+// Its row scrolled to the log at the top instead, and did nothing where that
+// was in view
+test("should open the failed task's log in the list, like any other task's", async ({ page, wake }) => {
+    const steps = [1, 2, 3].map((n) => `  - name: Step ${n}\n    run: for i in $(seq 1 18); do echo "step ${n} line $i"; done`).join("\n");
+    const id = await wake.runJob(await wake.createJob(`tasks:\n${steps}\n  - name: Breaks\n    run: for i in $(seq 1 12); do echo "break $i"; done; exit 3\n`));
+    await wake.waitForBuild(id, "failed");
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto(`/build/${id}`);
+    const top = page.getByTestId("task-failed").getByTestId("task-log");
+    await expect(top).toContainText("Exit code: 3");
+    const row = page.locator('[data-cy-task="3"]');
+    const inList = page.getByTestId("tasks").getByTestId("log-viewer");
+    for (const task of [0, 1, 2]) {
+        await page.locator(`[data-cy-task="${task}"]`).click();
+    }
+    await expect(inList).toHaveCount(3);
+
+    await row.scrollIntoViewIfNeeded();
+    const y = await page.evaluate(() => window.scrollY);
+    expect(y).toBeGreaterThan(200);
+    await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(inList).toHaveCount(4);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(y);
+
+    // A line marked here stays here, and the log at the top doesn't follow
+    await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const here = await page.evaluate(() => window.scrollY);
+    await inList.last().locator(".cm-lineNumbers .cm-gutterElement", { hasText: /^2$/ }).click();
+    await expect(page).toHaveURL(/#t0,t1,t2,t3-L2$/);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => window.scrollY)).toBe(here);
+
+    await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+    await expect(inList).toHaveCount(3);
+    // The address shows the line in the log at the top
+    await page.reload();
+    await expect(page.getByTestId("task-failed").locator(".cm-line.log-marked, .log-marked").first()).toBeInViewport();
+    await expect(row).toHaveAttribute("aria-expanded", "false");
+});

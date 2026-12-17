@@ -113,14 +113,13 @@
 
         <section
             v-if="failedTask && !hideAllLogs"
-            ref="failure"
             data-cy="task-failed"
         >
             <LogViewer
                 :build-id="id"
                 :task="failedTask"
                 failed
-                :mark="markFor(failedTask)"
+                :mark="markInList ? null : markFor(failedTask)"
                 @mark="setMark(failedTask, $event)"
             >
                 <template #title>
@@ -241,8 +240,8 @@
                             :build-id="id"
                             :task="task"
                             :follow="following && runningTask.id === task.id"
-                            :mark="markFor(task)"
-                            @mark="setMark(task, $event)"
+                            :mark="isFailedTask(task) && !markInList ? null : markFor(task)"
+                            @mark="setMark(task, $event, isFailedTask(task))"
                             @follow="setFollow"
                             @read="reading = true"
                             @resume="reading = false"
@@ -355,8 +354,14 @@ export default {
             empty: false,
             // The tasks whose log is open, by ID
             open: {},
+            // Whether the failed task's log is open in the list too. Not in
+            // open, and so not in the address: the log is at the top anyway
+            failedOpen: false,
             // Lines of a log in the address: { task, from, to }
             mark: null,
+            // The user marked them in the failed task's log in the list, not
+            // in the one at the top
+            markInList: false,
             // Whether the page keeps the running task's newest line in sight.
             // The browser remembers it
             follow: window.localStorage.getItem("follow") !== "false",
@@ -581,23 +586,29 @@ export default {
         notRun(task) {
             return task.kind === "main" && task.status === "pending" && this.isDone;
         },
-        isOpen(task) {
-            return !this.hideAllLogs && Boolean(this.open[task.id]) && task !== this.failedTask && this.failedTask?.id !== task.id;
+        // The task that failed the build: its log is at the top of the page
+        isFailedTask(task) {
+            return this.failedTask?.id === task.id;
         },
-        // A click on a task opens its log under it; the failed task's log
-        // is above the list already, and its row shows it
+        isOpen(task) {
+            return !this.hideAllLogs && Boolean(this.isFailedTask(task) ? this.failedOpen : this.open[task.id]);
+        },
+        // A click on a task opens its log under it, also the failed task's:
+        // its row once scrolled to the log at the top instead, and did
+        // nothing where that was in view
         toggleTask(task) {
             // With the logs hidden, a click asks for this one
             if (this.hideAllLogs) {
                 this.hideAllLogs = false;
+                this.failedOpen = false;
                 this.open = { ...this.open, [task.id]: false };
             }
             // Reading another log: the page stays there
             if (task.id !== this.runningTask?.id) {
                 this.reading = true;
             }
-            if (this.failedTask?.id === task.id && !this.hideAllLogs) {
-                this.$nextTick(() => this.$refs.failure?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            if (this.isFailedTask(task)) {
+                this.failedOpen = !this.failedOpen;
                 return;
             }
             this.open = { ...this.open, [task.id]: !this.open[task.id] };
@@ -641,8 +652,9 @@ export default {
             return this.mark && this.mark.task === task.id ? this.mark : null;
         },
         // setMark puts the lines a user marked in the address, to share them
-        setMark(task, lines) {
+        setMark(task, lines, inList = false) {
             this.reading = true;
+            this.markInList = inList;
             this.mark = { task: task.id, ...lines };
             this.writeHash();
         },
@@ -690,7 +702,7 @@ export default {
         },
         // openAt opens a task's log at a line
         openAt(task, line) {
-            if (this.failedTask?.id !== task.id) {
+            if (!this.isFailedTask(task)) {
                 this.open = { ...this.open, [task.id]: true };
             }
             this.setMark(task, { from: line, to: line });

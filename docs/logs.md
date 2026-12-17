@@ -76,6 +76,10 @@ page's header, with a button that folds the log again and frees its memory.
 CodeMirror draws only the lines in the window here too. A running task's end
 keeps its height while its lines change.
 
+The log of the task that failed the build is at the top of its page. Its row
+in the list opens the same log in place, like every other row, so that a click
+on a task always does the same.
+
 Following keeps the newest line of a running build in sight, task after task:
 the page moves when that line is outside the window, and only then: after a
 new line, and after the page or the window changed its size, since the logs of
