@@ -30,10 +30,10 @@
 <script>
 import JobTabs from "@/components/JobTabs.vue";
 import SaveBar from "@/components/ui/SaveBar.vue";
+import { darkEditor } from "@/editorTheme.js";
 import { formPage } from "@/form.js";
 import { escapeHtml } from "@/store/utils";
 import { yaml } from "@codemirror/lang-yaml";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView } from "@codemirror/view";
 import axios from "axios";
 import { Codemirror } from "vue-codemirror";
@@ -68,7 +68,7 @@ export default {
                 exts.push(EditorView.editable.of(false));
             }
             if (this.theme === "dark") {
-                exts.push(oneDark);
+                exts.push(darkEditor);
             }
             return exts;
         },

@@ -1132,7 +1132,7 @@ export default {
 }
 
 .rate.warn {
-    color: color-mix(in srgb, var(--chart-4) 55%, var(--on-surface));
+    color: color-mix(in srgb, var(--chart-4) 40%, var(--on-surface));
     background: color-mix(in srgb, var(--chart-4) 18%, transparent);
     font-weight: 500;
 }

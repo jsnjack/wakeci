@@ -474,4 +474,39 @@ export default {
         display: inline-flex;
     }
 }
+
+/* Notifications (vue3-notification, classes="toast"). Here, not in
+   components.css: the package adds styles of its own, such as a white
+   background, in no layer, and those win over any layered style. With two
+   classes, these win wherever the package puts its own */
+.vue-notification-group .toast {
+    margin: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-control);
+    background-color: var(--inverse-surface);
+    color: var(--inverse-on-surface);
+    font-family: var(--font-sans);
+    font-size: var(--text-sm);
+    line-height: 1.45;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+
+/* It would cut the shadow off at a box around the toast */
+.vue-notification-group .vue-notification-wrapper {
+    overflow: visible;
+}
+
+.vue-notification-group .toast.error {
+    background-color: var(--error-container);
+    color: var(--on-error-container);
+}
+
+.vue-notification-group .toast a {
+    color: var(--inverse-primary);
+    text-decoration: underline;
+}
+
+.vue-notification-group .toast.error a {
+    color: inherit;
+}
 </style>

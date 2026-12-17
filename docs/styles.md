@@ -18,7 +18,8 @@ lowest first:
 A component's own `<style>` is in no layer, so it wins over both without
 `!important`. CodeMirror (the job editor and the log viewer) adds its own
 styles in no layer too, so style its parts with `EditorView.theme`, not with
-layered CSS.
+layered CSS. So does the notifications' package: the toasts' styles are in
+`App.vue`, or its white background would win.
 
 ## The `.ui` scope
 
@@ -175,7 +176,9 @@ lavender header, filled status circles, tags and switches.
   system unless the user picks one. Other colours mean a status, always with a
   shape: an icon on a filled circle, dashed and empty for a task that didn't
   run. `e2e/status-colours.spec.js` keeps each icon's contrast at 5:1 or more;
-  white on BeerCSS's yellow had 1.4:1.
+  white on BeerCSS's yellow had 1.4:1. `e2e/contrast.spec.js` measures every
+  text on every page, also menus, dialogs, tips and toasts, in both themes:
+  4.5:1 or more, 3:1 for large text and icons.
 - **Shape and density.** 20 px corners on cards, pills for buttons, filters
   and navigation, 8 px on fields. A feed row is about 60 px high: 10 builds or
   more fit on a 1440 × 900 screen, and 7 did with BeerCSS.
