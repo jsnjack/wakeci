@@ -486,18 +486,42 @@ export default {
     }
 }
 
+/* A phone: the number under the job, beside the times, and the tag on a line
+   of its own, so more of a long job or branch name shows */
 @media (max-width: 600px) {
     .feed-row {
-        gap: 10px;
+        grid-template-areas:
+            "icon name meta menu"
+            ". tags tags tags";
+        gap: 4px 10px;
         padding-inline: 12px 6px;
     }
+    .feed-main {
+        display: contents;
+    }
+    .feed-name {
+        grid-area: name;
+        flex-direction: column;
+        align-items: flex-start;
+        align-self: center;
+        justify-self: start;
+        gap: 0;
+    }
+    .feed-job {
+        max-inline-size: 100%;
+    }
+    .feed-tags {
+        grid-area: tags;
+    }
     .feed-meta {
+        grid-area: meta;
         min-inline-size: 0;
     }
     .feed-actions {
         display: none;
     }
     .feed-menu {
+        grid-area: menu;
         display: inline-flex;
     }
 }

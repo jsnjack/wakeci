@@ -240,6 +240,26 @@ tasks:
     await expect(builds.last().getByTestId("abort-build-button")).toHaveCount(0);
 });
 
+test("should show long names and branches in full where the row has room", async ({ page, wake }) => {
+    const name = await wake.createJob(`
+labels: [BRANCH]
+params:
+  - BRANCH: main
+  - SELECTED_SERVERS_PATTERN: ""
+tasks: []
+`);
+    await wake.waitForBuild(await wake.runJob(name, { BRANCH: "cobalt-proxy-wait-backend", SELECTED_SERVERS_PATTERN: "00" }), "finished");
+    await wake.showFeed(name);
+    const row = page.locator("[data-cy-build]");
+    const isCut = (cell) => cell.evaluate((el) => el.scrollWidth > el.clientWidth);
+    await expect(row.getByTestId("tag-name")).toHaveText(["branch", "SELECTED_SERVERS_PATTERN"]);
+    for (const cell of await row.getByTestId("tag-name").all()) expect(await isCut(cell)).toBe(false);
+    // A phone shows one tag, on a line of its own
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(row.getByTestId("tag-value")).toHaveText(["cobalt-proxy-wait-backend"]);
+    expect(await isCut(row.getByTestId("tag-value"))).toBe(false);
+});
+
 test("should open a build from anywhere on its row", async ({ page, wake }) => {
     const name = await wake.createJob();
     const id = await wake.runJob(name);

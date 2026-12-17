@@ -78,8 +78,11 @@ how it went.
   default, so a build of main says so, unless that is the placeholder
   `unknown`.
 - Three tags show, two on a tablet and one on a phone or beside an open
-  build; "+2" opens the rest. They stay on one line, so every row is equally
-  high.
+  build; "+2" opens the rest. They stay on one line, and a long name or value
+  is cut only where the line is full. On a phone that line is as wide as the
+  row, because branches often differ only at their ends.
+- "Run again" opens the run form with the build's values, as on the build's
+  page, so a misclick starts nothing.
 - A click on a tag searches for it. Its copy button shows under the pointer,
   over what is next to it, so nothing moves.
 - Builds go under the day they were created, the order they are in

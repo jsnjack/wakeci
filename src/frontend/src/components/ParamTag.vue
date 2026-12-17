@@ -12,7 +12,12 @@
             :aria-label="searchable ? `Search for ${item.title} ${item.value}` : null"
             @click="onClick"
         >
-            <span class="tag-name">{{ item.title }}</span>
+            <span
+                class="tag-name"
+                :class="{ long: item.title.length > 10 }"
+                data-cy="tag-name"
+                >{{ item.title }}</span
+            >
             <span
                 class="tag-value"
                 data-cy="tag-value"

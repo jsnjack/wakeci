@@ -708,17 +708,16 @@
   line-height: 1.5;
 }
 
-/* The value gives way to a small screen, and a long name is cut before */
+/* Both show in full where there is room. Where there isn't, a long name is
+   cut first, down to 10 letters, and then the value */
 .ui .tag-name {
   flex: none;
-  max-inline-size: 16ch;
   color: var(--on-surface-variant);
 }
 
-@media (max-width: 900px) {
-  .ui .tag-name {
-    max-inline-size: 10ch;
-  }
+.ui .tag-name.long {
+  flex: 0 1000 auto;
+  min-inline-size: 10ch;
 }
 
 .ui .tag-value {
