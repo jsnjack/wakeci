@@ -92,6 +92,11 @@ names the columns once, on the first group's title line. Each cell holds one
 kind of fact. Columns as wide as their text start at another place in every
 row.
 
+The jobs page groups its jobs unless the user turns that off: by the `group`
+of the job's file, or by the start of its name if other jobs share it, with
+the rest under "Other". The headings come from all jobs, not from those a
+search leaves. By recent failure, the group of the last failure is first.
+
 The header names the open page once: the highlighted link does on the pages
 the menu lists, and the title where links are only icons or in the phone's
 menu. A page inside a section, such as a build, has "Builds › #12" there, and

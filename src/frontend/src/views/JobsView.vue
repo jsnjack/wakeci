@@ -34,7 +34,7 @@
             <button
                 type="button"
                 class="btn btn-filter"
-                :aria-pressed="isGrouped ? 'true' : 'false'"
+                :aria-pressed="grouped ? 'true' : 'false'"
                 data-cy="group-jobs"
                 @click="toggleGrouped"
             >
@@ -306,12 +306,12 @@ const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "bas
 
 const GROUPED_KEY = "jobsGrouped";
 
+// Grouped unless the user turned it off
 function loadGrouped() {
     try {
-        const grouped = window.localStorage.getItem(GROUPED_KEY);
-        return grouped === null ? null : grouped === "true";
+        return window.localStorage.getItem(GROUPED_KEY) !== "false";
     } catch {
-        return null;
+        return true;
     }
 }
 
@@ -336,8 +336,8 @@ function groupOf(job) {
 
 // The jobs page as a status board (J1): each job's last 20 builds, when it
 // ran and runs next, and since when it fails; pinned jobs first, sorted by
-// name as people expect or by recent failure, grouped by the jobs' group
-// when they have one, or on demand
+// name as people expect or by recent failure, and grouped by the jobs' group
+// or the start of their names, unless the user turns that off
 export default {
     components: { OutcomeStrip, RunDialog, SearchField, StatusIcon, TimeAgo, UiDialog, UiMenu },
     data() {
@@ -345,7 +345,6 @@ export default {
             jobs: [],
             filter: this.$route.query.q || "",
             sort: "name",
-            // The user's choice, null until they make one
             grouped: loadGrouped(),
             pinned: loadPinned(),
             fetchingDone: false,
@@ -376,34 +375,50 @@ export default {
                 return collator.compare(a.name, b.name);
             });
         },
-        isGrouped() {
-            return this.grouped ?? this.jobs.some((job) => job.group);
+        // The headings that jobs' files name, or that the names of several
+        // jobs start with. Of all jobs, so a search or a pin doesn't move a
+        // job to another heading
+        headings() {
+            const headings = new Set();
+            const seen = new Set();
+            for (const job of this.jobs) {
+                const name = groupOf(job);
+                if (job.group || seen.has(name)) {
+                    headings.add(name);
+                }
+                seen.add(name);
+            }
+            return headings;
         },
         // Pinned jobs stay above the groups
         groups() {
-            if (!this.isGrouped) {
+            if (!this.grouped) {
                 return [{ name: "", jobs: this.shownJobs }];
             }
-            const pinned = this.shownJobs.filter((job) => this.pinned.includes(job.name));
-            const byGroup = new Map();
-            for (const job of this.shownJobs.filter((j) => !this.pinned.includes(j.name))) {
+            const pinned = [];
+            const other = { name: "Other", jobs: [] };
+            const byName = new Map();
+            for (const job of this.shownJobs) {
                 const name = groupOf(job);
-                byGroup.set(name, [...(byGroup.get(name) || []), job]);
-            }
-            // A job alone under a heading from its name goes with the others
-            // like it, under "Other" at the end
-            const other = [];
-            for (const [name, jobs] of byGroup) {
-                if (jobs.length === 1 && !jobs[0].group) {
-                    other.push(jobs[0]);
-                    byGroup.delete(name);
+                if (this.pinned.includes(job.name)) {
+                    pinned.push(job);
+                    continue;
                 }
+                const group = this.headings.has(name) ? byName.get(name) || { name, jobs: [] } : other;
+                byName.set(group === other ? other : name, group);
+                group.jobs.push(job);
             }
-            const groups = [...byGroup.entries()].sort(([a], [b]) => collator.compare(a, b)).map(([name, jobs]) => ({ name, jobs }));
-            if (other.length) {
-                groups.push({ name: "Other", jobs: other });
+            // By recent failure, the groups stay in the order of their first
+            // jobs, so the last failure is at the top
+            const groups = [...byName.values()];
+            if (this.sort === "name") {
+                groups.sort((a, b) => Number(a === other) - Number(b === other) || collator.compare(a.name, b.name));
             }
-            return pinned.length ? [{ name: "Pinned", jobs: pinned }, ...groups] : groups;
+            if (pinned.length) {
+                return [{ name: "Pinned", jobs: pinned }, ...groups];
+            }
+            // "Other" says nothing with no group next to it
+            return groups.length === 1 && groups[0] === other ? [{ name: "", jobs: other.jobs }] : groups;
         },
     },
     watch: {
@@ -425,7 +440,7 @@ export default {
             return { name: "jobInsights", params: { name: job.name } };
         },
         toggleGrouped() {
-            this.grouped = !this.isGrouped;
+            this.grouped = !this.grouped;
             try {
                 window.localStorage.setItem(GROUPED_KEY, String(this.grouped));
             } catch {

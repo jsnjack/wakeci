@@ -73,17 +73,52 @@ test("should group jobs by their group or the start of their names", async ({ pa
     await wake.createJob(undefined, `grp${id}-two`);
     await wake.createJob(`group: Deploys ${id}\ntasks:\n  - name: Hi\n    run: "true"\n`, `other${id}`);
     await wake.createJob(undefined, `solo${id}`);
-    // Grouped from the start, since a job has a group; a job alone under its
-    // name goes under Other
+    // Grouped from the start; a job alone under its name goes under Other
     await page.goto(`/jobs?q=${id}`);
     await expect(page.getByTestId("group-jobs")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("job-group")).toHaveText([`Deploys ${id}`, `grp${id}`, "Other"]);
+    // A search doesn't move a job to another heading, nor does a pin
+    await page.getByTestId("filter").fill(`grp${id}-two`);
+    await expect(page.getByTestId("job-group")).toHaveText([`grp${id}`]);
+    await page.getByTestId("filter").fill(`grp${id}`);
+    await page.getByTestId(`grp${id}-one`).getByTestId("pin-job").click();
+    await expect(page.getByTestId("job-group")).toHaveText(["Pinned", `grp${id}`]);
+    await page.getByTestId(`grp${id}-one`).getByTestId("pin-job").click();
+    // Other alone says nothing
+    await page.getByTestId("filter").fill(`solo${id}`);
+    await expect(page.getByTestId(`solo${id}`)).toBeVisible();
+    await expect(page.getByTestId("job-group")).toHaveCount(0);
+    await page.getByTestId("filter").fill(id);
+    await expect(page.getByTestId("job-group")).toHaveCount(3);
     // The user's choice wins, also after a reload
     await page.getByTestId("group-jobs").click();
     await expect(page.getByTestId("job-group")).toHaveCount(0);
     await page.reload();
     await expect(page.getByTestId(`other${id}`)).toBeVisible();
     await expect(page.getByTestId("job-group")).toHaveCount(0);
+});
+
+test("should bring the group of the last failure to the top", async ({ page, wake }) => {
+    const id = randomUUID().slice(0, 8);
+    const fails = "tasks:\n  - name: Fail\n    run: exit 1\n";
+    await wake.createJob(undefined, `a${id}-one`);
+    await wake.createJob(undefined, `a${id}-two`);
+    await wake.createJob(undefined, `b${id}-one`);
+    const first = await wake.createJob(fails, `b${id}-two`);
+    const solo = await wake.createJob(fails, `solo${id}`);
+    await page.goto(`/jobs?q=${id}`);
+    const headings = page.getByTestId("job-group");
+    await expect(headings).toHaveText([`a${id}`, `b${id}`, "Other"]);
+    await wake.waitForBuild(await wake.runJob(first), "failed");
+    await page.reload();
+    await page.getByTestId("sort-failed").click();
+    await expect(headings).toHaveText([`b${id}`, `a${id}`, "Other"]);
+    await wake.waitForBuild(await wake.runJob(solo), "failed");
+    await page.reload();
+    await page.getByTestId("sort-failed").click();
+    await expect(headings).toHaveText(["Other", `b${id}`, `a${id}`]);
+    await page.getByTestId("sort-name").click();
+    await expect(headings).toHaveText([`a${id}`, `b${id}`, "Other"]);
 });
 
 test("should explain the run form's parameters and start each run from the defaults", async ({ page, wake }) => {
