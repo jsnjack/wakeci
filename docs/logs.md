@@ -84,7 +84,9 @@ new lines are searched on their own and the current match stays.
 "Only matching lines" hides the others behind "⋯ N lines". A jump to a
 match stops following. A click on a line number puts the task and line in
 the address (`#t13-L120`), Shift+click a range (`#t13-L120-L125`), with
-Copy lines; such an address opens the log at those lines.
+Copy lines; such an address opens the log at those lines. The address also
+names the other open tasks (`#t3,t13-L120`), so a reload or Back opens them
+again.
 
 "Search all tasks" on the build page asks `grep` for each task that
 started, and a match opens that task's log at its line.

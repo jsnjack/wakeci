@@ -43,8 +43,37 @@ predictable.
   field.
 
 The Vue components built on these classes are in `src/components/ui/`
-(`UiDialog` on the native `<dialog>`, `UiMenu`) and next to them
-(`StatusIcon`, `ParamTag`, `JobTabs`, `RunDialog`, `LogViewer`).
+(`UiDialog` on the native `<dialog>`, `AskDialog`, `UiMenu`, `SearchField`,
+`SaveBar`) and next to them (`StatusIcon`, `ParamTag`, `TimeAgo`, `JobTabs`,
+`RunDialog`, `LogViewer`).
+
+## The same on every page
+
+What a user learned on one page holds on the others. Use these instead of
+writing the same thing again; the tests are in `back`, `unsaved`, `header`,
+`rows`, `search`, `consistency` and `copy.spec.js`.
+
+| What | Rule | Where |
+|---|---|---|
+| Back | Returns to the same builds or rows, at the same place on the page. A new address for each thing opened, none for each step through a list | `places.js` |
+| The address | Holds the search, filters, tabs and open tasks, so a reload or a link shows the same | `queryState.js`, `BuildView.vue` |
+| Title | The header shows "Section › page". The browser's tab says what is open first, "website #12 · wakeci", since tabs are cut at their ends. A page's route names its section (`meta.section`) | `App.vue`, `router.js` |
+| A form | Save stays on the page and says what it saved. The bar at the bottom says if there are changes and can undo them, Ctrl+S saves, and leaving with changes asks first. A form that creates something has Cancel and Create, and opens what it made | `form.js`, `SaveBar.vue` |
+| What can't be undone | Is red and asks first, in wakeci's own dialog. Its button names the action ("Abort build"), never "OK" | `ask.js` |
+| A row of a list | One main action and a "⋯" menu with the rest, what can't be undone last and in red. A click anywhere else on the row opens it, also in a new tab | `rows.js`, `UiMenu.vue` |
+| A search | The same field, with a button that clears it. `/` goes to the page's main one | `SearchField.vue` |
+| A time | "5 minutes ago", with the exact time under the pointer | `TimeAgo.vue` |
+| A title inside a page | `.section-title`, or `.rows-title` over a group of rows. Sentence case, one size | `components.css` |
+
+## Words
+
+- Say what to do or what happens: "Leave empty to keep the current password."
+- Don't say what the page already shows, and say a thing once.
+- An empty page says why it is empty and what to do next.
+- A message names the thing it is about: "website #12 is queued", not "Done".
+- One word per thing: Builds (the page was called Feed; code, the API and
+  `data-cy` still say feed), Run and then queued, scheduled only for a job's
+  `interval`, Sign in and Sign out, SSO, New, p95, Everyone else.
 
 ## Lists
 
@@ -61,9 +90,10 @@ a fixed width, so the facts line up in all groups, and names the columns once,
 on the first group's title line. Each cell holds one kind of fact. Columns as
 wide as their text start at another place in every row.
 
-The header names the open page once: the highlighted link does where links
-have names, and the title where they are only icons or in the phone's menu,
-and on pages without a link, such as a build.
+The header names the open page once: the highlighted link does on the pages
+the menu lists, and the title where links are only icons or in the phone's
+menu. A page inside a section, such as a build, has "Builds › #12" there, and
+the section's name leads back to it.
 
 ## Only the page scrolls
 
@@ -71,9 +101,9 @@ Nothing inside a page scrolls up and down on its own. A box that does takes the
 wheel when the pointer is over it and stops at its ends, so the page seems
 stuck. Long content is shortened, with a button for the rest, and then is as
 long as it needs to be in the page, with its bar stuck under the header
-(`LogViewer.vue`, [logs.md](logs.md)). The exceptions lie over the page: menus,
-dialogs and the lists of suggestions. The list of jobs in the API key form is
-the one left inside a page.
+(`LogViewer.vue`, [logs.md](logs.md)). The key and group forms list
+the picked jobs and ten more, then "Show all" (`AccessPicker.vue`). The
+exceptions lie over the page: menus, dialogs and the lists of suggestions.
 
 From 1440 px a click in the feed opens the build beside it. The page scrolls
 the build, and the list stays in the window with as many builds as fit
