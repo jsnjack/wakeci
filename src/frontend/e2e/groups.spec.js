@@ -42,6 +42,8 @@ test("should let the admin add, change and remove a single sign-on group", async
     await page.getByTestId("scope-run").check({ force: true });
     await page.getByTestId("group-patterns").fill("nightly_*");
     await page.getByTestId("save-group").click();
+    await expect(page.getByTestId("save-bar")).toContainText("No changes");
+    await page.goto("/settings");
     await expect(row.getByTestId("group-scope-run")).toBeVisible();
     await expect(row.getByTestId("group-jobs")).toHaveText(`${job}, nightly_*`);
 
@@ -235,6 +237,8 @@ test("should let the admin allow people in no group, and warn about write", asyn
         await expect(page.getByTestId("save-group")).toHaveText("Save");
         await page.getByTestId("scope-run").check({ force: true });
         await page.getByTestId("save-group").click();
+        await expect(page.getByTestId("save-bar")).toContainText("No changes");
+        await page.goto("/settings");
         await expect(row.getByTestId("no-group-scope-run")).toBeVisible();
 
         await row.getByTestId("turn-off-no-group").click();

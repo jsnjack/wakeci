@@ -1,5 +1,9 @@
 <template>
-    <div class="ui job-edit stack gap-3">
+    <form
+        ref="form"
+        class="ui job-edit stack gap-3"
+        @submit.prevent="save"
+    >
         <JobTabs
             :name="name"
             current="edit"
@@ -14,32 +18,20 @@
                 :extensions="extensions"
             />
         </div>
-        <div
+        <SaveBar
             v-if="canAny('write')"
-            class="cluster end gap-2"
-        >
-            <button
-                type="button"
-                class="btn"
-                data-cy="save-button"
-                @click="save"
-            >
-                Save
-            </button>
-            <button
-                type="button"
-                class="btn btn-primary"
-                data-cy="save-and-close-button"
-                @click="saveAndClose"
-            >
-                Save & Close
-            </button>
-        </div>
-    </div>
+            :dirty="dirty"
+            :saving="saving"
+            @undo="undoChanges"
+        />
+    </form>
 </template>
 
 <script>
 import JobTabs from "@/components/JobTabs.vue";
+import SaveBar from "@/components/ui/SaveBar.vue";
+import { formPage } from "@/form.js";
+import { escapeHtml } from "@/store/utils";
 import { yaml } from "@codemirror/lang-yaml";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView } from "@codemirror/view";
@@ -51,7 +43,9 @@ export default {
     components: {
         Codemirror,
         JobTabs,
+        SaveBar,
     },
+    mixins: [formPage],
     props: {
         name: {
             type: String,
@@ -89,36 +83,42 @@ export default {
                 .get(`/api/job/${encodeURIComponent(this.name)}`)
                 .then((response) => {
                     this.job.fileContent = response.data.fileContent || "";
+                    this.markSaved();
                 })
                 .catch(() => {});
         },
-        // save resolves to whether the server took the file; the error itself
-        // is shown by axios' interceptor
+        // The editor ends every line the same way, whatever the file does
+        formValues() {
+            return { fileContent: this.job.fileContent.replace(/\r\n?/g, "\n") };
+        },
+        setForm({ fileContent }) {
+            this.job.fileContent = fileContent;
+        },
+        // When the server refuses the file, say as invalid YAML, axios'
+        // interceptor shows the error and the edit stays unsaved
         save() {
+            if (this.saving) {
+                return;
+            }
+            const values = this.formValues();
             const data = new FormData();
-            data.append("name", this.job.name);
+            data.append("name", this.name);
             data.append("fileContent", this.job.fileContent);
-            return axios
+            this.saving = true;
+            axios
                 .post(`/api/job/${encodeURIComponent(this.name)}`, data, {
                     headers: {
                         "Content-type": "application/x-www-form-urlencoded",
                     },
                 })
                 .then(() => {
-                    this.$notify({
-                        text: "Saved",
-                        type: "primary",
-                    });
-                    return true;
+                    this.markSaved(values);
+                    this.$notify({ text: `${escapeHtml(this.name)} saved`, type: "primary" });
                 })
-                .catch(() => false);
-        },
-        // Leave only once the file is saved: when the server refuses it, say
-        // as invalid YAML, the edit stays in the editor with the error
-        async saveAndClose() {
-            if (await this.save()) {
-                this.$router.push("/jobs");
-            }
+                .catch(() => {})
+                .finally(() => {
+                    this.saving = false;
+                });
         },
     },
 };

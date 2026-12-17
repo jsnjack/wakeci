@@ -45,6 +45,7 @@
         </section>
         <hr class="rule" />
         <form
+            ref="form"
             class="stack gap-6"
             method="post"
             @submit.prevent="save"
@@ -197,15 +198,12 @@
                     </div>
                 </section>
             </template>
-            <div class="cluster end">
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                    data-cy="save-settings"
-                >
-                    Save
-                </button>
-            </div>
+            <SaveBar
+                :dirty="dirty"
+                :saving="saving"
+                cy="save-settings"
+                @undo="undoChanges"
+            />
         </form>
         <!-- Only the admin password sees or changes the groups -->
         <template v-if="auth.admin">
@@ -220,7 +218,9 @@
 <script>
 import { ask } from "@/ask.js";
 import SSOGroupsCard from "@/components/SSOGroupsCard.vue";
+import SaveBar from "@/components/ui/SaveBar.vue";
 import SettingsFileCard from "@/components/SettingsFileCard.vue";
+import { formPage } from "@/form.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
 import vuex from "vuex";
@@ -244,7 +244,8 @@ function duration(seconds) {
 }
 
 export default {
-    components: { SSOGroupsCard, SettingsFileCard },
+    components: { SaveBar, SSOGroupsCard, SettingsFileCard },
+    mixins: [formPage],
     data: function () {
         return {
             password: "",
@@ -325,13 +326,28 @@ export default {
         this.checkUpdate();
     },
     methods: {
+        formValues() {
+            return {
+                password: this.password,
+                concurrentBuilds: String(this.concurrentBuilds),
+                buildHistorySize: String(this.buildHistorySize),
+                apiKeyRate: String(this.apiKeyRate),
+                apiKeyBurst: String(this.apiKeyBurst),
+            };
+        },
+        setForm(values) {
+            Object.assign(this, values);
+        },
         save() {
+            if (this.saving) {
+                return;
+            }
+            const values = this.formValues();
             const data = new FormData();
-            data.append("password", this.password);
-            data.append("concurrentBuilds", this.concurrentBuilds);
-            data.append("buildHistorySize", this.buildHistorySize);
-            data.append("apiKeyRate", this.apiKeyRate);
-            data.append("apiKeyBurst", this.apiKeyBurst);
+            for (const [name, value] of Object.entries(values)) {
+                data.append(name, value);
+            }
+            this.saving = true;
             axios
                 .post("/api/settings", data, {
                     headers: {
@@ -339,12 +355,17 @@ export default {
                     },
                 })
                 .then(() => {
-                    this.$notify({
-                        text: "Saved",
-                        type: "primary",
-                    });
+                    // Saved, the field is for the next new password
+                    if (this.password === values.password) {
+                        this.password = "";
+                    }
+                    this.markSaved({ ...values, password: "" });
+                    this.$notify({ text: "Settings saved", type: "primary" });
                 })
-                .catch(() => {});
+                .catch(() => {})
+                .finally(() => {
+                    this.saving = false;
+                });
         },
         reload() {
             this.fetch();
@@ -406,6 +427,7 @@ export default {
                     if (response.data.apiKeyBurst) {
                         this.apiKeyBurst = response.data.apiKeyBurst;
                     }
+                    this.markSaved();
                 })
                 .catch(() => {});
         },

@@ -237,3 +237,28 @@ export function grantHasScope(grant, scope) {
 export function grantAllows(grant, scope, job) {
     return grantHasScope(grant, scope) && (grant.allJobs || grant.jobs.includes(job) || grant.patterns.some((pattern) => matchJobPattern(pattern, job)));
 }
+
+// grantValues is a grant of AccessPicker.vue as a form compares it: the order
+// in which its parts were picked doesn't matter
+export function grantValues(grant) {
+    return {
+        scopes: [...grant.scopes].sort(),
+        allJobs: grant.allJobs,
+        jobs: [...(grant.jobs || [])].sort(),
+        patterns: [...(grant.patterns || [])].sort(),
+    };
+}
+
+// appendGrant adds a grant to the fields of a request
+export function appendGrant(data, grant) {
+    for (const scope of grant.scopes) {
+        data.append("scope", scope);
+    }
+    data.append("allJobs", grant.allJobs ? "true" : "false");
+    for (const job of grant.jobs) {
+        data.append("job", job);
+    }
+    for (const pattern of grant.patterns) {
+        data.append("pattern", pattern);
+    }
+}

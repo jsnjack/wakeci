@@ -170,11 +170,12 @@ test("should change a key's jobs and drop a scope, keeping its token", async ({ 
         // Only the key's own scopes can be kept; none can be added
         await expect(page.getByTestId("scope-write")).toHaveCount(0);
         await page.getByTestId("scope-run").uncheck({ force: true });
-        await page.getByTestId(`key-job-${first}`).locator("input").uncheck({ force: true });
-        await page.getByTestId(`key-job-${second}`).locator("input").check({ force: true });
+        await page.getByTestId(`key-job-${first}`).locator("input").uncheck();
+        await page.getByTestId(`key-job-${second}`).locator("input").check();
         await page.getByTestId("save-key").click();
 
-        await expect(page).toHaveURL(/\/keys$/);
+        await expect(page.getByTestId("save-bar")).toContainText("No changes");
+        await page.goto("/keys");
         await expect(card.getByTestId("key-jobs")).toHaveText(second);
         await expect(card.getByTestId("key-scope")).toHaveText(["read"]);
         await expect(card.getByTestId("key-updated")).toContainText("with the admin password");

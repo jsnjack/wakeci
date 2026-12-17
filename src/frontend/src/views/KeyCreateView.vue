@@ -2,6 +2,7 @@
     <div class="ui key-create stack gap-4">
         <form
             v-if="!token"
+            ref="form"
             class="stack gap-4"
             novalidate
             @submit.prevent="create"
@@ -65,7 +66,7 @@
                     type="submit"
                     class="btn btn-primary"
                     data-cy="create-key"
-                    :disabled="creating"
+                    :disabled="saving"
                 >
                     Create key
                 </button>
@@ -132,11 +133,14 @@
 
 <script>
 import AccessPicker from "@/components/AccessPicker.vue";
+import { formPage } from "@/form.js";
+import { appendGrant, grantValues } from "@/store/utils";
 import axios from "axios";
 import vuex from "vuex";
 
 export default {
     components: { AccessPicker },
+    mixins: [formPage],
     data: function () {
         return {
             name: "",
@@ -149,7 +153,6 @@ export default {
                 patterns: [],
             },
             nameError: false,
-            creating: false,
             token: "",
             createdKey: null,
             copied: false,
@@ -183,8 +186,12 @@ export default {
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "New API key");
         this.$refs.nameInput.focus();
+        this.markSaved();
     },
     methods: {
+        formValues() {
+            return { name: this.name, expiresInDays: this.expiresInDays, ...grantValues(this.grant) };
+        },
         validate() {
             this.nameError = this.name.trim() === "";
             // Both, so every mistake shows at once
@@ -192,33 +199,25 @@ export default {
             return !this.nameError && accessValid;
         },
         create() {
-            if (this.creating || !this.validate()) {
+            if (this.saving || !this.validate()) {
                 return;
             }
             const data = new URLSearchParams();
             data.append("name", this.name.trim());
             data.append("expiresInDays", this.expiresInDays);
-            for (const scope of this.grant.scopes) {
-                data.append("scope", scope);
-            }
-            data.append("allJobs", this.grant.allJobs ? "true" : "false");
-            for (const job of this.grant.jobs) {
-                data.append("job", job);
-            }
-            for (const pattern of this.grant.patterns) {
-                data.append("pattern", pattern);
-            }
+            appendGrant(data, this.grant);
             // Until the response arrives, so a double click can't create two keys
-            this.creating = true;
+            this.saving = true;
             axios
                 .post("/api/keys/", data)
                 .then((response) => {
                     this.createdKey = response.data.key;
                     this.token = response.data.token;
+                    this.markSaved();
                 })
                 .catch(() => {})
                 .finally(() => {
-                    this.creating = false;
+                    this.saving = false;
                 });
         },
         copy() {

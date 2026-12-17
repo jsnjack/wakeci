@@ -15,10 +15,10 @@ export function install(router) {
     router.options.history.listen(() => {
         popped = true;
     });
-    router.afterEach(() => {
+    router.afterEach((to, from, failure) => {
         returning = popped;
         popped = false;
-        if (!returning) {
+        if (!returning && !failure) {
             // A new visit replaces the entries after it
             for (const key of places.keys()) {
                 if (key >= position()) {

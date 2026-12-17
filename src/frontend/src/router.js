@@ -2,7 +2,8 @@ import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureT
 import { notify } from "@kyvg/vue3-notification";
 
 import { checkSession, requireAdmin, requireAuth, requireUsageAccess } from "./auth";
-import { install, scrollBehavior } from "./places";
+import * as form from "./form";
+import * as places from "./places";
 import { store } from "./store/index";
 // Every full page load passes through /login while the session is checked,
 // so the login page is in the main chunk instead of one more request
@@ -10,7 +11,7 @@ import LoginView from "./views/LoginView.vue";
 
 const router = createRouter({
     history: createWebHistory(),
-    scrollBehavior,
+    scrollBehavior: places.scrollBehavior,
     // Each page loads its code when it is first opened, so the first page
     // doesn't download the job editor (CodeMirror) and the rest
     routes: [
@@ -133,7 +134,8 @@ const router = createRouter({
     ],
 });
 
-install(router);
+places.install(router);
+form.install(router);
 
 // A page's chunk fails to load when the page came from the build before a
 // self-update, which had other chunk names. When wakeci now runs another

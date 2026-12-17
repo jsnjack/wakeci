@@ -105,6 +105,7 @@ import "@/assets/styles.css";
 import QueueBanner from "@/components/QueueBanner.vue";
 import AskDialog from "@/components/ui/AskDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
+import { mayLeave } from "@/form.js";
 import { getWSURL } from "@/store/communication.js";
 import axios from "axios";
 import vuex from "vuex";
@@ -244,7 +245,10 @@ export default {
                 })
                 .catch(() => {});
         },
-        logOut: function () {
+        logOut: async function () {
+            if (!(await mayLeave())) {
+                return;
+            }
             axios
                 .post("/auth/logout")
                 .then(() => {

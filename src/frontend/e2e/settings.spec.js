@@ -20,7 +20,7 @@ test("should modify settings", async ({ page, backend }) => {
             "So 10 seconds without requests fill it again, and a key that keeps sending 50 a second never gets any back.",
     );
     await page.getByTestId("save-settings").click();
-    await expect(page.locator(".notification-content")).toContainText("Saved");
+    await expect(page.locator(".notification-content")).toContainText("Settings saved");
     await page.getByTestId("logout").click();
     await expect(page).toHaveURL(/\/login/);
     await login(page, "secret");
@@ -35,7 +35,7 @@ test("should modify settings", async ({ page, backend }) => {
     await page.getByTestId("api-key-rate").fill("10");
     await page.getByTestId("api-key-burst").fill("120");
     await page.getByTestId("save-settings").click();
-    await expect(page.locator(".notification-content")).toContainText("Saved");
+    await expect(page.locator(".notification-content")).toContainText("Settings saved");
     // The password change ended the other password sessions
     expect((await backend.api.get("/api/settings")).status()).toBe(401);
     await backend.logIn();

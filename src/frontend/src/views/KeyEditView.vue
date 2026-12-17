@@ -1,6 +1,7 @@
 <template>
     <form
         v-if="key"
+        ref="form"
         class="ui key-edit stack gap-4"
         novalidate
         @submit.prevent="save"
@@ -32,40 +33,34 @@
         </p>
 
         <AccessPicker
+            :key="filled"
             ref="access"
             v-model="grant"
             :scope-names="key.scopes"
             :all-jobs-hint="auth.admin ? undefined : 'All jobs your groups allow, including jobs added later'"
         />
 
-        <div class="cluster end gap-2">
-            <router-link
-                to="/keys"
-                class="btn btn-ghost"
-            >
-                Cancel
-            </router-link>
-            <button
-                type="submit"
-                class="btn btn-primary"
-                data-cy="save-key"
-                :disabled="saving"
-            >
-                Save
-            </button>
-        </div>
+        <SaveBar
+            :dirty="dirty"
+            :saving="saving"
+            cy="save-key"
+            @undo="undoChanges"
+        />
     </form>
 </template>
 
 <script>
 import AccessPicker from "@/components/AccessPicker.vue";
-import { escapeHtml } from "@/store/utils";
+import SaveBar from "@/components/ui/SaveBar.vue";
+import { formPage } from "@/form.js";
+import { appendGrant, escapeHtml, grantValues } from "@/store/utils";
 import axios from "axios";
 import vuex from "vuex";
 
 // KeyEditView renames an API key, changes its jobs and removes scopes
 export default {
-    components: { AccessPicker },
+    components: { AccessPicker, SaveBar },
+    mixins: [formPage],
     props: {
         keyId: {
             type: String,
@@ -79,7 +74,8 @@ export default {
             name: "",
             grant: null,
             nameError: false,
-            saving: false,
+            // Filling the form again starts the picker again
+            filled: 0,
         };
     },
     computed: {
@@ -99,11 +95,21 @@ export default {
                 this.name = key.name;
                 this.grant = { scopes: key.scopes, allJobs: key.allJobs, jobs: key.jobs || [], patterns: key.patterns || [] };
                 this.key = key;
+                this.markSaved();
                 this.$nextTick(() => this.$refs.nameInput.focus());
             })
             .catch(() => {});
     },
     methods: {
+        formValues() {
+            return { name: this.name, ...grantValues(this.grant) };
+        },
+        setForm({ name, ...grant }) {
+            this.name = name;
+            this.grant = grant;
+            this.nameError = false;
+            this.filled++;
+        },
         save() {
             this.nameError = this.name.trim() === "";
             // Both, so every mistake shows at once
@@ -111,25 +117,21 @@ export default {
             if (this.saving || this.nameError || !accessValid) {
                 return;
             }
+            const values = this.formValues();
             const data = new URLSearchParams();
             data.append("name", this.name.trim());
-            for (const scope of this.grant.scopes) {
-                data.append("scope", scope);
-            }
-            data.append("allJobs", this.grant.allJobs ? "true" : "false");
-            for (const job of this.grant.jobs) {
-                data.append("job", job);
-            }
-            for (const pattern of this.grant.patterns) {
-                data.append("pattern", pattern);
-            }
+            appendGrant(data, this.grant);
             // Until the response arrives, so a double click sends one change
             this.saving = true;
             axios
                 .post(`/api/keys/${encodeURIComponent(this.keyId)}`, data)
                 .then((response) => {
                     this.$notify({ text: `${escapeHtml(response.data.name)} saved`, type: "primary" });
-                    this.$router.push("/keys");
+                    // The server cuts the spaces around it
+                    if (this.name === values.name) {
+                        this.name = response.data.name;
+                    }
+                    this.markSaved({ ...values, name: response.data.name });
                 })
                 .catch(() => {})
                 .finally(() => {

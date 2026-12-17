@@ -1,6 +1,7 @@
 <template>
     <form
         v-if="ready"
+        ref="form"
         class="ui group-edit stack gap-4"
         novalidate
         @submit.prevent="save"
@@ -45,6 +46,7 @@
         </p>
 
         <AccessPicker
+            :key="filled"
             ref="access"
             v-model="grant"
             cy-prefix="group"
@@ -58,7 +60,17 @@
             With write, anyone the identity provider lets in who is in none of the groups can change jobs, and so run commands on this server.
         </p>
 
-        <div class="cluster end gap-2">
+        <SaveBar
+            v-if="existed"
+            :dirty="dirty"
+            :saving="saving"
+            cy="save-group"
+            @undo="undoChanges"
+        />
+        <div
+            v-else
+            class="cluster end gap-2"
+        >
             <router-link
                 to="/settings"
                 class="btn btn-ghost"
@@ -71,7 +83,7 @@
                 data-cy="save-group"
                 :disabled="saving"
             >
-                {{ isNew ? "Add group" : noGroup && !existed ? "Allow" : "Save" }}
+                {{ isNew ? "Add group" : "Allow" }}
             </button>
         </div>
     </form>
@@ -79,12 +91,15 @@
 
 <script>
 import AccessPicker from "@/components/AccessPicker.vue";
-import { escapeHtml } from "@/store/utils";
+import SaveBar from "@/components/ui/SaveBar.vue";
+import { formPage } from "@/form.js";
+import { appendGrant, escapeHtml, grantValues } from "@/store/utils";
 import axios from "axios";
 
 // GroupEditView adds a single sign-on group, or changes what one may do
 export default {
-    components: { AccessPicker },
+    components: { AccessPicker, SaveBar },
+    mixins: [formPage],
     props: {
         // Empty for a new group
         groupName: {
@@ -105,9 +120,10 @@ export default {
             // picker starts from its permissions
             ready: this.groupName === "" && !this.noGroup,
             nameError: "",
-            saving: false,
-            // Whether the rule for people in no group was set already
-            existed: false,
+            // Whether it changes a rule that is set, instead of adding one
+            existed: this.groupName !== "",
+            // Filling the form again starts the picker again
+            filled: 0,
         };
     },
     computed: {
@@ -128,12 +144,14 @@ export default {
                         ? { scopes: rule.scopes, allJobs: rule.allJobs, jobs: rule.jobs, patterns: rule.patterns }
                         : { scopes: ["read"], allJobs: true, jobs: [], patterns: [] };
                     this.ready = true;
+                    this.markSaved();
                 })
                 .catch(() => {});
             return;
         }
         if (this.isNew) {
             this.$nextTick(() => this.$refs.nameInput.focus());
+            this.markSaved();
             return;
         }
         axios
@@ -149,10 +167,19 @@ export default {
                 this.name = group.name;
                 this.grant = { scopes: group.scopes, allJobs: group.allJobs, jobs: group.jobs, patterns: group.patterns };
                 this.ready = true;
+                this.markSaved();
             })
             .catch(() => {});
     },
     methods: {
+        formValues() {
+            return { name: this.name, ...grantValues(this.grant) };
+        },
+        setForm({ name, ...grant }) {
+            this.name = name;
+            this.grant = grant;
+            this.filled++;
+        },
         save() {
             this.nameError = this.isNew && this.name.trim() === "" ? "Enter the group's name" : "";
             // Both, so every mistake shows at once
@@ -160,20 +187,12 @@ export default {
             if (this.saving || this.nameError !== "" || !accessValid) {
                 return;
             }
+            const values = this.formValues();
             const data = new URLSearchParams();
             if (this.isNew) {
                 data.append("name", this.name.trim());
             }
-            for (const scope of this.grant.scopes) {
-                data.append("scope", scope);
-            }
-            data.append("allJobs", this.grant.allJobs ? "true" : "false");
-            for (const job of this.grant.jobs) {
-                data.append("job", job);
-            }
-            for (const pattern of this.grant.patterns) {
-                data.append("pattern", pattern);
-            }
+            appendGrant(data, this.grant);
             const url = this.noGroup ? "/api/nogroup" : this.isNew ? "/api/groups/" : `/api/groups/${encodeURIComponent(this.name)}`;
             // Until the response arrives, so a double click can't add it twice
             this.saving = true;
@@ -182,7 +201,10 @@ export default {
                 .then((response) => {
                     const text = this.noGroup ? "People in no group can sign in" : `${escapeHtml(response.data.name)} saved`;
                     this.$notify({ text, type: "primary" });
-                    this.$router.push("/settings");
+                    this.markSaved(values);
+                    if (!this.existed) {
+                        this.$router.push("/settings");
+                    }
                 })
                 .catch(() => {})
                 .finally(() => {

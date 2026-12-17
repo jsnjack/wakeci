@@ -81,9 +81,11 @@ test("should handle reserved URL characters in a job name", async ({ page, wake 
     await page.goto("/jobs");
     await row(page, name).getByTestId("edit-job-button").click();
     await expect(page).toHaveURL(`${wake.url}/job/${encodeURIComponent(name)}`);
-    await expect(page.locator("[data-cy=editor] .cm-content")).toContainText("desc: New job");
+    const editor = page.locator("[data-cy=editor] .cm-content");
+    await expect(editor).toContainText("desc: New job");
+    await editor.fill("desc: Renamed");
     await page.getByTestId("save-button").click();
-    await expect(page.locator(".notification-content").last()).toContainText("Saved");
+    await expect(page.locator(".notification-content").last()).toContainText(`${name} saved`);
     await page.goto("/jobs");
     await deleteJob(page, name);
 });
@@ -96,7 +98,7 @@ test("should edit a job", async ({ page, wake }) => {
     await expect(page).toHaveURL(`${wake.url}/job/${name}`);
     await page.locator("[data-cy=editor] .cm-content").fill("desc: Empty job");
     await page.getByTestId("save-button").click();
-    await expect(page.locator(".notification-content").last()).toContainText("Saved");
+    await expect(page.locator(".notification-content").last()).toContainText(`${name} saved`);
     await page.goto("/jobs");
     await expect(page.getByTestId(name)).toContainText("Empty job");
 });
@@ -112,28 +114,19 @@ test("should start a job", async ({ page, wake }) => {
     await expect(page.locator("body")).toContainText(name);
 });
 
-test("should edit a job and navigate", async ({ page, wake }) => {
-    const name = wake.trackJob();
-    await page.goto("/jobs");
-    await createJob(page, name);
-    await page.getByTestId(name).getByTestId("edit-job-button").click();
-    await expect(page).toHaveURL(`${wake.url}/job/${name}`);
-    await page.getByTestId("save-and-close-button").click();
-    await expect(page).toHaveURL(`${wake.url}/jobs`);
-});
-
-test("should stay in the editor when Save & Close is refused", async ({ page, wake }) => {
+test("should keep the edit when the file is refused", async ({ page, wake }) => {
     const name = await wake.createJob("desc: Valid\ntasks: []\n");
     await page.goto(`/job/${name}`);
     const editor = page.locator("[data-cy=editor] .cm-content");
     await expect(editor).toContainText("desc: Valid");
     await editor.fill("tasks: [unclosed");
     const refused = page.waitForResponse((response) => response.url().endsWith(`/api/job/${name}`) && response.request().method() === "POST");
-    await page.getByTestId("save-and-close-button").click();
+    await page.getByTestId("save-button").click();
     expect((await refused).status()).toBe(400);
     await expect(page.locator(".notification-content").last()).toBeVisible();
     await expect(page).toHaveURL(`${wake.url}/job/${name}`);
     await expect(editor).toContainText("tasks: [unclosed");
+    await expect(page.getByTestId("save-bar")).toContainText("Unsaved changes");
 });
 
 test("should filter jobs", async ({ page, wake }) => {
