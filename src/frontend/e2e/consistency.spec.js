@@ -30,8 +30,9 @@ test("should show the exact time under the pointer for every time ago", async ({
     await check(page.getByTestId(job).getByTestId("job-next-run"), "a job's next run");
     await page.goto("/keys");
     const key = page.getByTestId(`key-${keyName}`);
-    await check(key.getByText(/^Created/), "a key's creation");
     await check(key.getByTestId("key-expiry").locator("time"), "a key's expiry");
+    await key.getByRole("link", { name: keyName }).click();
+    await check(page.getByTestId("key-facts").getByText(/^Created/), "a key's creation");
     await page.goto(`/build/${id}`);
     await check(page.getByTestId("started-ago"), "a build");
     await page.goto("/analytics");

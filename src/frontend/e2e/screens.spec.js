@@ -162,7 +162,7 @@ const pages = [
     {
         name: "keys",
         path: "/keys",
-        // "Created just now" stays so however long the run takes
+        // The chart ends on the day of the key, however long the run takes
         prepare: (page, shots) => page.clock.setFixedTime(shots.keyCreatedAt),
         ready: (page) => page.getByTestId("key-ci-bot"),
     },

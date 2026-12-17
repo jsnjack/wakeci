@@ -27,6 +27,35 @@
             >
         </label>
 
+        <p
+            class="muted text-sm"
+            data-cy="key-facts"
+        >
+            <code>{{ key.id }}</code>
+            ·
+            <TimeAgo
+                :at="key.createdAt"
+                before="Created"
+            />
+            {{ key.createdBy ? `by ${key.createdBy}` : "with the admin password" }}
+            <template v-if="key.updatedAt">
+                ·
+                <TimeAgo
+                    :at="key.updatedAt"
+                    before="Changed"
+                />
+                {{ key.updatedBy ? `by ${key.updatedBy}` : "with the admin password" }}
+            </template>
+            ·
+            <TimeAgo
+                v-if="key.expiresAt"
+                :at="key.expiresAt"
+                :before="new Date(key.expiresAt) > new Date() ? 'Expires' : 'Expired'"
+            />
+            <template v-else>Never expires</template>
+            · {{ (key.uses || 0).toLocaleString() }} {{ key.uses === 1 ? "request" : "requests" }}
+        </p>
+
         <p data-cy="key-edit-note">Changes apply from the key's next request. To add scopes or change the expiry, create a new key.</p>
 
         <AccessPicker
@@ -48,6 +77,7 @@
 
 <script>
 import AccessPicker from "@/components/AccessPicker.vue";
+import TimeAgo from "@/components/TimeAgo.vue";
 import SaveBar from "@/components/ui/SaveBar.vue";
 import { formPage } from "@/form.js";
 import { appendGrant, escapeHtml, grantValues } from "@/store/utils";
@@ -56,7 +86,7 @@ import vuex from "vuex";
 
 // KeyEditView renames an API key, changes its jobs and removes scopes
 export default {
-    components: { AccessPicker, SaveBar },
+    components: { AccessPicker, SaveBar, TimeAgo },
     mixins: [formPage],
     props: {
         keyId: {
@@ -132,6 +162,8 @@ export default {
                     if (this.name === values.name) {
                         this.name = response.data.name;
                     }
+                    const { updatedAt, updatedBy } = response.data;
+                    this.key = { ...this.key, updatedAt, updatedBy };
                     this.markSaved({ ...values, name: response.data.name });
                     this.showName(response.data.name);
                 })

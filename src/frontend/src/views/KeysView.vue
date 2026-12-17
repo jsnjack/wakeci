@@ -31,7 +31,7 @@
                 :data-cy="'key-group-' + section.id"
             >
                 <div
-                    v-if="admin"
+                    v-if="section.person"
                     class="cluster between gap-2 section-head"
                 >
                     <div class="cluster gap-1">
@@ -45,7 +45,6 @@
                         </small>
                     </div>
                     <button
-                        v-if="section.person"
                         type="button"
                         class="btn btn-sm btn-filter"
                         data-cy="revoke-person"
@@ -55,91 +54,99 @@
                         <span>Revoke access</span>
                     </button>
                 </div>
+                <!-- The columns' names, once, on the first keys' title line -->
+                <div
+                    v-if="(section.title && !section.person) || section === firstWithKeys"
+                    class="key-head muted text-sm"
+                    :class="{ columns: section === firstWithKeys, bare: section.person || !section.title }"
+                >
+                    <h2
+                        v-if="!section.person && section.title"
+                        class="section-title"
+                    >
+                        {{ section.title }}
+                    </h2>
+                    <template v-if="section === firstWithKeys">
+                        <span class="key-can">Can do</span>
+                        <span class="key-usage">Requests, 30 days</span>
+                        <span class="key-used">Last used</span>
+                        <span class="key-expires">Expires</span>
+                    </template>
+                </div>
                 <div class="rows">
                     <div
                         v-for="key in section.keys"
                         :key="key.id"
-                        class="card-row key opens"
+                        class="card-row key-row opens"
                         :data-cy="'key-' + key.name"
                         @click="openRow($event, $router, editPath(key))"
                         @auxclick="openRow($event, $router, editPath(key))"
                     >
-                        <div class="details stack gap-1">
-                            <div class="cluster gap-2">
-                                <router-link
-                                    :to="editPath(key)"
-                                    class="row-name"
-                                    >{{ key.name }}</router-link
-                                >
-                                <span
-                                    v-for="scope in key.scopes"
-                                    :key="scope"
-                                    class="scope text-sm"
-                                    data-cy="key-scope"
-                                >
-                                    {{ scope }}
-                                </span>
-                                <!-- Logs, the audit log and build pages name a key by its ID -->
-                                <code
-                                    class="muted key-id row-text"
-                                    data-tip="Key ID, as logs name the key"
-                                    data-cy="key-id"
-                                >
-                                    {{ key.id }}
-                                </code>
-                            </div>
-                            <small class="muted">
-                                <span data-cy="key-jobs">{{ jobsSummary(key) }}</span>
-                                ·
-                                <TimeAgo
-                                    :at="key.createdAt"
-                                    before="Created"
-                                />
-                                <template v-if="key.updatedAt">
-                                    ·
-                                    <span data-cy="key-updated">
-                                        <TimeAgo
-                                            :at="key.updatedAt"
-                                            before="Changed"
-                                        />
-                                        {{ key.updatedBy ? "by " + key.updatedBy : "with the admin password" }}
-                                    </span>
-                                </template>
-                                ·
-                                <span data-cy="key-expiry">
-                                    <TimeAgo
-                                        v-if="key.expiresAt"
-                                        :at="key.expiresAt"
-                                        :before="isExpired(key) ? 'Expired' : 'Expires'"
-                                    />
-                                    <template v-else>Never expires</template>
-                                </span>
-                            </small>
-                            <small class="muted stats">
-                                <span data-cy="key-last-used">
-                                    <TimeAgo
-                                        v-if="key.lastUsedAt"
-                                        :at="key.lastUsedAt"
-                                        before="Used"
-                                    />
-                                    <template v-else>Never used</template>
-                                </span>
-                                ·
-                                <span data-cy="key-uses">{{ (key.uses || 0).toLocaleString() }} {{ key.uses === 1 ? "request" : "requests" }}</span>
-                                <KeyUsageChart
-                                    v-if="today && key.uses > 0"
-                                    :uses-by-day="key.usesByDay || []"
-                                    :today="today"
-                                    :created="key.createdAt"
-                                />
-                            </small>
+                        <div class="key-main">
+                            <router-link
+                                :to="editPath(key)"
+                                class="row-name"
+                                >{{ key.name }}</router-link
+                            >
+                            <!-- Logs, the audit log and build pages name a key by its ID -->
+                            <code
+                                class="muted key-id row-text"
+                                data-tip="Key ID, as logs name the key"
+                                data-cy="key-id"
+                            >
+                                {{ key.id }}
+                            </code>
                         </div>
-                        <span
-                            v-if="isExpired(key)"
-                            class="error-text"
+                        <div class="key-can text-sm">
+                            <span
+                                class="scopes"
+                                data-cy="key-scope"
+                                >{{ key.scopes.join(", ") }}</span
+                            >
+                            <span
+                                class="narrow muted"
+                                aria-hidden="true"
+                                >·</span
+                            >
+                            <span
+                                class="muted"
+                                :data-tip="jobsTip(key)"
+                                data-cy="key-jobs"
+                                >{{ jobsSummary(key) }}</span
+                            >
+                        </div>
+                        <div class="key-usage text-sm">
+                            <KeyUsageChart
+                                v-if="today"
+                                :uses-by-day="key.usesByDay || []"
+                                :uses="key.uses || 0"
+                                :today="today"
+                                :created="key.createdAt"
+                            />
+                        </div>
+                        <!-- Without the columns' names, on a narrow window, the
+                             facts name themselves -->
+                        <div
+                            class="key-used text-sm"
+                            :class="{ attention: isUnused(key) }"
+                            data-cy="key-last-used"
                         >
-                            Expired
-                        </span>
+                            <template v-if="key.lastUsedAt"><span class="narrow">Used </span><TimeAgo :at="key.lastUsedAt" /></template>
+                            <template v-else>Never<span class="narrow"> used</span></template>
+                        </div>
+                        <div
+                            class="key-expires text-sm"
+                            :class="{ attention: expiresSoon(key), 'error-text': expiresSoon(key), muted: !key.expiresAt }"
+                            data-cy="key-expiry"
+                        >
+                            <span
+                                v-if="isExpired(key)"
+                                :data-tip="exact(key.expiresAt)"
+                                >Expired</span
+                            >
+                            <template v-else-if="key.expiresAt"><span class="narrow">Expires </span><TimeAgo :at="key.expiresAt" /></template>
+                            <template v-else>Never<span class="narrow"> expires</span></template>
+                        </div>
                         <div class="row-actions">
                             <UiMenu
                                 :label="`More for ${key.name}`"
@@ -187,6 +194,7 @@
 </template>
 
 <script>
+import { dateTime } from "@/analytics.js";
 import { ask } from "@/ask.js";
 import KeyUsageChart from "@/components/KeyUsageChart.vue";
 import TimeAgo from "@/components/TimeAgo.vue";
@@ -197,6 +205,12 @@ import { queryState, text } from "@/queryState.js";
 import { openRow } from "@/rows.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
+
+const DAY = 86400e3;
+// When a key stands out: it expires within so many days, or nobody used it
+// for so many
+const SOON_DAYS = 14;
+const UNUSED_DAYS = 30;
 
 export default {
     components: { KeyUsageChart, SearchField, TimeAgo, UiMenu },
@@ -255,6 +269,9 @@ export default {
             return sections
                 .map((section) => (section.person.toLowerCase().includes(search) ? section : { ...section, keys: section.keys.filter(keyMatches) }))
                 .filter((section) => section.person.toLowerCase().includes(search) || section.keys.length > 0);
+        },
+        firstWithKeys() {
+            return this.sections.find((section) => section.keys.length > 0);
         },
     },
     mounted() {
@@ -331,14 +348,34 @@ export default {
                 })
                 .catch(() => {});
         },
-        jobsSummary(key) {
-            if (key.allJobs) {
+        // "test_* and 9 jobs": the tip has the others
+        jobsSummary({ allJobs, jobs, patterns }) {
+            if (allJobs) {
                 return "All jobs";
             }
-            return [...key.jobs, ...key.patterns].join(", ");
+            const some = patterns.slice(0, 2).join(", ") + (patterns.length > 2 ? ` +${patterns.length - 2}` : "");
+            return [some, jobs.length > 1 ? `${jobs.length} jobs` : jobs[0]].filter(Boolean).join(" and ");
+        },
+        jobsTip({ allJobs, jobs, patterns }) {
+            const all = [...patterns, ...jobs];
+            if (allJobs || all.length < 2) {
+                return null;
+            }
+            return all.slice(0, 20).join(", ") + (all.length > 20 ? ` and ${all.length - 20} more` : "");
+        },
+        exact(at) {
+            return dateTime(at);
         },
         isExpired(key) {
             return Boolean(key.expiresAt) && new Date(key.expiresAt) <= new Date();
+        },
+        // Soon, or already
+        expiresSoon(key) {
+            return Boolean(key.expiresAt) && new Date(key.expiresAt) - new Date() < SOON_DAYS * DAY;
+        },
+        // Nobody may need it any more
+        isUnused(key) {
+            return !key.lastUsedAt || new Date() - new Date(key.lastUsedAt) > UNUSED_DAYS * DAY;
         },
     },
 };
@@ -354,38 +391,81 @@ export default {
     margin-block-end: var(--space-2);
 }
 
-.key {
-    display: flex;
+/* Every column but the name has a fixed width, so the keys of all people line
+   up, under the headings above the first ones */
+.key-row,
+.key-head.columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12.5rem 12rem 7rem 7rem 36px;
+    grid-template-areas: "main can usage used expires actions";
     align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-3) var(--space-4);
+    column-gap: var(--space-4);
 }
 
-/* So long names and several scopes wrap instead of pushing the button off a
-   narrow screen */
-.details {
-    flex: 1 1 auto;
+.key-row {
+    min-block-size: 58px;
+    padding: 8px 12px 8px 16px;
+    line-height: 1.4;
+}
+
+.key-head {
+    padding-inline: var(--space-1) 12px;
+    margin-block-end: var(--space-2);
+}
+
+.key-head .section-title {
+    grid-area: main;
+}
+
+.key-main {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
     min-inline-size: 0;
     overflow-wrap: anywhere;
 }
 
-.scope {
-    padding: 0 var(--space-2);
-    border-radius: 6px;
-    background-color: var(--chip);
+.key-can {
+    grid-area: can;
+    display: flex;
+    flex-direction: column;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
 }
 
-.stats {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0 var(--space-2);
+.scopes {
+    flex: none;
+}
+
+.key-usage {
+    grid-area: usage;
+}
+
+.key-used {
+    grid-area: used;
+}
+
+.key-expires {
+    grid-area: expires;
+}
+
+.row-actions {
+    grid-area: actions;
+}
+
+.attention {
+    font-weight: 600;
 }
 
 /* One click selects the whole ID, to copy it */
 .key-id {
-    font-size: 0.85em;
+    font-size: 12px;
     user-select: all;
+}
+
+.narrow {
+    display: none;
 }
 
 .error-text {
@@ -404,5 +484,60 @@ export default {
     inline-size: 28px;
     block-size: 28px;
     --_c: var(--primary);
+}
+
+/* Narrow: two lines, the facts under the name and the requests */
+@media (max-width: 1100px) {
+    .key-row {
+        grid-template-columns: minmax(0, 1fr) auto auto 36px;
+        grid-template-areas:
+            "main usage usage actions"
+            "can used expires actions";
+        row-gap: 2px;
+    }
+    .key-head.columns {
+        display: block;
+    }
+    .key-head.bare,
+    .key-head > span {
+        display: none;
+    }
+    .key-main,
+    .key-can {
+        flex-flow: row wrap;
+        gap: 0 var(--space-2);
+        align-items: baseline;
+    }
+    .key-can {
+        flex-wrap: nowrap;
+    }
+    .key-usage {
+        justify-self: end;
+    }
+    .narrow {
+        display: inline;
+        white-space: pre;
+    }
+}
+
+/* Phone: the ID is on the key's page, and the expiry shows once it matters */
+@media (max-width: 600px) {
+    .key-row {
+        grid-template-columns: auto minmax(0, 1fr) 36px;
+        grid-template-areas:
+            "main main actions"
+            "can can actions"
+            "usage used used"
+            "expires expires expires";
+        column-gap: var(--space-3);
+        padding: 10px 8px 10px 14px;
+    }
+    .key-id,
+    .key-expires:not(.attention) {
+        display: none;
+    }
+    .key-usage {
+        justify-self: start;
+    }
 }
 </style>

@@ -85,10 +85,11 @@ opens, such as a task with its log, is an element around both, without
 `.card-row`, so only its own line changes colour under the pointer. Tables of
 numbers stay tables, on a `.panel`.
 
-A row with several facts, as on the jobs page, gives every column but the name
-a fixed width, so the facts line up in all groups, and names the columns once,
-on the first group's title line. Each cell holds one kind of fact. Columns as
-wide as their text start at another place in every row.
+A row with several facts, as on the jobs and API keys pages, gives every
+column but the name a fixed width, so the facts line up in all groups, and
+names the columns once, on the first group's title line. Each cell holds one
+kind of fact. Columns as wide as their text start at another place in every
+row.
 
 The header names the open page once: the highlighted link does on the pages
 the menu lists, and the title where links are only icons or in the phone's

@@ -304,9 +304,10 @@ A request with a missing, wrong or expired key, password or session gets
 401; a request for something the key or the user may not do gets 403. A
 key may send bursts of 120 requests and 10 a second after that, unless you
 change it in the settings; beyond it it gets 429 with `Retry-After`. The
-API keys page shows when each key was last used, how many requests it
-made, and its requests per day over the last 30 days, so you can see
-whether anything still uses a key before you revoke it.
+API keys page shows when each key was last used and its requests per day
+over the last 30 days, so you can see whether anything still uses a key
+before you revoke it. It marks keys that expire within 14 days and keys
+that nobody used for 30 days.
 
 The feed (`GET /api/feed`) returns 15 builds, newest first, or up to 200
 with `limit`. A script that keeps up with new builds remembers the newest

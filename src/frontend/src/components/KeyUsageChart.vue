@@ -1,6 +1,6 @@
 <template>
     <span
-        class="usage"
+        class="usage nums"
         data-cy="key-usage"
     >
         <svg
@@ -22,34 +22,42 @@
                 :key="bar.day"
                 data-cy="key-usage-bar"
             >
-                <title>{{ bar.label }}: {{ requests(bar.uses) }}</title>
+                <title>{{ bar.label }}: {{ bar.before ? "no key yet" : requests(bar.uses) }}</title>
                 <!-- The whole column shows the tooltip, also on a day without requests -->
                 <rect
                     class="hover"
-                    :x="i * step"
+                    :x="i * STEP"
                     y="0"
-                    :width="barWidth"
+                    :width="STEP"
                     :height="height"
                 />
                 <rect
                     v-if="bar.height > 0"
                     class="bar"
-                    :x="i * step"
+                    :x="i * STEP"
                     :y="height - bar.height"
-                    :width="barWidth"
+                    :width="STEP - 1"
                     :height="bar.height"
                 />
             </g>
         </svg>
-        <span data-cy="key-usage-total">{{ caption }}</span>
+        <span
+            class="count"
+            :data-tip="`${requests(uses)} since the key was created`"
+            data-cy="key-uses"
+            >{{ total.toLocaleString() }}</span
+        >
     </span>
 </template>
 
 <script>
-// KeyUsageChart shows an API key's requests per day, today last, as tiny
-// bars over a baseline; hovering a bar names its day and count. It starts on
-// the day the key was created, at most 30 days back, so a young key gets
-// fewer, wider bars instead of days it didn't exist. Days are the server's,
+const DAYS = 30;
+const STEP = 4;
+
+// KeyUsageChart shows an API key's requests on each of the last 30 days,
+// today last, as tiny bars over a baseline, and their sum; hovering a bar
+// names its day and count. Every key has the same days, so they line up in a
+// list; those before the key was created are empty. Days are the server's,
 // so the chart ends on the day the server says is today.
 export default {
     props: {
@@ -57,6 +65,11 @@ export default {
         usesByDay: {
             type: Array,
             default: () => [],
+        },
+        // All requests since the key was created
+        uses: {
+            type: Number,
+            default: 0,
         },
         // The server's date
         today: {
@@ -71,41 +84,19 @@ export default {
         },
     },
     data: function () {
-        return { maxDays: 30, maxWidth: 120, maxStep: 12, height: 18 };
+        return { width: DAYS * STEP - 1, height: 24 };
     },
     computed: {
-        // The first day to show: the key's first day, or the first one with
-        // requests should the two disagree
-        firstDay() {
-            const days = [this.created.slice(0, 10)];
-            if (this.usesByDay.length > 0) {
-                days.push(this.usesByDay[0].day);
-            }
-            return days.filter((day) => !Number.isNaN(Date.parse(day + "T00:00:00Z"))).sort()[0] || "";
-        },
-        dayCount() {
-            const days = Math.round((Date.parse(this.today + "T00:00:00Z") - Date.parse(this.firstDay + "T00:00:00Z")) / 86400000) + 1;
-            return Number.isFinite(days) ? Math.min(this.maxDays, Math.max(1, days)) : this.maxDays;
-        },
-        // 4 px per day over 30 days, up to 12 for a young key
-        step() {
-            return Math.min(this.maxStep, Math.floor(this.maxWidth / this.dayCount));
-        },
-        barWidth() {
-            return Math.max(3, this.step - 2);
-        },
-        width() {
-            return (this.dayCount - 1) * this.step + this.barWidth;
-        },
         bars() {
             const uses = new Map(this.usesByDay.map((d) => [d.day, d.uses]));
             const end = new Date(this.today + "T00:00:00Z");
             const days = [];
-            for (let ago = this.dayCount - 1; ago >= 0; ago--) {
+            for (let ago = DAYS - 1; ago >= 0; ago--) {
                 const date = new Date(end);
                 date.setUTCDate(end.getUTCDate() - ago);
                 const day = date.toISOString().slice(0, 10);
-                days.push({ day, uses: uses.get(day) || 0, label: this.dayLabel(day) });
+                const count = uses.get(day) || 0;
+                days.push({ day, uses: count, label: this.dayLabel(day), before: count === 0 && day < this.created.slice(0, 10) });
             }
             const max = Math.max(1, ...days.map((d) => d.uses));
             // 3 px at least, so a quiet day stands out from the 1 px baseline
@@ -114,25 +105,16 @@ export default {
         total() {
             return this.bars.reduce((sum, bar) => sum + bar.uses, 0);
         },
-        // What the bars cover. A key younger than 30 days names its first day
-        // rather than a total, which would only repeat the count of all its
-        // requests next to the chart.
-        period() {
-            if (this.dayCount >= this.maxDays) {
-                return `in the last ${this.maxDays} days`;
-            }
-            return this.dayCount === 1 ? "today" : `since ${this.dayLabel(this.firstDay)}`;
-        },
-        caption() {
-            return this.dayCount >= this.maxDays ? `${this.total.toLocaleString()} in ${this.maxDays} days` : this.period;
-        },
         summary() {
             if (this.total === 0) {
-                return `No requests ${this.period}`;
+                return `No requests in the last ${DAYS} days`;
             }
             const busiest = this.bars.reduce((a, b) => (b.uses > a.uses ? b : a));
-            return `${this.requests(this.total)} ${this.period}, most on ${busiest.label} (${busiest.uses})`;
+            return `${this.requests(this.total)} in the last ${DAYS} days, most on ${busiest.label} (${busiest.uses})`;
         },
+    },
+    created() {
+        this.STEP = STEP;
     },
     methods: {
         requests(n) {
@@ -149,8 +131,13 @@ export default {
 .usage {
     display: inline-flex;
     align-items: flex-end;
-    gap: 0.5rem;
-    vertical-align: bottom;
+    gap: var(--space-2);
+    line-height: 1.2;
+}
+/* Right-aligned, so the numbers of a list compare at a glance */
+.count {
+    min-inline-size: 3.5rem;
+    text-align: end;
 }
 .baseline {
     stroke: var(--outline-variant);
