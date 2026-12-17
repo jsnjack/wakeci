@@ -302,6 +302,8 @@ func TestTaskLogRoute(t *testing.T) {
 		{"/api/build/7/log/1?grep=line+29&tail=1", http.StatusOK, "299: line 299"},
 		{"/api/build/7/log/0", http.StatusOK, "line 1\nline 2\nline 3\n"},
 		{"/api/build/7/log/1?ansi=1", http.StatusOK, "\x1b[31mFAILED\x1b[0m test_login"},
+		{"/api/build/7/log/1?ansi=1&tail=1", http.StatusOK, "\x1b[31mFAILED\x1b[0m test_login"},
+		{"/api/build/7/log/0?ansi=1&tail=2", http.StatusOK, "line 2\nline 3"},
 		{"/api/build/7/log/0?ansi=1", http.StatusOK, "line 1\nline 2\nline 3\n"},
 		{"/api/build/7/log/1?ansi=1&grep=failed", http.StatusOK, "300: FAILED test_login"},
 		{"/api/build/7/log/1?grep=FAILED&case=1", http.StatusOK, "300: FAILED test_login"},

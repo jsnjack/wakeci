@@ -179,7 +179,7 @@ func HandleBuildSummary(w http.ResponseWriter, r *http.Request) {
 // @Param        tail     query   integer   false  "Only the last lines, 1 to 10000"
 // @Param        grep     query   string    false  "Only lines whose text contains this, ignoring case and the time each line starts with"
 // @Param        case     query   boolean   false  "With grep: match case, which grep otherwise ignores"
-// @Param        ansi     query   boolean   false  "The whole log with the colour codes and hyperlinks of the task's output (ESC sequences), line for line, if it printed any; else the plain log. Not with tail or grep"
+// @Param        ansi     query   boolean   false  "The whole log, or with tail its end, with the colour codes and hyperlinks of the task's output (ESC sequences), line for line, if it printed any; else the plain log. Not with grep"
 // @Success      200      {string}   string
 // @Header       200      {integer}  X-First-Line  "With tail: the number of the first line sent, counting from 1"
 // @Failure      400      {string}   string
@@ -233,13 +233,21 @@ func HandleTaskLog(w http.ResponseWriter, r *http.Request) {
 		writePlainText(w, logger, http.StatusNotFound, fmt.Sprintf("task %d of build %d wrote no log", task, id))
 		return
 	}
+	wantsANSI := query.Get("ansi") == "1" || query.Get("ansi") == "true"
 	var text string
 	switch {
 	case grep != "":
 		text, err = grepLines(path, grep, tail, query.Get("case") == "1" || query.Get("case") == "true")
 	case tail > 0:
 		var first int
-		text, first, err = tailLines(path, tail, true)
+		err = os.ErrNotExist
+		if wantsANSI {
+			// The same lines as the plain log, so the same numbers
+			text, first, err = tailLines(wakespaceDir(id)+taskANSILogName(task), tail, true)
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			text, first, err = tailLines(path, tail, true)
+		}
 		if err == nil && first > 0 {
 			// The viewer numbers the lines from it, as the live log does
 			w.Header().Set("X-First-Line", strconv.Itoa(first))
@@ -248,7 +256,7 @@ func HandleTaskLog(w http.ResponseWriter, r *http.Request) {
 		// Opened once and served open: a colour log that a failed write
 		// removes meanwhile (dropANSILocked) can't turn the answer into 404
 		var file *os.File
-		if query.Get("ansi") == "1" || query.Get("ansi") == "true" {
+		if wantsANSI {
 			if f, err := os.Open(wakespaceDir(id) + taskANSILogName(task)); err == nil {
 				file = f
 			}

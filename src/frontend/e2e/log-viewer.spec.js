@@ -136,8 +136,9 @@ test("should leave out an unfinished last line of a log", async ({ page, wake })
         (url) => url.pathname === `/api/build/${id}/log/0`,
         (route) => route.fulfill({ body: "line 1\nline 2\nline 3 unfini", headers: { "Content-Type": "text/plain" } }),
     );
-    await wake.openBuild(id);
-    await openLog(page);
+    // A line in the address opens the whole log; the server leaves the
+    // unfinished line out of a log's end itself
+    await page.goto(`/build/${id}#t0-L1`);
     const log = page.getByTestId("task-log");
     await expect(log.locator(".cm-line")).toHaveText(["line 1", "line 2"]);
 });
@@ -294,52 +295,117 @@ tasks:
     await expect(page.locator("h1.title")).toBeInViewport();
 });
 
-// The box gets lower than its usual height here, which moves the end of a
-// long log whose lines wrap
-test("should open a long failed log at its end in a low window", async ({ page, wake }) => {
+test("should show a long log's end first, and the rest in the page when asked", async ({ page, wake }) => {
     const name = await wake.createJob(`
+color: true
 tasks:
   - name: Long
-    run: for i in $(seq 1 3000); do echo "PASS tests/suite_$i.py::test_case_$i ($i ms)"; done; printf 'abcdefghij%.0s' $(seq 1 60); echo; echo "the last li""ne"; exit 1
+    run: for i in $(seq 1 3000); do echo "PASS tests/suite_$i.py::test_case_$i ($i ms)"; done; printf '\\033[31mthe last li''ne\\033[0m\\n'; exit 1
 `);
     const id = await wake.runJob(name);
     await wake.waitForBuild(id, "failed");
+    const reads = [];
+    page.on("request", (request) => request.url().includes(`/api/build/${id}/log/`) && reads.push(new URL(request.url()).search));
     await page.setViewportSize({ width: 1366, height: 640 });
     await page.goto(`/build/${id}`);
     const log = page.getByTestId("task-log").first();
-    await expect(log.getByText("the last line")).toBeInViewport();
-    expect((await log.boundingBox()).height).toBeLessThan(400);
+    const lastLine = log.locator(".ansi-fg-1", { hasText: "the last line" });
+    await expect(lastLine).toBeInViewport();
+    expect(await log.locator(".cm-line").count()).toBeLessThanOrEqual(20);
+    // Only the end was read
+    expect(reads).toEqual(["?ansi=1&tail=100"]);
+
+    // The lines in view stay where they are, with the rest above them
+    const before = (await lastLine.boundingBox()).y;
+    await page.getByTestId("log-show-all").click();
+    await expect(page.getByTestId("log-show-end")).toBeInViewport();
+    await expect.poll(async () => Math.abs((await lastLine.boundingBox()).y - before)).toBeLessThan(3);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(30000);
+    // Not 3000 lines of elements: only those in view are drawn
+    expect(await log.locator(".cm-line").count()).toBeLessThan(200);
+
+    // The bar stays in view, and folds the log again from the middle of it
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, -20000);
+    await expect(lastLine).toHaveCount(0);
+    await page.getByTestId("log-show-end").click();
+    await expect(lastLine).toBeInViewport();
+    expect(await log.locator(".cm-line").count()).toBeLessThanOrEqual(20);
 });
 
-test("should follow a running log until the switch is turned off", async ({ page, wake }) => {
+test("should search the whole of a log that shows its end", async ({ page, wake }) => {
+    const name = await wake.createJob(`
+tasks:
+  - name: Long
+    run: for i in $(seq 1 500); do echo "line $i"; done; exit 1
+`);
+    const id = await wake.runJob(name);
+    await wake.waitForBuild(id, "failed");
+    await page.goto(`/build/${id}`);
+    await page.getByTestId("log-search-open").click();
+    await page.getByTestId("log-search").fill("line 77");
+    await expect(page.getByTestId("log-search-count")).toHaveText("1 of 1");
+    await page.getByTestId("log-search").press("Enter");
+    await expect(page.getByTestId("task-log").locator(".log-hit-current")).toBeInViewport();
+});
+
+// A box that scrolled inside the page took the wheel at its ends, so the
+// page seemed stuck
+for (const path of ["/build/ID", "/?build=ID"]) {
+    test(`should move the page with every turn of the wheel over a log, at ${path}`, async ({ page, wake }) => {
+        const name = await wake.createJob(`
+tasks:
+  - name: Long
+    run: for i in $(seq 1 1000); do echo "line $i"; done; exit 1
+`);
+        const id = await wake.runJob(name);
+        await wake.waitForBuild(id, "failed");
+        await page.setViewportSize({ width: 1600, height: 530 });
+        await page.goto(path.replace("ID", id));
+        await page.getByTestId("log-show-all").click();
+        await expect(page.getByTestId("log-show-end")).toBeInViewport();
+        const scrollY = () => page.evaluate(() => window.scrollY);
+        const box = await page.getByTestId("task-log").first().boundingBox();
+        await page.mouse.move(box.x + box.width / 2, 300);
+        // To the log's end and over it, then up into the log again
+        for (const step of [200, 200, 200, -200, -200, -200, -200, -200]) {
+            const before = await scrollY();
+            const max = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+            await page.mouse.wheel(0, step);
+            if (step < 0 || before < max - 1) {
+                await expect.poll(scrollY).not.toBe(before);
+            }
+        }
+        // Nothing else scrolls up or down
+        const boxes = await page.evaluate(() =>
+            [...document.querySelectorAll("main *, .app-main *")]
+                .filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1)
+                .map((el) => el.className),
+        );
+        expect(boxes).toEqual([]);
+    });
+}
+
+test("should keep a running log's newest lines in place", async ({ page, wake }) => {
     const more = await wake.gate();
     const end = await wake.gate();
     const name = await wake.createJob(`
 tasks:
   - name: Talk
-    run: for i in $(seq 1 200); do echo "line $i"; done; ${more.command}; for i in $(seq 1 5); do echo "more $i"; done; ${end.command}
+    run: for i in $(seq 1 200); do echo "line $i"; done; ${more.command}; for i in $(seq 1 50); do echo "more $i"; done; ${end.command}
 `);
     const id = await wake.runJob(name);
     await wake.waitForBuild(id, "running");
     await wake.livePage(`/build/${id}`);
     const log = page.getByTestId("task-log");
-    const follow = page.getByTestId("log-follow");
     await expect(log).toContainText("line 200");
-    await expect(follow).toBeChecked();
-
-    await follow.uncheck();
+    await expect(log).not.toContainText("line 100");
+    const height = (await log.boundingBox()).height;
     await more.release();
-    await expect(page.getByTestId("log-new-lines")).toContainText("5 new lines");
-    await follow.check();
-    await expect(page.getByTestId("log-new-lines")).toHaveCount(0);
-    await expect(log).toContainText("more 5");
-    // The switch moves with the user's own scrolling too
-    await log.hover();
-    await page.mouse.wheel(0, -400);
-    await expect(follow).not.toBeChecked();
-
-    // Nothing to follow once the task ended
+    await expect(log).toContainText("more 50");
+    await expect(log).not.toContainText("line 200");
+    expect(Math.abs((await log.boundingBox()).height - height)).toBeLessThan(25);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await end.release();
     await wake.waitForBuild(id);
-    await expect(follow).toHaveCount(0);
 });

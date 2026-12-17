@@ -65,6 +65,21 @@ The header names the open page once: the highlighted link does where links
 have names, and the title where they are only icons or in the phone's menu,
 and on pages without a link, such as a build.
 
+## Only the page scrolls
+
+Nothing inside a page scrolls up and down on its own. A box that does takes the
+wheel when the pointer is over it and stops at its ends, so the page seems
+stuck. Long content is shortened, with a button for the rest, and then is as
+long as it needs to be in the page, with its bar stuck under the header
+(`LogViewer.vue`, [logs.md](logs.md)). The exceptions lie over the page: menus,
+dialogs and the lists of suggestions. The list of jobs in the API key form is
+the one left inside a page.
+
+From 1440 px a click in the feed opens the build beside it. The page scrolls
+the build, and the list stays in the window with as many builds as fit
+(`fitList` in `FeedView.vue`), "Newer" and "Older" for the others, and the arrow
+keys to go through them.
+
 ## A build in the feed
 
 A row answers three questions, in this order: which job, what it built, and

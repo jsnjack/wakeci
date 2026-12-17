@@ -39,8 +39,8 @@ client's queue of 1,024 and disconnect it.
 ## The log route
 
 `GET /api/build/{id}/log/{task}` returns the whole log (Range works), the
-colour log with `ansi=1` if there is one, the last lines with `tail`, or
-the lines that contain a text with `grep`, ignoring case unless `case=1`
+colour log with `ansi=1` if there is one, the last lines of either with
+`tail`, or the lines that contain a text with `grep`, ignoring case unless `case=1`
 and the time each line starts with, at most 1,000.
 
 ## The viewer
@@ -59,13 +59,23 @@ HTML.
 
 It subscribes before it reads the log, then appends the lines that arrive,
 once a frame: those it already has are dropped by their numbers, and a gap,
-such as after a reconnect, reads the log again. It follows the end while
-the user is there; scrolling up stops that and collects new lines behind a
-pill. The bar's Follow switch shows whether it does, and turns it on or off. A
-failed task's log opens at its end, in a box low enough that the end is in the
-window. A log over 50 MB opens with its last 10,000 lines (`tail`, without
-colours or line numbers), and a running task's log that grows past 50 MB
-drops its oldest lines and says so.
+such as after a reconnect, reads the log again.
+
+Only the page scrolls. The log has no height of its own, as a box that
+scrolls inside the page takes the wheel at its ends and the page seems stuck.
+So a log opens with its end, as many of its last lines as fit in 20 rows (a
+failed task's in fewer, down to 10, so its last line is in the window),
+read with `tail=100`: opening one costs the same for 1 MB and 50 MB. "Show the
+N lines above" reads the rest (as do the search and an address with a line)
+and puts it above them without moving them, and the bar then stays under the
+page's header, with a button that folds the log again and frees its memory.
+CodeMirror draws only the lines in the window here too. A running task's end
+keeps its height while its lines change; in the whole log, the bar's Follow
+switch scrolls the page with the newest line until the user scrolls up, and
+new lines are counted in a pill.
+
+A log over 50 MB opens, whole, with its last 10,000 lines or 256 KB, and a
+running task's log that grows past 50 MB drops its oldest lines and says so.
 
 The search box (Ctrl+F or `/`, since the browser can't find lines that
 aren't drawn) has `grep`'s rules: text, not a regex, ignoring case unless

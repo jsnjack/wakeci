@@ -1,13 +1,22 @@
 <template>
     <div
+        ref="root"
         class="log-view stack gap-0"
-        :class="{ failed }"
-        :style="{ '--log-height': tall ? '80vh' : fitHeight || height }"
+        :class="{ failed, all }"
         data-cy="log-viewer"
         @keydown="onKeyDown"
     >
-        <div class="log-bar cluster gap-1">
+        <div
+            ref="bar"
+            class="log-bar cluster gap-1"
+        >
             <slot name="title" />
+            <!-- The task's own row is out of sight above -->
+            <b
+                v-if="isStuck && !$slots.title"
+                class="log-name text-sm ellipsis"
+                >{{ task.name }}</b
+            >
             <span
                 v-if="$slots.title && !searchOpen"
                 class="grow"
@@ -87,14 +96,14 @@
                 class="grow"
             ></span>
             <span
-                v-if="dropped"
+                v-if="all && dropped"
                 class="muted text-sm"
                 >The first {{ dropped.toLocaleString("en-US") }} lines aren't shown</span
             >
             <label
-                v-if="running"
+                v-if="all && running"
                 class="cluster nowrap text-sm log-toggle"
-                data-tip="Keep the newest lines in view"
+                data-tip="Scroll the page with the newest lines"
             >
                 Follow
                 <input
@@ -117,13 +126,15 @@
                 <i class="icon small">wrap_text</i>
             </button>
             <button
+                v-if="canFold"
                 type="button"
                 class="btn btn-ghost btn-icon btn-sm"
-                :aria-label="tall ? 'Smaller' : 'Taller'"
-                :data-tip="tall ? 'Smaller' : 'Taller'"
-                @click="tall = !tall"
+                aria-label="Show only the end"
+                data-tip="Show only the end"
+                data-cy="log-show-end"
+                @click="showEnd"
             >
-                <i class="icon small">{{ tall ? "unfold_less" : "unfold_more" }}</i>
+                <i class="icon small">unfold_less</i>
             </button>
             <button
                 v-if="marked"
@@ -142,7 +153,7 @@
                 aria-label="Reload the log"
                 data-tip="Reload"
                 data-cy="reload"
-                @click="load"
+                @click="load()"
             >
                 <i class="icon small">sync</i>
             </button>
@@ -157,10 +168,21 @@
                 <i class="icon small">open_in_new</i>
             </a>
         </div>
+        <button
+            v-if="!all && dropped"
+            type="button"
+            class="log-more text-sm"
+            data-cy="log-show-all"
+            @click="showAll()"
+        >
+            <i class="icon small">unfold_more</i>
+            {{ isHuge ? "Show more of the lines above" : `Show the ${dropped.toLocaleString("en-US")} ${dropped === 1 ? "line" : "lines"} above` }}
+        </button>
         <div
             ref="editor"
             class="log-editor"
             :class="{ loading }"
+            :style="!all && dropped && running ? { '--log-min': `${endRows * ROW_HEIGHT + 12}px` } : null"
             data-cy="task-log"
         ></div>
         <button
@@ -168,7 +190,7 @@
             type="button"
             class="btn btn-primary btn-sm log-pill"
             data-cy="log-new-lines"
-            @click="scrollToEnd"
+            @click="setFollowing(true)"
         >
             <i class="icon small">arrow_downward</i>
             {{ newLines.toLocaleString("en-US") }} new {{ newLines === 1 ? "line" : "lines"
@@ -191,6 +213,14 @@ import vuex from "vuex";
 // task's log that grows past it drops its oldest lines
 const MAX_LOG_BYTES = 50 * 1024 * 1024;
 const TAIL_LINES = 10000;
+
+// A log opens with its end: as many of its last lines as fit in END_ROWS
+// rows, of the END_LINES it reads for them. A log with only a few lines more
+// than that shows them all
+const END_ROWS = 20;
+const END_LINES = 100;
+const FEW_MORE = 10;
+const ROW_HEIGHT = 19.5;
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"'`\\]+/g;
 
@@ -298,8 +328,10 @@ const linkMark = (href) => Decoration.mark({ tagName: "a", class: "log-link", at
 
 // LogViewer shows a task's log: its colours, links and line numbers, a
 // search, and, while the task runs, the lines that arrive, numbered by the
-// server so none is shown twice or missed (L2). Only the lines in view are
-// drawn, so it stays quick at 10 MB and more (docs/logs.md).
+// server so none is shown twice or missed (L2). It has no height of its own,
+// so only the page scrolls: a long log shows its last lines and reads the
+// rest when asked. Only the lines in view are drawn, so it stays quick at
+// 10 MB and more (docs/logs.md).
 export default {
     props: {
         buildId: {
@@ -310,17 +342,8 @@ export default {
             type: Object,
             required: true,
         },
-        // The box's height, which shorter logs don't fill
-        height: {
-            type: String,
-            default: "420px",
-        },
-        // Opens at the log's end, as for a failed task
-        openAtEnd: {
-            type: Boolean,
-            default: false,
-        },
-        // The log of what failed, on a card of its own colour
+        // The log of what failed, on a card of its own colour. It shows no
+        // more lines than leave its end in the window
         failed: {
             type: Boolean,
             default: false,
@@ -342,19 +365,24 @@ export default {
             matchCount: 0,
             countText: "",
             wrap: true,
-            tall: false,
+            // Whether the whole log shows, or only its end
+            all: false,
+            endRows: END_ROWS,
+            // Whether the bar is stuck to the top of the window
+            isStuck: false,
             newLines: 0,
             newMatches: 0,
-            // Lines dropped from the start: a long log's tail, or a running
-            // task's log past MAX_LOG_BYTES
+            // Lines before the first one here: those above a log's end, above
+            // a huge log's tail, or dropped from a running task's log past
+            // MAX_LOG_BYTES
             dropped: 0,
             marked: null,
-            // Whether the newest line stays in view. It stops when the user
-            // scrolls up and starts again at the end; the page's own scrolls
-            // don't count (onScroll)
+            // Lines here, the last of which is the log's newest
+            lineCount: 0,
+            // Whether the page scrolls with a running task's newest line, in
+            // the whole log. Only the user starts it, with the switch or the
+            // pill, and scrolling away stops it
             following: false,
-            // The height that keeps the log's end in the window (fitWindow)
-            fitHeight: "",
         };
     },
     computed: {
@@ -364,6 +392,12 @@ export default {
         },
         running() {
             return this.task.status === "running";
+        },
+        isHuge() {
+            return (this.task.logSize || 0) > MAX_LOG_BYTES;
+        },
+        canFold() {
+            return this.all && !this.loading && this.dropped + this.lineCount > END_ROWS + FEW_MORE;
         },
     },
     watch: {
@@ -383,8 +417,14 @@ export default {
             this.view.dispatch({ effects: redraw.of(null) });
         },
         mark(value) {
-            this.showMark(value);
+            // Not for the line the user just clicked, which is in view
+            if (value?.from !== this.marked?.from || value?.to !== this.marked?.to) {
+                this.showMark(value);
+            }
         },
+    },
+    created() {
+        this.ROW_HEIGHT = ROW_HEIGHT;
     },
     mounted() {
         // Not reactive: CodeMirror keeps its own state
@@ -398,17 +438,20 @@ export default {
             parent: this.$refs.editor,
             state: this.newState(""),
         });
-        this.following = this.openAtEnd || this.running;
-        this.userScrolledDownAt = 0;
-        const scroller = this.view.scrollDOM;
-        scroller.addEventListener("wheel", this.onUserScroll, { passive: true });
-        scroller.addEventListener("touchmove", this.onUserScroll, { passive: true });
-        scroller.addEventListener("keydown", this.onUserScroll);
-        scroller.addEventListener("scroll", this.onScroll, { passive: true });
+        window.addEventListener("scroll", this.onScroll, { passive: true });
+        for (const type of ["wheel", "touchmove", "keydown"]) {
+            window.addEventListener(type, this.onUserScroll, { passive: true });
+        }
         this.emitter.on(this.messageType(), this.onMessage);
-        this.load();
+        // A marked line is rarely among the last ones
+        this.all = this.mark !== null;
+        this.load(() => this.showMark(this.mark));
     },
     unmounted() {
+        window.removeEventListener("scroll", this.onScroll);
+        for (const type of ["wheel", "touchmove", "keydown"]) {
+            window.removeEventListener(type, this.onUserScroll);
+        }
         this.emitter.off(this.messageType(), this.onMessage);
         cancelAnimationFrame(this.frame);
         clearTimeout(this.searchTimer);
@@ -446,6 +489,8 @@ export default {
                             },
                         },
                     }),
+                    // The page's header and the bar cover the window's top
+                    EditorView.scrollMargins.of(() => ({ top: 116, bottom: 12 })),
                     this.wrapping.of(this.wrap ? EditorView.lineWrapping : []),
                     decorations,
                     gapsField,
@@ -465,7 +510,7 @@ export default {
                     EditorView.theme({
                         "&": { backgroundColor: "var(--log-bg)", color: "var(--log-fg)", fontSize: "13px" },
                         "&.cm-focused": { outline: "none" },
-                        ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5", maxHeight: "var(--log-height, 420px)" },
+                        ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
                         ".cm-gutters": { backgroundColor: "var(--log-bg)", color: "var(--log-muted)", border: "none" },
                         ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 12px", cursor: "pointer", userSelect: "none" },
                         ".cm-lineNumbers .cm-gutterElement:hover": { color: "var(--primary)", textDecoration: "underline" },
@@ -538,21 +583,24 @@ export default {
             }
             return builder.finish();
         },
-        // load reads the log: whole, or its last lines when it is long, then
-        // the lines that arrived meanwhile
-        load() {
+        // load reads the log's end, or all of it, or a huge one's last lines,
+        // then takes the lines that arrived meanwhile. then runs once the
+        // lines are in place
+        load(then = null) {
             this.loading = true;
+            this.afterLoad = then;
             this.pending = [];
             // The log read has them; appended after it, they'd show twice
             cancelAnimationFrame(this.frame);
             this.queued = [];
-            const size = this.task.logSize || 0;
-            const tail = size > MAX_LOG_BYTES;
-            const url = `/api/build/${this.buildId}/log/${this.task.id}?${tail ? `tail=${TAIL_LINES}` : "ansi=1"}`;
+            const tail = !this.all ? END_LINES : this.isHuge ? TAIL_LINES : 0;
+            const url = `/api/build/${this.buildId}/log/${this.task.id}?ansi=1${tail ? `&tail=${tail}` : ""}`;
+            // The user may ask for the rest before the end is here
+            const request = (this.request = {});
             axios
                 .get(url, { responseType: "text", transformResponse: (data) => data })
-                .then((response) => this.setLog(response.data, tail, Number(response.headers["x-first-line"]) || 0))
-                .catch(() => this.setLog("", false));
+                .then((response) => request === this.request && this.setLog(response.data, tail > 0, Number(response.headers["x-first-line"]) || 0))
+                .catch(() => request === this.request && this.setLog("", false));
         },
         // first is the number of a tail's first line in the log (X-First-Line)
         setLog(text, tail, first = 0) {
@@ -570,7 +618,7 @@ export default {
             // matches of the search of all tasks and the streamed lines'
             // check stay right; one that doesn't say takes streamed lines
             // without the check
-            this.tail = tail && !first;
+            this.tail = tail && !first && text !== "";
             this.dropped = first > 0 ? first - 1 : 0;
             // Read again because live lines skipped some (gapID): if the
             // file still doesn't have them, as when the disk is full, reading
@@ -582,6 +630,10 @@ export default {
             this.lineCount = lines.length;
             // Without the last line break, which would show an empty line
             this.view.setState(this.newState(visible.join("\n")));
+            if (!this.all) {
+                this.fitEnd();
+                this.keepEnd();
+            }
             this.loading = false;
             this.newLines = 0;
             this.newMatches = 0;
@@ -589,17 +641,12 @@ export default {
             const pending = this.pending;
             this.pending = [];
             pending.forEach((msg) => this.onMessage(msg));
+            const then = this.afterLoad;
+            this.afterLoad = null;
             this.$nextTick(() => {
-                if (this.mark) {
-                    this.following = false;
-                    this.showMark(this.mark);
-                } else if (this.following) {
-                    if (this.openAtEnd) {
-                        this.fitWindow();
-                    }
-                    // Once the box has its height: a long log's end moves
-                    // with it
-                    this.$nextTick(() => this.following && this.scrollToEnd());
+                then?.();
+                if (this.following) {
+                    this.scrollToEnd();
                 }
             });
         },
@@ -644,13 +691,17 @@ export default {
             cancelAnimationFrame(this.frame);
             this.frame = requestAnimationFrame(this.appendQueued);
         },
-        // appendQueued adds the lines that arrived, once a frame, and follows
-        // the end only while it is in view
+        // appendQueued adds the lines that arrived, once a frame. The end of a
+        // log gives up as many of its first lines, so it doesn't grow
         appendQueued() {
             const lines = this.queued || [];
             this.queued = [];
             if (lines.length === 0) {
                 return;
+            }
+            if (this.following && this.belowWindow() > 40) {
+                // The user scrolled away from the end
+                this.following = false;
             }
             const first = this.lineCount + 1;
             const visible = lines.map((line, i) => this.parse(line, first + i));
@@ -665,43 +716,122 @@ export default {
                 this.showCount();
                 this.updateGaps();
             }
+            if (!this.all) {
+                this.keepEnd();
+                return;
+            }
             this.dropOldLines();
             if (this.following) {
                 this.scrollToEnd();
-            } else {
+            } else if (this.belowWindow() > 0) {
                 this.newLines += lines.length;
                 this.newMatches += added;
             }
         },
-        // onUserScroll: scrolling up means reading, so following stops at once.
-        // Only a scroll down by the user can start it again (onScroll): a
-        // scroll to the end the viewer asked for before can land after it.
-        onUserScroll(event) {
-            const up = event.type === "wheel" ? event.deltaY < 0 : event.type === "touchmove" || ["ArrowUp", "PageUp", "Home"].includes(event.key);
-            const down = event.type === "wheel" ? event.deltaY > 0 : ["ArrowDown", "PageDown", "End", " "].includes(event.key);
-            if (up) {
-                this.following = false;
-                this.userScrolledDownAt = 0;
-            } else if (down) {
-                this.userScrolledDownAt = performance.now();
-            }
+        // belowWindow is how far the log's end is below the window's
+        belowWindow() {
+            return this.$refs.editor.getBoundingClientRect().bottom + 12 - window.innerHeight;
         },
-        // The Follow switch, which also moves with the user's scrolls
+        // The Follow switch, and the pill with the number of new lines
         setFollowing(on) {
+            this.following = on;
             if (on) {
                 this.scrollToEnd();
-            } else {
-                this.following = false;
-                this.userScrolledDownAt = 0;
             }
         },
-        // onScroll: a user who scrolls back down to the end follows it again
+        // onUserScroll: scrolling up means reading, so following stops before
+        // the page has moved: the browser moves it over some frames, and a
+        // line that arrives meanwhile would take it back to the end
+        onUserScroll(event) {
+            if (
+                this.following &&
+                (event.type === "wheel" ? event.deltaY < 0 : event.type === "touchmove" || ["ArrowUp", "PageUp", "Home"].includes(event.key))
+            ) {
+                this.following = false;
+            }
+        },
         onScroll() {
-            if (!this.following && performance.now() - this.userScrolledDownAt < 1000 && this.isAtEnd()) {
-                this.following = true;
+            if (!this.all) {
+                return;
+            }
+            this.isStuck = this.$refs.root.getBoundingClientRect().top < this.stickyTop() - 8;
+            if (this.newLines && this.belowWindow() <= 0) {
                 this.newLines = 0;
                 this.newMatches = 0;
             }
+        },
+        // stickyTop is where the bar sticks, under what else sticks there
+        stickyTop() {
+            return parseFloat(getComputedStyle(this.$refs.bar).insetBlockStart) || 0;
+        },
+        // fitEnd sets how many rows a log's end may take. A failed task's
+        // leaves its last line in the window, as it says why the task failed
+        fitEnd() {
+            this.endRows = END_ROWS;
+            if (this.failed) {
+                const room = window.innerHeight - (this.$refs.editor.getBoundingClientRect().top + window.scrollY) - 50;
+                this.endRows = Math.max(10, Math.min(END_ROWS, Math.floor(room / ROW_HEIGHT)));
+            }
+        },
+        // keepEnd drops all but the last lines that fit in endRows rows
+        keepEnd() {
+            const { doc } = this.view.state;
+            const width = this.view.contentDOM.clientWidth / this.view.defaultCharacterWidth - 11;
+            const perRow = this.wrap && width > 10 ? width : Infinity;
+            let rows = 0;
+            let keep = 0;
+            while (keep < doc.lines) {
+                rows += Math.max(1, Math.ceil(doc.line(doc.lines - keep).length / perRow));
+                if (rows > this.endRows && keep > 0) {
+                    break;
+                }
+                keep++;
+            }
+            const extra = doc.lines - keep;
+            if (this.dropped + extra > FEW_MORE) {
+                this.dropFirst(extra);
+            }
+        },
+        // showAll reads the rest of the log and shows it in the page, above
+        // the lines that show already: those stay where they are, unless
+        // then goes to another line
+        showAll(then = null) {
+            const end = this.$refs.editor.getBoundingClientRect().bottom;
+            this.all = true;
+            this.load(then || (() => this.holdEnd(end)));
+        },
+        // holdEnd scrolls the page so the log's end is at y in the window.
+        // Again while CodeMirror measures the lines it draws there, whose
+        // heights it only guessed before
+        holdEnd(y, times = 6) {
+            const { following } = this;
+            window.scrollBy(0, this.$refs.editor.getBoundingClientRect().bottom - y);
+            this.view.requestMeasure({
+                read: () => this.$refs.editor?.getBoundingClientRect().bottom - y,
+                write: (off) => {
+                    if (Math.abs(off) > 1 && times > 0 && following === this.following) {
+                        this.holdEnd(y, times - 1);
+                    }
+                },
+            });
+        },
+        // showEnd folds the log to its end, which frees the rest, and brings
+        // it back into the window if it was above
+        showEnd() {
+            this.all = false;
+            this.following = false;
+            this.isStuck = false;
+            this.newLines = 0;
+            this.newMatches = 0;
+            this.closeSearch();
+            this.fitEnd();
+            this.load(() => {
+                const { top } = this.$refs.root.getBoundingClientRect();
+                const bar = this.stickyTop() + 8;
+                if (top < bar) {
+                    window.scrollBy(0, top - bar);
+                }
+            });
         },
         // dropOldLines keeps a running task's log under MAX_LOG_BYTES
         dropOldLines() {
@@ -709,46 +839,30 @@ export default {
             if (doc.length <= MAX_LOG_BYTES) {
                 return;
             }
-            const cut = doc.lineAt(Math.floor(doc.length / 5));
-            const removed = cut.number;
-            this.view.dispatch({ changes: { from: 0, to: Math.min(doc.length, cut.to + 1) } });
+            this.dropFirst(doc.lineAt(Math.floor(doc.length / 5)).number);
+            this.search();
+        },
+        // dropFirst removes the first lines, and their colours
+        dropFirst(count) {
+            if (count <= 0) {
+                return;
+            }
+            const { doc } = this.view.state;
             const spans = new Map();
             for (const [line, value] of this.spans) {
-                if (line > removed) {
-                    spans.set(line - removed, value);
+                if (line > count) {
+                    spans.set(line - count, value);
                 }
             }
             this.spans = spans;
-            this.dropped += removed;
-            this.lineCount -= removed;
-            this.search();
-        },
-        isAtEnd() {
-            const scroller = this.view.scrollDOM;
-            return scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8;
-        },
-        // fitWindow makes the box lower where its end would be under the
-        // window's, as on a phone: the last lines say why a task failed, and
-        // the page itself doesn't scroll to them
-        fitWindow() {
-            const room = Math.floor(window.innerHeight - this.$refs.editor.getBoundingClientRect().top - 12);
-            this.fitHeight = `min(${this.height}, max(240px, ${room}px))`;
+            this.dropped += count;
+            this.lineCount -= count;
+            this.view.dispatch({ changes: { from: 0, to: Math.min(doc.length, doc.line(count).to + 1) } });
         },
         scrollToEnd() {
-            this.following = true;
             this.newLines = 0;
             this.newMatches = 0;
-            // Only the viewer scrolls: scrollIntoView would also move the
-            // page, e.g. a phone's down to the end of a failed log, hiding
-            // the build's title. Again once CodeMirror has measured the lines
-            const scroller = this.view.scrollDOM;
-            scroller.scrollTop = scroller.scrollHeight;
-            this.view.requestMeasure({
-                read: () => scroller.scrollHeight,
-                write: (height) => {
-                    scroller.scrollTop = height;
-                },
-            });
+            this.holdEnd(window.innerHeight - 12);
         },
         openSearch() {
             this.searchOpen = true;
@@ -776,6 +890,11 @@ export default {
         // add their matches (appendQueued)
         search() {
             if (!this.view) {
+                return;
+            }
+            if (this.query && !this.all && this.dropped) {
+                // setLog searches again
+                this.showAll();
                 return;
             }
             const state = new LogSearch(this.query, this.caseSensitive);
@@ -806,7 +925,8 @@ export default {
             }
         },
         topLine() {
-            const block = this.view.lineBlockAtHeight(this.view.scrollDOM.scrollTop);
+            const top = this.$refs.bar.getBoundingClientRect().bottom;
+            const block = this.view.lineBlockAtHeight(Math.max(0, top - this.view.documentTop));
             return this.view.state.doc.lineAt(block.from).number;
         },
         next() {
@@ -869,6 +989,10 @@ export default {
             this.marked = { from: mark.from, to: mark.to };
             this.following = false;
             const line = mark.from - this.dropped;
+            if (line < 1 && !this.all) {
+                this.showAll(() => this.showMark(mark));
+                return;
+            }
             if (line >= 1 && line <= this.view.state.doc.lines) {
                 this.view.dispatch({ effects: [EditorView.scrollIntoView(this.view.state.doc.line(line).from, { y: "center" }), redraw.of(null)] });
             }
@@ -907,6 +1031,20 @@ export default {
     padding: 6px 10px;
 }
 
+/* The whole log is as long as the page needs, so the bar stays in view */
+.log-view.all .log-bar {
+    position: sticky;
+    inset-block-start: var(--sticky-top, 4rem);
+    z-index: 4;
+    border-radius: inherit;
+    background-color: inherit;
+}
+
+.log-name {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+}
+
 .log-view.failed .log-bar {
     padding: 10px 10px 8px 14px;
 }
@@ -914,8 +1052,10 @@ export default {
 .log-view :deep(.cm-editor) {
     margin: 0 6px 6px;
     border-radius: var(--log-radius, var(--radius-control));
+    /* A running log's end keeps its height while its lines come and go */
+    min-block-size: var(--log-min, 0);
     /* The line numbers have a background of their own, with square corners */
-    overflow: hidden;
+    overflow: clip;
 }
 
 .log-search {
@@ -938,12 +1078,33 @@ export default {
     opacity: 0.6;
 }
 
+.log-more {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 6px 6px;
+    padding: 5px 10px;
+    border: none;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.log-more:hover {
+    background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+/* Over the log's last lines, or the window's end while those are below it */
 .log-pill {
-    position: absolute;
+    position: sticky;
     inset-block-end: var(--space-3);
-    inset-inline-start: 50%;
-    translate: -50% 0;
-    z-index: 5;
+    align-self: center;
+    margin-block: -42px 14px;
+    z-index: 3;
     border-radius: var(--radius-pill);
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
 }

@@ -28,7 +28,8 @@
             </div>
 
             <div
-                class="stack gap-4"
+                ref="list"
+                class="feed-list stack gap-4"
                 data-cy="feed-container"
             >
                 <section
@@ -67,6 +68,30 @@
             </div>
 
             <div
+                v-if="split"
+                class="cluster between nowrap"
+            >
+                <button
+                    type="button"
+                    class="btn btn-sm"
+                    :disabled="first === 0"
+                    data-cy="list-newer"
+                    @click="showNewer"
+                >
+                    <i class="icon small">keyboard_arrow_up</i> Newer
+                </button>
+                <button
+                    type="button"
+                    class="btn btn-sm"
+                    :disabled="first + fit >= sortedBuilds.length"
+                    data-cy="list-older"
+                    @click="showOlder"
+                >
+                    <i class="icon small">keyboard_arrow_down</i> Older
+                </button>
+            </div>
+            <div
+                v-else
                 v-show="moreEnabled && !isFetching && !filterIsDirty"
                 class="cluster end"
             >
@@ -141,6 +166,10 @@ const FetchItemsSize = 10;
 // below, it opens the build's page
 const WIDE = "(min-width: 1440px)";
 const TABLET = "(max-width: 900px)";
+// App.vue's header, which stays over the page
+const HEADER_HEIGHT = 64;
+// Lower than any row of the list beside a build (fitList)
+const MIN_ROW_HEIGHT = 36;
 const PHONE = "(max-width: 600px)";
 
 export default {
@@ -170,6 +199,10 @@ export default {
             now: Date.now(),
             // The build shown beside the feed (F9), from the address's build
             selected: null,
+            // Beside a build the list doesn't scroll: it shows as many
+            // builds as fit, from the one with this ID, or the newest
+            topId: null,
+            fit: 1,
             // The build to run again, whose params the run form starts from
             runBuild: null,
             runOpen: false,
@@ -200,6 +233,20 @@ export default {
                 return 0;
             });
         },
+        // The index of the first build the list shows beside a build
+        first() {
+            return Math.max(
+                0,
+                this.sortedBuilds.findIndex((build) => build.id === this.topId),
+            );
+        },
+        shownBuilds() {
+            return this.split ? this.sortedBuilds.slice(this.first, this.first + this.fit) : this.sortedBuilds;
+        },
+        // What decides how many builds fit, other than the window
+        listKey() {
+            return this.split ? `${this.first} ${this.sortedBuilds.map((build) => build.id).join(" ")}` : "";
+        },
         // now to the quarter of an hour, where every time zone's midnight
         // falls: the days are worked out again when it changes, not on every
         // tick
@@ -207,7 +254,7 @@ export default {
             return Math.floor(this.now / 900e3) * 900e3;
         },
         days() {
-            return groupByDay(this.sortedBuilds, this.quarter).map((group) => ({ ...group, title: dayTitle(group.day, this.quarter) }));
+            return groupByDay(this.shownBuilds, this.quarter).map((group) => ({ ...group, title: dayTitle(group.day, this.quarter) }));
         },
     },
     watch: {
@@ -221,6 +268,7 @@ export default {
         },
         "ws.connected": "onWSChange",
         "$route.query.build": "readSelected",
+        listKey: { handler: "fitList", flush: "post" },
         // Builds of jobs the user may now read, and those sent while
         // disconnected. Not fetchNow itself: it would take the count for
         // `more` and load older builds instead.
@@ -258,6 +306,8 @@ export default {
         this.widths.forEach((query) => query.addEventListener("change", this.readWidth));
         this.readWidth();
         document.addEventListener("keydown", this.onKeyDown);
+        this.listSize = new ResizeObserver(() => this.fitList());
+        this.listSize.observe(this.$refs.list);
         this.readSelected();
         // A shared address with a build opens its page where the window is
         // too narrow to show it beside the feed
@@ -271,6 +321,7 @@ export default {
         clearInterval(this.clock);
         this.widths.forEach((query) => query.removeEventListener("change", this.readWidth));
         document.removeEventListener("keydown", this.onKeyDown);
+        this.listSize.disconnect();
     },
     created() {
         this.fetch = debounce((more = false) => {
@@ -400,9 +451,58 @@ export default {
         readWidth() {
             [this.wide, this.tablet, this.phone] = this.widths.map((query) => query.matches);
         },
-        // selectBuild shows a build beside the feed; the address names it,
-        // so a reload or a shared link shows it again
+        // fitList finds how many builds fit beside a build: it renders more
+        // than can, then keeps those that end inside the list, before the
+        // browser paints
+        async fitList() {
+            const { list } = this.$refs;
+            if (!this.split || !list) {
+                return;
+            }
+            this.fit = Math.ceil(list.clientHeight / MIN_ROW_HEIGHT) + 1;
+            await this.$nextTick();
+            if (!this.split || !this.$refs.list) {
+                return;
+            }
+            const end = list.getBoundingClientRect().bottom + 1;
+            const rows = [...list.querySelectorAll("[data-cy-build]")];
+            this.fit = Math.max(1, rows.filter((row) => row.getBoundingClientRect().bottom <= end).length);
+            if (this.keepSelected) {
+                this.showSelected();
+            }
+            // The next page is here before the user asks for it
+            if (this.first + 2 * this.fit > this.sortedBuilds.length && this.moreEnabled && !this.isFetching && !this.filterIsDirty) {
+                this.fetchNow(true);
+            }
+        },
+        showFrom(index) {
+            this.topId = index > 0 ? this.sortedBuilds[index].id : null;
+        },
+        showNewer() {
+            this.showFrom(Math.max(0, this.first - this.fit));
+        },
+        showOlder() {
+            this.showFrom(Math.min(this.first + this.fit, this.sortedBuilds.length - 1));
+        },
+        // showSelected moves the list to the selected build if it is outside.
+        // fitList calls it again, as fewer builds may fit from there
+        showSelected() {
+            const i = this.sortedBuilds.findIndex((build) => build.id === this.selected);
+            this.keepSelected = i >= 0 && (i < this.first || i >= this.first + this.fit);
+            if (this.keepSelected) {
+                this.showFrom(i < this.first ? i : i - this.fit + 1);
+            }
+        },
+        // selectBuild shows a build beside the feed, from its start; the
+        // address names it, so a reload or a shared link shows it again
         selectBuild(id) {
+            if (!this.split) {
+                // The list stays where the user had scrolled it
+                const rows = [...this.$refs.list.querySelectorAll("[data-cy-build]")];
+                this.showFrom(rows.findIndex((row) => row.getBoundingClientRect().top >= HEADER_HEIGHT));
+                this.keepSelected = true;
+            }
+            window.scrollTo(0, 0);
             this.$router.replace({ query: { ...this.$route.query, build: String(id) } });
         },
         openRun(build) {
@@ -412,7 +512,15 @@ export default {
         closeBuild() {
             const query = { ...this.$route.query };
             delete query.build;
-            this.$router.replace({ query });
+            const id = this.selected;
+            this.$router.replace({ query }).then(() => {
+                // Back to the build in the whole feed
+                window.scrollTo(0, 0);
+                const row = this.$refs.list?.querySelector(`[data-cy-build="${id}"]`);
+                if (row && row.getBoundingClientRect().bottom > window.innerHeight) {
+                    row.scrollIntoView({ block: "center" });
+                }
+            });
         },
         // Up and down move to the next build, Esc closes, while a build
         // shows beside the feed and the user isn't typing or in a dialog
@@ -432,7 +540,8 @@ export default {
             if (next) {
                 event.preventDefault();
                 this.selectBuild(next.id);
-                this.$nextTick(() => document.querySelector(`[data-cy-build="${next.id}"]`)?.scrollIntoView({ block: "nearest" }));
+                this.selected = next.id;
+                this.showSelected();
             }
         },
         // handleSetFilter searches for a term, e.g. branch=main, required
@@ -455,7 +564,9 @@ export default {
 </script>
 
 <style scoped>
-/* The list beside the build, which takes the rest */
+/* The list beside the build, which takes the rest. Only the page scrolls, and
+   with it the build: the list stays in the window and shows the builds that
+   fit (fitList) */
 .feed-page.split {
     display: grid;
     grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
@@ -463,15 +574,22 @@ export default {
     align-items: start;
 }
 
-.feed-pane {
+.split .feed-column {
     position: sticky;
-    inset-block-start: 64px;
-    max-block-size: calc(100dvh - 80px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    /* Its scrollbar gets a lane of its own, apart from a log's */
-    scrollbar-gutter: stable;
-    padding-inline-end: var(--space-4);
+    inset-block-start: calc(4rem + var(--space-4));
+    block-size: calc(100dvh - 4rem - 2 * var(--space-4));
+}
+
+.split .feed-list {
+    flex: 1 1 0;
+    min-block-size: 0;
+    /* clip, not hidden, which would still scroll to what has the focus */
+    overflow: clip;
+    overflow-clip-margin: 4px;
+}
+
+.feed-pane {
+    align-self: stretch;
     padding-inline-start: var(--space-4);
     border-inline-start: 1px solid var(--outline-variant);
 }

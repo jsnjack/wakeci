@@ -121,7 +121,6 @@
             <LogViewer
                 :build-id="id"
                 :task="failedTask"
-                open-at-end
                 failed
                 :mark="markFor(failedTask)"
                 @mark="setMark(failedTask, $event)"

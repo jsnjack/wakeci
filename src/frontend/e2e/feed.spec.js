@@ -426,26 +426,64 @@ test("should show a build beside the feed on a wide window", async ({ page, wake
     await expect(page).not.toHaveURL(/build=/);
 });
 
-test("should keep the build beside the feed in sight while the feed scrolls", async ({ page, wake }) => {
-    await page.setViewportSize({ width: 1600, height: 500 });
-    const name = await wake.createJob();
-    let newest = 0;
+// Only the page scrolls, and with it the build: the list shows the builds
+// that fit, and buttons for the others
+test("should keep the list in sight, with whole builds only, while the page scrolls a build beside it", async ({ page, wake }) => {
+    await page.setViewportSize({ width: 1600, height: 560 });
+    const name = await wake.createJob(`
+tasks:
+  - name: Long
+    run: for i in $(seq 1 300); do echo "line $i"; done; exit 1
+`);
+    const ids = [];
     for (let i = 0; i < 12; i++) {
-        newest = await wake.runJob(name);
-        await wake.waitForBuild(newest);
+        ids.unshift(await wake.runJob(name));
+    }
+    for (const id of ids) {
+        await wake.waitForBuild(id, "failed");
     }
     await wake.showFeed(name);
-    await page.locator(`[data-cy-build="${newest}"]`).getByTestId("open-build-button").click();
-    await expect(page.getByTestId("build-pane")).toContainText(`#${newest}`);
-    await page.evaluate(
-        () =>
-            new Promise((resolve) => {
-                window.addEventListener("scroll", resolve, { once: true });
-                window.scrollTo(0, document.body.scrollHeight);
-            }),
-    );
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
-    await expect(page.getByTestId("build-pane")).toBeInViewport({ ratio: 0.9 });
+    await page.locator(`[data-cy-build="${ids[0]}"]`).getByTestId("open-build-button").click();
+    await expect(page.getByTestId("build-pane")).toContainText(`#${ids[0]}`);
+    const list = page.getByTestId("feed-container");
+    const shown = () => list.locator("[data-cy-build]").evaluateAll((rows) => rows.map((row) => Number(row.dataset.cyBuild)));
+    const fits = async () => {
+        const end = await list.evaluate((el) => el.getBoundingClientRect().bottom);
+        return list.locator("[data-cy-build]").evaluateAll((rows, end) => rows.every((row) => row.getBoundingClientRect().bottom <= end + 1), end);
+    };
+    await expect.poll(async () => (await shown()).length).toBeLessThan(12);
+    const first = await shown();
+    expect(first).toEqual(ids.slice(0, first.length));
+    expect(await fits()).toBe(true);
+
+    // The page scrolls the build, and the list stays
+    await page.getByTestId("log-show-all").click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(2000);
+    await expect(list).toBeInViewport({ ratio: 0.99 });
+    await expect(page.getByTestId("filter")).toBeInViewport();
+
+    // Another build starts at its top
+    await page.locator(`[data-cy-build="${ids[1]}"]`).getByTestId("open-build-button").click();
+    await expect(page.getByTestId("build-pane")).toContainText(`#${ids[1]}`);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+    await expect(page.getByTestId("list-newer")).toBeDisabled();
+    await page.getByTestId("list-older").click();
+    await expect.poll(async () => (await shown())[0]).toBe(ids[first.length]);
+    expect(await fits()).toBe(true);
+    await page.getByTestId("list-newer").click();
+    await expect.poll(shown).toEqual(first);
+
+    // The arrow keys take the list with them
+    for (let i = 2; i < 10; i++) {
+        await page.keyboard.press("ArrowDown");
+        await expect(page.locator(`[data-cy-build="${ids[i]}"]`)).toHaveAttribute("aria-current", "true");
+        await expect(page.locator(`[data-cy-build="${ids[i]}"]`)).toBeInViewport({ ratio: 1 });
+    }
+    // Closed, the whole feed is back, at the build
+    await page.keyboard.press("Escape");
+    await expect(list.locator("[data-cy-build]")).toHaveCount(12);
+    await expect(page.locator(`[data-cy-build="${ids[9]}"]`)).toBeInViewport();
 });
 
 test("should open a shared feed address with a build as the build's page on a narrow window", async ({ page, wake }) => {
