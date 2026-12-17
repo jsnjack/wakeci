@@ -153,8 +153,9 @@
 import FeedItem from "@/components/FeedItem.vue";
 import FeedSearch from "@/components/FeedSearch.vue";
 import RunDialog from "@/components/RunDialog.vue";
-import { dayTitle, groupByDay } from "@/feed.js";
+import { DONE_STATUSES, dayTitle, groupByDay } from "@/feed.js";
 import { defineAsyncComponent } from "vue";
+import { keepPlace, position, takePlace } from "@/places.js";
 import { createFilterObj, findInContainer, isFilteredUpdate } from "@/store/utils.js";
 import axios from "axios";
 import debounce from "lodash/debounce";
@@ -211,6 +212,10 @@ export default {
             wide: false,
             tablet: false,
             phone: false,
+            // With the builds it had, the page has its height at once, and
+            // the router scrolls it to where the user was. Here, as the
+            // filter's watcher would drop the builds
+            ...takePlace(),
         };
     },
     computed: {
@@ -268,6 +273,16 @@ export default {
         },
         "ws.connected": "onWSChange",
         "$route.query.build": "readSelected",
+        // Closed, the whole feed is back where it was, or at the build shown
+        // last
+        split: {
+            handler(split) {
+                if (!split) {
+                    this.returnToFeed();
+                }
+            },
+            flush: "post",
+        },
         listKey: { handler: "fitList", flush: "post" },
         // Builds of jobs the user may now read, and those sent while
         // disconnected. Not fetchNow itself: it would take the count for
@@ -296,7 +311,11 @@ export default {
             }
         }
 
-        this.fetchNow();
+        if (this.builds.length === 0) {
+            this.fetchNow();
+        } else {
+            this.refresh();
+        }
         this.fetchJobs();
         this.subscribe();
         this.emitter.on(this.subscription, this.applyUpdate);
@@ -314,6 +333,17 @@ export default {
         if (this.selected !== null && !this.wide) {
             this.$router.replace(`/build/${this.selected}`);
         }
+    },
+    beforeUnmount() {
+        keepPlace(this.position, {
+            filter: this.filter,
+            filterObj: this.filterObj,
+            builds: this.builds,
+            moreEnabled: this.moreEnabled,
+            filteredUpdates: this.filteredUpdates,
+            jobs: this.jobs,
+            topId: this.topId,
+        });
     },
     unmounted() {
         this.unsubscribe();
@@ -415,6 +445,31 @@ export default {
             this.fetch(more);
             this.fetch.flush();
         },
+        // refresh brings the builds the user returned to up to date: the newest
+        // page, and those that had not ended, which may have since
+        refresh() {
+            const unfinished = this.builds.filter((build) => !DONE_STATUSES.includes(build.status));
+            axios
+                .get(`/api/feed?q=${encodeURIComponent(this.filter)}`)
+                .then((response) => {
+                    const newest = response.data || [];
+                    const last = Math.max(...this.builds.map((build) => build.id));
+                    if (newest.length && newest.every((build) => build.id > last)) {
+                        // More arrived than one page, so some are missing between
+                        this.builds = [];
+                        this.moreEnabled = true;
+                    }
+                    newest.forEach((build) => this.applyUpdate(build, true));
+                    const fresh = new Set(newest.map((build) => build.id));
+                    for (const { id } of unfinished.filter((build) => !fresh.has(build.id))) {
+                        axios.get(`/api/build/${id}`).then(
+                            (answer) => this.applyUpdate(answer.data.status_update, true),
+                            () => {},
+                        );
+                    }
+                })
+                .catch(() => {});
+        },
         applyUpdate(ev, fromFetch = false) {
             const index = findInContainer(this.builds, "id", ev.id)[1];
             if (index !== undefined) {
@@ -445,8 +500,21 @@ export default {
             }
         },
         readSelected() {
+            // Another page is opening, whose address has no build
+            if (this.$route.name !== "feed") {
+                return;
+            }
             const id = Number(this.$route.query.build);
-            this.selected = Number.isInteger(id) && id > 0 ? id : null;
+            if (Number.isInteger(id) && id > 0) {
+                this.shownLast = id;
+                this.selected = id;
+            } else if (this.selected !== null) {
+                this.selected = null;
+                // Back returns to the address from before, whose search the
+                // user may have changed beside the build
+                this.showFilterInURL();
+            }
+            this.position = position();
         },
         readWidth() {
             [this.wide, this.tablet, this.phone] = this.widths.map((query) => query.matches);
@@ -501,26 +569,42 @@ export default {
                 const rows = [...this.$refs.list.querySelectorAll("[data-cy-build]")];
                 this.showFrom(rows.findIndex((row) => row.getBoundingClientRect().top >= HEADER_HEIGHT));
                 this.keepSelected = true;
+                this.feedScroll = { id, top: window.scrollY };
             }
             window.scrollTo(0, 0);
-            this.$router.replace({ query: { ...this.$route.query, build: String(id) } });
+            // Only opening it is a step for Back, which closes it, however many
+            // builds the user looked at
+            const location = { query: { ...this.$route.query, build: String(id) } };
+            if (this.split) {
+                this.$router.replace(location);
+            } else {
+                this.$router.push(location);
+            }
         },
         openRun(build) {
             this.runBuild = build;
             this.runOpen = true;
         },
+        // closeBuild goes back to the feed, or, from an address opened
+        // directly, on to it
         closeBuild() {
             const query = { ...this.$route.query };
             delete query.build;
-            const id = this.selected;
-            this.$router.replace({ query }).then(() => {
-                // Back to the build in the whole feed
-                window.scrollTo(0, 0);
-                const row = this.$refs.list?.querySelector(`[data-cy-build="${id}"]`);
-                if (row && row.getBoundingClientRect().bottom > window.innerHeight) {
-                    row.scrollIntoView({ block: "center" });
-                }
-            });
+            if (window.history.state?.back === this.$router.resolve({ query }).fullPath) {
+                this.$router.back();
+            } else {
+                this.$router.replace({ query });
+            }
+        },
+        returnToFeed() {
+            const { id, top } = this.feedScroll || {};
+            this.feedScroll = null;
+            window.scrollTo(0, top || 0);
+            const row = this.$refs.list?.querySelector(`[data-cy-build="${this.shownLast}"]`);
+            const box = row?.getBoundingClientRect();
+            if (box && id !== this.shownLast && (box.top < HEADER_HEIGHT || box.bottom > window.innerHeight)) {
+                row.scrollIntoView({ block: "center" });
+            }
         },
         // Up and down move to the next build, Esc closes, while a build
         // shows beside the feed and the user isn't typing or in a dialog

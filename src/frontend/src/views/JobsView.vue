@@ -346,6 +346,7 @@ import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
+import { keepPlace, position, takePlace } from "@/places.js";
 import { escapeHtml } from "@/store/utils.js";
 import axios from "axios";
 import vuex from "vuex";
@@ -403,6 +404,7 @@ export default {
             createOpen: false,
             newJobName: "new_job",
             deleting: null,
+            ...takePlace(),
         };
     },
     computed: {
@@ -462,7 +464,11 @@ export default {
     },
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "Jobs");
+        this.position = position();
         this.fetch();
+    },
+    beforeUnmount() {
+        keepPlace(this.position, { jobs: this.jobs, sort: this.sort, fetchingDone: this.fetchingDone });
     },
     methods: {
         toggleGrouped() {
