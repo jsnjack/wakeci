@@ -2,21 +2,14 @@
     <div class="stack gap-3">
         <div class="card-head">
             <h2 class="card-title">{{ title }}</h2>
-            <label
+            <SearchField
                 v-if="rows.length > 1"
-                class="input-icon table-search"
-            >
-                <i class="icon small">search</i>
-                <input
-                    :value="search"
-                    type="search"
-                    class="input"
-                    :aria-label="searchLabel"
-                    :placeholder="searchLabel"
-                    :data-cy="`${cy}-search`"
-                    @input="$emit('update:search', $event.target.value)"
-                />
-            </label>
+                :model-value="search"
+                class="table-search"
+                :label="searchLabel"
+                :cy="`${cy}-search`"
+                @update:model-value="$emit('update:search', $event)"
+            />
         </div>
         <div class="table-scroll">
             <table class="data-table">
@@ -73,6 +66,7 @@
 </template>
 
 <script>
+import SearchField from "@/components/ui/SearchField.vue";
 import { formatLatency, formatRate } from "@/analytics";
 
 // The keys of the columns every table has, after its name columns; a page
@@ -84,12 +78,13 @@ export const USAGE_COLUMN_KEYS = ["count", "success", "refused", "clientError", 
 // words typed. The page holds the order and the words (v-model:sort,
 // v-model:search), so it can keep them in its address
 export default {
+    components: { SearchField },
     props: {
         title: {
             type: String,
             required: true,
         },
-        // The search box's placeholder, such as "Filter routes"
+        // The search box's placeholder, such as "Search routes"
         searchLabel: {
             type: String,
             required: true,

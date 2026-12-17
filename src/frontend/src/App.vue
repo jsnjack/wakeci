@@ -173,9 +173,11 @@ export default {
         // Until the user picks a theme, it follows the system's
         this.systemTheme = window.matchMedia?.("(prefers-color-scheme: dark)");
         this.systemTheme?.addEventListener("change", this.onSystemTheme);
+        document.addEventListener("keydown", this.onSearchKey);
     },
     unmounted() {
         this.systemTheme?.removeEventListener("change", this.onSystemTheme);
+        document.removeEventListener("keydown", this.onSearchKey);
     },
     methods: {
         currentOf(link) {
@@ -284,6 +286,17 @@ export default {
                     this.$router.push("/login");
                 })
                 .catch(() => {});
+        },
+        // / moves to the page's search, unless it is typed somewhere
+        onSearchKey(event) {
+            if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.target.closest("input, textarea, select, [contenteditable]")) {
+                return;
+            }
+            const search = document.querySelector("[data-main-search]");
+            if (search && !document.querySelector("dialog[open]")) {
+                event.preventDefault();
+                search.focus();
+            }
         },
         toggleDarkMode: function () {
             this.$store.commit("SET_THEME", { theme: this.theme === "light" ? "dark" : "light" });

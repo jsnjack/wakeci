@@ -220,20 +220,14 @@
             <section class="section">
                 <div class="section-head">
                     <h2 class="section-title">Jobs</h2>
-                    <label
+                    <SearchField
                         v-if="data.jobs.length > 1"
-                        class="input-icon jobs-search"
-                    >
-                        <i class="icon small">search</i>
-                        <input
-                            v-model="jobSearch"
-                            type="search"
-                            class="input"
-                            aria-label="Filter jobs"
-                            placeholder="Filter jobs"
-                            data-cy="jobs-table-search"
-                        />
-                    </label>
+                        v-model="jobSearch"
+                        class="jobs-search"
+                        label="Search jobs"
+                        main
+                        cy="jobs-table-search"
+                    />
                 </div>
                 <article
                     class="card"
@@ -485,6 +479,7 @@ import BarList from "@/components/charts/BarList.vue";
 import DeltaChip from "@/components/charts/DeltaChip.vue";
 import LineChart from "@/components/charts/LineChart.vue";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
+import SearchField from "@/components/ui/SearchField.vue";
 import SearchSelect from "@/components/SearchSelect.vue";
 import SparkLine from "@/components/charts/SparkLine.vue";
 import StartsHeatmap from "@/components/charts/StartsHeatmap.vue";
@@ -543,6 +538,7 @@ const COLUMNS = [
 
 export default {
     components: {
+        SearchField,
         AnalyticsLoading,
         AnalyticsTabs,
         BandLegend,

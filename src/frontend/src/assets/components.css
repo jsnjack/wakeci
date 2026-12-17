@@ -525,15 +525,50 @@
   border-radius: var(--radius-pill);
 }
 
-/* The search at the top of a page */
-.ui .input-icon.lg > .input {
-  block-size: 42px;
-  padding-inline-start: 46px;
+/* The search box (SearchField.vue) */
+.ui .search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.ui .search-field > .input {
+  block-size: 40px;
+  inline-size: 100%;
+  padding-inline: 42px 38px;
+  border-radius: var(--radius-pill);
   border-color: var(--outline);
 }
 
-.ui .input-icon.lg > .icon {
-  inset-inline-start: 16px;
+.ui .search-field > .icon {
+  position: absolute;
+  inset-inline-start: 13px;
+  color: var(--on-surface-variant);
+  pointer-events: none;
+}
+
+.ui .search-field > .btn,
+.ui .search-field > kbd {
+  position: absolute;
+  inset-inline-end: 7px;
+}
+
+.ui .search-field > kbd {
+  inset-inline-end: 12px;
+  padding: 0 6px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 4px;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+/* No keyboard to press / on */
+@media (pointer: coarse), (max-width: 600px) {
+  .ui .search-field > kbd {
+    display: none;
+  }
 }
 
 /* An on and off switch: <input type="checkbox" role="switch"> */

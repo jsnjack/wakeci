@@ -140,17 +140,13 @@
             class="cluster nowrap gap-1"
             @submit.prevent="searchAll"
         >
-            <label class="input-icon grow">
-                <i class="icon small">manage_search</i>
-                <input
-                    v-model="allQuery"
-                    type="search"
-                    class="input"
-                    aria-label="Search all tasks"
-                    placeholder="Search all tasks"
-                    data-cy="search-all"
-                />
-            </label>
+            <SearchField
+                v-model="allQuery"
+                class="grow"
+                label="Search all tasks"
+                :main="!embedded"
+                cy="search-all"
+            />
             <button
                 type="submit"
                 class="btn"
@@ -300,6 +296,7 @@ import ParamTag from "@/components/ParamTag.vue";
 import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import SubscribeButton from "@/components/SubscribeButton.vue";
+import SearchField from "@/components/ui/SearchField.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { ordinal, rowValues } from "@/feed.js";
@@ -322,7 +319,7 @@ const DONE = ["failed", "finished", "aborted", "timed out", "skipped"];
 // The build page: one header, then the failure, then the tasks
 // (B1-B3 in docs/ui-roadmap.md). Logs open under their task.
 export default {
-    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, StatusIcon, SubscribeButton, UiDialog, UiMenu },
+    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, SearchField, StatusIcon, SubscribeButton, UiDialog, UiMenu },
     props: {
         id: {
             type: Number,
@@ -464,10 +461,7 @@ export default {
             this.$store.commit("SET_CURRENT_PAGE", `#${this.id}`);
         }
         document.addEventListener("keyup", this.onKeyUp);
-        this.mark = this.parseMark(this.$route.hash);
-        if (this.mark) {
-            this.open = { [this.mark.task]: true };
-        }
+        this.readHash();
         this.fetch();
         this.subscribe();
         this.emitter.on(this.buildUpdateSubscription, this.applyBuildUpdate);
@@ -573,14 +567,39 @@ export default {
                 return;
             }
             this.open = { ...this.open, [task.id]: !this.open[task.id] };
-        },
-        parseMark(hash) {
-            const m = /^#t(\d+)-L(\d+)(?:-L(\d+))?$/.exec(hash || "");
-            if (!m) {
-                return null;
+            if (!this.open[task.id] && this.mark?.task === task.id) {
+                this.mark = null;
             }
-            const from = Number(m[2]);
-            return { task: Number(m[1]), from, to: Math.max(from, Number(m[3] || m[2])) };
+            this.writeHash();
+        },
+        // The address has the tasks whose logs the user opened and the lines
+        // they marked, as #t3,t5-L120-L125, so a reload or a shared link
+        // shows the same
+        readHash() {
+            const open = {};
+            for (const part of this.$route.hash.slice(1).split(",")) {
+                const m = /^t(\d+)(?:-L(\d+)(?:-L(\d+))?)?$/.exec(part);
+                if (m) {
+                    open[m[1]] = true;
+                    if (m[2]) {
+                        const from = Number(m[2]);
+                        this.mark = { task: Number(m[1]), from, to: Math.max(from, Number(m[3] || m[2])) };
+                    }
+                }
+            }
+            this.open = open;
+        },
+        writeHash() {
+            const { mark } = this;
+            const ids = new Set(Object.keys(this.open).filter((id) => this.open[id]));
+            if (mark) {
+                ids.add(String(mark.task));
+            }
+            const parts = [...ids]
+                .map(Number)
+                .sort((a, b) => a - b)
+                .map((id) => (mark?.task === id ? `t${id}-L${mark.from}${mark.to > mark.from ? `-L${mark.to}` : ""}` : `t${id}`));
+            this.$router.replace({ query: this.$route.query, hash: parts.length ? `#${parts.join(",")}` : "" });
         },
         markFor(task) {
             return this.mark && this.mark.task === task.id ? this.mark : null;
@@ -588,8 +607,7 @@ export default {
         // setMark puts the lines a user marked in the address, to share them
         setMark(task, lines) {
             this.mark = { task: task.id, ...lines };
-            const hash = `#t${task.id}-L${lines.from}${lines.to > lines.from ? `-L${lines.to}` : ""}`;
-            this.$router.replace({ query: this.$route.query, hash });
+            this.writeHash();
         },
         // searchAll finds a text in every task's log with the server's
         // grep, as the log's own search does: ignoring case and the time

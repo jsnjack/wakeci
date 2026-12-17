@@ -1,20 +1,14 @@
 <template>
     <div class="ui keys-page stack gap-3">
         <div class="cluster between gap-2">
-            <label
-                v-if="admin && people.length > 4"
-                class="input-icon key-search"
-            >
-                <i class="icon">search</i>
-                <input
-                    v-model="search"
-                    type="search"
-                    class="input"
-                    aria-label="Search people and keys"
-                    placeholder="Search people and keys"
-                    data-cy="key-search"
-                />
-            </label>
+            <SearchField
+                v-if="admin && (people.length > 4 || search)"
+                v-model="search"
+                class="key-search"
+                label="Search people and keys"
+                main
+                cy="key-search"
+            />
             <span v-else></span>
             <router-link
                 to="/keys/new"
@@ -192,7 +186,10 @@
 <script>
 import { ask } from "@/ask.js";
 import KeyUsageChart from "@/components/KeyUsageChart.vue";
+import SearchField from "@/components/ui/SearchField.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
+import { keepPlace, position, takePlace } from "@/places.js";
+import { queryState, text } from "@/queryState.js";
 import { openRow } from "@/rows.js";
 import { escapeHtml } from "@/store/utils";
 import axios from "axios";
@@ -203,7 +200,11 @@ TimeAgo.addLocale(en);
 const timeAgo = new TimeAgo("en-US");
 
 export default {
-    components: { KeyUsageChart, UiMenu },
+    components: { KeyUsageChart, SearchField, UiMenu },
+    mixins: [queryState({ search: { key: "q", default: "", parse: text } })],
+    beforeRouteUpdate(to) {
+        this.readQuery(to.query);
+    },
     data: function () {
         return {
             keys: [],
@@ -218,6 +219,7 @@ export default {
             signedIn: [],
             // Narrows the admin's list by person, key name or key ID
             search: "",
+            ...takePlace(),
         };
     },
     computed: {
@@ -258,7 +260,12 @@ export default {
     },
     mounted() {
         this.$store.commit("SET_CURRENT_PAGE", "API keys");
+        this.position = position();
         this.fetch();
+    },
+    beforeUnmount() {
+        const { keys, today, admin, people, signedIn, fetchingDone } = this;
+        keepPlace(this.position, { keys, today, admin, people, signedIn, fetchingDone });
     },
     methods: {
         openRow,

@@ -1,18 +1,14 @@
 <template>
     <div class="ui jobs-page stack gap-3">
         <div class="cluster gap-2">
-            <label class="input-icon lg grow">
-                <i class="icon">filter_alt</i>
-                <input
-                    type="search"
-                    class="input"
-                    data-cy="filter"
-                    aria-label="Filter jobs by name"
-                    placeholder="Filter jobs by name"
-                    :value="filter"
-                    @input="setFilter($event.target.value)"
-                />
-            </label>
+            <SearchField
+                :model-value="filter"
+                class="grow"
+                label="Search jobs"
+                main
+                cy="filter"
+                @update:model-value="setFilter"
+            />
             <div
                 class="segmented"
                 role="group"
@@ -292,6 +288,7 @@ import { ask } from "@/ask.js";
 import OutcomeStrip from "@/components/charts/OutcomeStrip.vue";
 import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
+import SearchField from "@/components/ui/SearchField.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { keepPlace, position, takePlace } from "@/places.js";
@@ -338,7 +335,7 @@ function groupOf(job) {
 // name as people expect or by recent failure, grouped by the jobs' group
 // when they have one, or on demand
 export default {
-    components: { OutcomeStrip, RunDialog, StatusIcon, UiDialog, UiMenu },
+    components: { OutcomeStrip, RunDialog, SearchField, StatusIcon, UiDialog, UiMenu },
     data() {
         return {
             jobs: [],

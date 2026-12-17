@@ -2,32 +2,30 @@
     <div class="stack gap-2 feed-search">
         <div class="cluster nowrap gap-1">
             <div class="search-box grow">
-                <label class="input-icon lg">
-                    <i class="icon">search</i>
-                    <input
-                        ref="input"
-                        type="search"
-                        class="input"
-                        data-cy="filter"
-                        aria-label="Search builds"
-                        placeholder="Search by id, job, status, branch=main…"
-                        role="combobox"
-                        aria-autocomplete="list"
-                        :aria-expanded="showSuggestions ? 'true' : 'false'"
-                        aria-controls="feed-suggestions"
-                        :aria-activedescendant="showSuggestions && active >= 0 ? `feed-suggestion-${active}` : null"
-                        :value="modelValue"
-                        @input="onInput"
-                        @keydown="onKeyDown"
-                        @focus="suggestOpen = true"
-                        @blur="suggestOpen = false"
-                    />
+                <SearchField
+                    ref="field"
+                    :model-value="modelValue"
+                    label="Search builds"
+                    placeholder="Search builds, like status:failed or branch=main"
+                    main
+                    cy="filter"
+                    role="combobox"
+                    aria-autocomplete="list"
+                    :aria-expanded="showSuggestions ? 'true' : 'false'"
+                    aria-controls="feed-suggestions"
+                    :aria-activedescendant="showSuggestions && active >= 0 ? `feed-suggestion-${active}` : null"
+                    @update:model-value="onInput"
+                    @clear="$emit('clear')"
+                    @keydown="onKeyDown"
+                    @focus="suggestOpen = true"
+                    @blur="suggestOpen = false"
+                >
                     <span
                         v-show="fetching"
                         class="search-spinner status-ring"
                         aria-hidden="true"
                     ></span>
-                </label>
+                </SearchField>
                 <ul
                     v-if="showSuggestions"
                     id="feed-suggestions"
@@ -48,16 +46,6 @@
                     </li>
                 </ul>
             </div>
-            <button
-                type="button"
-                class="btn btn-ghost btn-icon"
-                aria-label="Clear the search"
-                data-tip="Clear the search"
-                :disabled="modelValue === ''"
-                @click="$emit('clear')"
-            >
-                <i class="icon">backspace</i>
-            </button>
             <button
                 type="button"
                 class="btn btn-ghost btn-icon"
@@ -277,6 +265,7 @@
 </template>
 
 <script>
+import SearchField from "@/components/ui/SearchField.vue";
 import UiDialog from "@/components/ui/UiDialog.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
 import { DONE_STATUSES, hasTerm, quoteTerm, splitTerms, toggleTerms } from "@/feed.js";
@@ -301,7 +290,7 @@ function loadSaved() {
 // (F8), quick filters and saved searches that write the search (F4), and
 // its terms, which can be removed one by one
 export default {
-    components: { UiDialog, UiMenu },
+    components: { SearchField, UiDialog, UiMenu },
     props: {
         modelValue: {
             type: String,
@@ -404,10 +393,13 @@ export default {
         toggle(terms) {
             this.$emit("update:modelValue", toggleTerms(this.modelValue, terms));
         },
-        onInput(event) {
-            this.caret = event.target.selectionStart;
+        input() {
+            return this.$refs.field.$refs.input;
+        },
+        onInput(value) {
+            this.caret = this.input().selectionStart;
             this.suggestOpen = true;
-            this.$emit("update:modelValue", event.target.value);
+            this.$emit("update:modelValue", value);
         },
         onKeyDown(event) {
             if (!this.showSuggestions) {
@@ -438,8 +430,8 @@ export default {
             this.$emit("update:modelValue", value);
             this.caret = start + term.length + (item.name ? 0 : 1);
             this.$nextTick(() => {
-                this.$refs.input.focus();
-                this.$refs.input.setSelectionRange(this.caret, this.caret);
+                this.input().focus();
+                this.input().setSelectionRange(this.caret, this.caret);
             });
         },
         removeTerm(i) {
@@ -481,13 +473,9 @@ export default {
     position: relative;
 }
 
-.search-box input[type="search"] {
-    padding-inline-end: 34px;
-}
-
 .search-spinner {
     position: absolute;
-    inset-inline-end: 10px;
+    inset-inline-end: 38px;
     inline-size: 16px;
     block-size: 16px;
     --_c: var(--primary);

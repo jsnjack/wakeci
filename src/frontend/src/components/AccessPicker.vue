@@ -109,18 +109,13 @@
                 >
             </div>
             <div class="cluster between gap-2">
-                <label class="input-icon job-search">
-                    <i class="icon">search</i>
-                    <input
-                        v-model="search"
-                        type="search"
-                        class="input"
-                        aria-label="Search jobs"
-                        placeholder="Search jobs"
-                        :data-cy="cyPrefix + '-job-search'"
-                        @keydown.enter.prevent
-                    />
-                </label>
+                <SearchField
+                    v-model="search"
+                    class="job-search"
+                    label="Search jobs"
+                    :cy="cyPrefix + '-job-search'"
+                    @keydown.enter.prevent
+                />
                 <small
                     :class="{ 'error-text': jobsError }"
                     aria-live="polite"
@@ -183,12 +178,14 @@
 </template>
 
 <script>
+import SearchField from "@/components/ui/SearchField.vue";
 import { matchJobPattern } from "@/store/utils";
 import axios from "axios";
 
 // AccessPicker chooses scopes and the jobs they apply to. v-model is
 // { scopes, allJobs, jobs, patterns }, as the API takes them.
 export default {
+    components: { SearchField },
     props: {
         modelValue: {
             type: Object,
