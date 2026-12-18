@@ -36,15 +36,19 @@ test("should let the admin add, change and remove a single sign-on group", async
     await expect(row.getByTestId("group-scope-run")).toHaveCount(0);
 
     // Editing starts from what the group may do now
+    await row.getByTestId("group-menu").click();
     await row.getByTestId("edit-group").click();
     await expect(page.getByTestId("group-title")).toHaveText(group);
     await expect(page.getByTestId(`group-job-${job}`).locator("input")).toBeChecked();
     await page.getByTestId("scope-run").check({ force: true });
     await page.getByTestId("group-patterns").fill("nightly_*");
     await page.getByTestId("save-group").click();
+    await expect(page.getByTestId("save-bar")).toContainText("No changes");
+    await page.goto("/settings");
     await expect(row.getByTestId("group-scope-run")).toBeVisible();
     await expect(row.getByTestId("group-jobs")).toHaveText(`${job}, nightly_*`);
 
+    await row.getByTestId("group-menu").click();
     await row.getByTestId("remove-group").click();
     await page.getByTestId("remove-group-confirm").click();
     await expect(row).toHaveCount(0);
@@ -76,7 +80,7 @@ test("should hide the groups from anyone but the admin password", async ({ page 
 test("should say that single sign-on isn't set up yet", async ({ page }) => {
     // The test servers have no identity provider
     await page.goto("/settings");
-    await expect(page.getByTestId("sso-not-set-up")).toContainText("Single sign-on isn't set up on this server");
+    await expect(page.getByTestId("sso-not-set-up")).toContainText("SSO isn't set up");
     await expect(page.getByTestId("add-group")).toBeVisible();
 });
 
@@ -98,7 +102,7 @@ test("should show how many members of a group are signed in", async ({ page }) =
 test("should show an empty list of groups", async ({ page }) => {
     await page.route("**/api/groups/", (route) => route.fulfill({ json: { ssoEnabled: true, groups: [] } }));
     await page.goto("/settings");
-    await expect(page.getByTestId("no-groups")).toContainText("Nobody can sign in with single sign-on until you add one");
+    await expect(page.getByTestId("no-groups")).toContainText("Nobody can sign in with SSO until you add one");
 });
 
 test("should only offer a group member what their groups allow", async ({ page, wake }) => {
@@ -110,6 +114,7 @@ test("should only offer a group member what their groups allow", async ({ page, 
     const row = page.getByTestId(job);
     await expect(row).toBeVisible();
     await expect(row.getByTestId("run-job-button")).toHaveCount(0);
+    await row.getByTestId("job-menu").click();
     await expect(row.getByTestId("delete-job-button")).toHaveCount(0);
     await expect(row.getByTestId("edit-job-button")).toContainText("View");
     await expect(page.getByTestId("create-job")).toHaveCount(0);
@@ -145,7 +150,7 @@ test("should show a group member what a group change allows without a reload", a
     // The admin lets the group run the job. The server closes the member's
     // connection, and the page reads the permissions again when it reconnects
     await asMember(page, [{ scopes: ["read", "run"], allJobs: false, jobs: [job], patterns: [] }]);
-    const reloadedJobs = page.waitForResponse((response) => response.url().endsWith("/api/jobs/"));
+    const reloadedJobs = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/jobs/");
     socket.close();
     await expect(page.getByTestId(job).getByTestId("run-job-button")).toBeVisible();
     await reloadedJobs;
@@ -157,6 +162,8 @@ test("should keep the run buttons for a group member who may run the job", async
 
     await page.goto("/jobs");
     await expect(page.getByTestId(job).getByTestId("run-job-button")).toBeVisible();
+    await page.getByTestId(job).getByTestId("job-menu").click();
+    await expect(page.getByTestId(job).getByTestId("edit-job-button")).toBeVisible();
     await expect(page.getByTestId(job).getByTestId("delete-job-button")).toHaveCount(0);
 });
 
@@ -187,8 +194,12 @@ test("should stay logged in when the groups don't allow a request", async ({ pag
 });
 
 test("should go to the login page when the session ended", async ({ page }) => {
+    // The feed asks for the jobs too: the session ends after it has them, or
+    // that answer would lead to the login page before the click
+    const feedJobs = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/jobs/");
     await page.goto("/");
-    await expect(page.locator("header h6")).toHaveText("Feed");
+    await expect(page.getByTestId("page-title")).toHaveText("Builds");
+    await feedJobs;
     // The session ends: every request, the login check too, gets 401
     const ended = (route) =>
         route.fulfill({
@@ -197,9 +208,9 @@ test("should go to the login page when the session ended", async ({ page }) => {
             headers: { "WWW-Authenticate": 'Bearer realm="wakeci"' },
             body: "The session ended; log in again",
         });
-    await page.route("**/api/jobs/", ended);
+    await page.route((url) => url.pathname === "/api/jobs/", ended);
     await page.route("**/auth/_isLoggedIn", ended);
-    await page.locator('header a[href="/jobs"]').click();
+    await page.getByTestId("nav-jobs").click();
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByText("The session ended; log in again")).toBeVisible();
 });
@@ -212,7 +223,7 @@ test("should let the admin allow people in no group, and warn about write", asyn
         await expect(row.getByTestId("no-group-off")).toContainText("Can't sign in");
         await row.getByTestId("allow-no-group").click();
         await expect(page).toHaveURL(/\/settings\/no-group$/);
-        await expect(page.getByTestId("group-title")).toHaveText("none of the groups");
+        await expect(page.getByTestId("group-title")).toHaveText("everyone else");
 
         // Read on all jobs to start with; write gets a warning
         await expect(page.getByTestId("save-group")).toHaveText("Allow");
@@ -227,12 +238,16 @@ test("should let the admin allow people in no group, and warn about write", asyn
         await expect(row.getByTestId("no-group-signed-in")).toHaveText("nobody signed in");
 
         // Editing starts from the rule
+        await row.getByTestId("no-group-menu").click();
         await row.getByTestId("edit-no-group").click();
         await expect(page.getByTestId("save-group")).toHaveText("Save");
         await page.getByTestId("scope-run").check({ force: true });
         await page.getByTestId("save-group").click();
+        await expect(page.getByTestId("save-bar")).toContainText("No changes");
+        await page.goto("/settings");
         await expect(row.getByTestId("no-group-scope-run")).toBeVisible();
 
+        await row.getByTestId("no-group-menu").click();
         await row.getByTestId("turn-off-no-group").click();
         await page.getByTestId("turn-off-no-group-confirm").click();
         await expect(row.getByTestId("no-group-off")).toBeVisible();

@@ -2,6 +2,8 @@ import { createRouter, createWebHistory, isNavigationFailure, NavigationFailureT
 import { notify } from "@kyvg/vue3-notification";
 
 import { checkSession, requireAdmin, requireAuth, requireUsageAccess } from "./auth";
+import * as form from "./form";
+import * as places from "./places";
 import { store } from "./store/index";
 // Every full page load passes through /login while the session is checked,
 // so the login page is in the main chunk instead of one more request
@@ -9,6 +11,10 @@ import LoginView from "./views/LoginView.vue";
 
 const router = createRouter({
     history: createWebHistory(),
+    scrollBehavior: places.scrollBehavior,
+    // meta.section is the page in the menu that another page belongs to, such
+    // as the jobs for a job's insights: the menu highlights it, and the
+    // header's title links to it
     // Each page loads its code when it is first opened, so the first page
     // doesn't download the job editor (CodeMirror) and the rest
     routes: [
@@ -38,12 +44,14 @@ const router = createRouter({
         {
             path: "/analytics/usage",
             name: "analyticsUsage",
+            meta: { section: "/analytics" },
             component: () => import("./views/UsageView.vue"),
             beforeEnter: [requireAuth, requireUsageAccess],
         },
         {
             path: "/job/:name/insights",
             name: "jobInsights",
+            meta: { section: "/jobs" },
             component: () => import("./views/JobInsightsView.vue"),
             beforeEnter: requireAuth,
             props: true,
@@ -51,6 +59,7 @@ const router = createRouter({
         {
             path: "/job/:name",
             name: "jobEdit",
+            meta: { section: "/jobs" },
             component: () => import("./views/JobEditView.vue"),
             beforeEnter: requireAuth,
             props: true,
@@ -58,6 +67,7 @@ const router = createRouter({
         {
             path: "/build/:id",
             name: "build",
+            meta: { section: "/" },
             component: () => import("./views/BuildView.vue"),
             beforeEnter: requireAuth,
             props: function (route) {
@@ -79,6 +89,7 @@ const router = createRouter({
         {
             path: "/settings/groups/new",
             name: "groupCreate",
+            meta: { section: "/settings" },
             component: () => import("./views/GroupEditView.vue"),
             beforeEnter: [requireAuth, requireAdmin],
         },
@@ -86,6 +97,7 @@ const router = createRouter({
             // Not under /settings/groups/, where a group could have its name
             path: "/settings/no-group",
             name: "noGroupEdit",
+            meta: { section: "/settings" },
             component: () => import("./views/GroupEditView.vue"),
             beforeEnter: [requireAuth, requireAdmin],
             props: { noGroup: true },
@@ -93,6 +105,7 @@ const router = createRouter({
         {
             path: "/settings/groups/:name",
             name: "groupEdit",
+            meta: { section: "/settings" },
             component: () => import("./views/GroupEditView.vue"),
             beforeEnter: [requireAuth, requireAdmin],
             props: (route) => ({ groupName: route.params.name }),
@@ -106,12 +119,14 @@ const router = createRouter({
         {
             path: "/keys/new",
             name: "keyCreate",
+            meta: { section: "/keys" },
             component: () => import("./views/KeyCreateView.vue"),
             beforeEnter: requireAuth,
         },
         {
             path: "/keys/:id/edit",
             name: "keyEdit",
+            meta: { section: "/keys" },
             component: () => import("./views/KeyEditView.vue"),
             beforeEnter: requireAuth,
             props: (route) => ({ keyId: route.params.id }),
@@ -122,8 +137,17 @@ const router = createRouter({
             component: () => import("./views/HelpView.vue"),
             beforeEnter: checkSession,
         },
+        // An address that matches no page says so
+        {
+            path: "/:pathMatch(.*)*",
+            name: "notFound",
+            component: () => import("./components/NotFound.vue"),
+        },
     ],
 });
+
+places.install(router);
+form.install(router);
 
 // A page's chunk fails to load when the page came from the build before a
 // self-update, which had other chunk names. When wakeci now runs another
@@ -150,7 +174,7 @@ router.afterEach((to, from, failure) => {
 const versionCheckTimeout = 5000;
 
 function cantLoad() {
-    notify({ type: "error", text: "This page couldn't be loaded. Reload the page to try again." });
+    notify({ type: "error", text: "Couldn't load this page. Reload to try again." });
 }
 
 async function runningVersion() {

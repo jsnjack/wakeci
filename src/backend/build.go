@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/url"
 	"os"
@@ -102,6 +103,8 @@ type Build struct {
 	failedTask *Task
 	// liveLog is the log of the task that runs now, nil between tasks
 	liveLog atomic.Pointer[taskLogWriter]
+	// logBatch holds the log lines that wait to be sent to the browsers
+	logBatch logBatch
 	// abort is the abort request for the tasks that run now, guarded by mutex
 	abort *abortScope
 	// abortedWhileQueued is set by Queue.Abort for a queued build: it has no
@@ -336,9 +339,11 @@ func (b *Build) runTask(task *Task) ItemStatus {
 		b.Logger.Error("create task log", "task", task.ID, "err", err)
 		return StatusFailed
 	}
-	bw := &taskLogWriter{file: file, w: bufio.NewWriter(file)}
+	bw := &taskLogWriter{file: file, w: bufio.NewWriter(file), path: b.taskLogPath(task.ID), ansiPath: b.taskANSILogPath(task.ID)}
 	b.liveLog.Store(bw)
 	defer func() {
+		// The task's last lines go out before its status changes
+		b.flushLog()
 		b.liveLog.CompareAndSwap(bw, nil)
 		if closeErr := bw.Close(); closeErr != nil {
 			b.Logger.Error("close task log", "task", task.ID, "err", closeErr)
@@ -357,6 +362,10 @@ func (b *Build) runTask(task *Task) ItemStatus {
 	taskCmd.Env = os.Environ()
 	taskCmd.Dir = b.GetWorkspaceDir()
 	taskCmd.Env = append(taskCmd.Env, b.generateDefaultEnvVariables()...)
+	// Before the params and the task's env, which may set them otherwise
+	if b.Job.Color || task.Color {
+		taskCmd.Env = append(taskCmd.Env, colorEnv...)
+	}
 	b.mutex.Lock()
 	for idx := range b.Params {
 		for pkey, pval := range b.Params[idx] {
@@ -836,6 +845,7 @@ func (b *Build) records() (data, queued, started, stats []byte, err error) {
 		StartedAt:      b.StartedAt,
 		Duration:       b.Duration,
 		ETA:            b.ETA,
+		QueuedAt:       b.queuedAt,
 	})
 	if err != nil {
 		return nil, nil, nil, nil, err
@@ -894,15 +904,85 @@ type taskLogWriter struct {
 	file   *os.File
 	w      *bufio.Writer
 	closed bool
+	// lines counts the lines written, so each write knows its line number
+	lines int
+	// path is the log's, and ansiPath the colour log's, which ansi writes
+	// once a line has colours; empty ansiPath writes none
+	path      string
+	ansiPath  string
+	ansiFile  *os.File
+	ansi      *bufio.Writer
+	ansiFails bool
 }
 
-func (l *taskLogWriter) WriteString(s string) (int, error) {
+// writeLines writes plain, whole lines, to the log, and ansi, the same
+// lines with their colours, to the colour log, which starts at the first
+// line that has any (colored) with the lines before it. It returns the
+// number of plain's first line, counting from 1: one entry can be several
+// lines, such as a command of several lines that the log repeats.
+func (l *taskLogWriter) writeLines(plain, ansi string, colored bool) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.closed {
-		return 0, os.ErrClosed
+		return 0, errTaskLogClosed
 	}
-	return l.w.WriteString(s)
+	if colored && l.ansi == nil && l.ansiPath != "" && !l.ansiFails {
+		if err := l.startANSILocked(); err != nil {
+			// The plain log goes on; the page shows it without colours
+			l.ansiFails = true
+			L.Error("start colour log", "path", l.ansiPath, "err", err)
+		}
+	}
+	first := l.lines + 1
+	l.lines += strings.Count(plain, "\n")
+	if l.ansi != nil {
+		if _, err := l.ansi.WriteString(ansi); err != nil {
+			l.dropANSILocked(err)
+		}
+	}
+	_, err := l.w.WriteString(plain)
+	return first, err
+}
+
+// errTaskLogClosed is writeLines' answer once the task's log was closed: a
+// line then has no number, unlike one the file failed to take
+var errTaskLogClosed = errors.New("task log is closed")
+
+// dropANSILocked removes a colour log that failed to write: it would no
+// longer match the log line for line, and the log route serves the plain
+// log without it. The task's log goes on plain
+func (l *taskLogWriter) dropANSILocked(cause error) {
+	L.Error("write colour log, which is dropped", "path", l.ansiPath, "err", cause)
+	if err := errors.Join(l.ansiFile.Close(), os.Remove(l.ansiPath)); err != nil {
+		L.Error("remove colour log", "path", l.ansiPath, "err", err)
+	}
+	l.ansiFile, l.ansi, l.ansiFails = nil, nil, true
+}
+
+// startANSILocked creates the colour log with the lines the log has so far,
+// copied from the file, not read into memory: a task may print a lot before
+// its first colour
+func (l *taskLogWriter) startANSILocked() error {
+	if err := l.w.Flush(); err != nil {
+		return err
+	}
+	before, err := os.Open(l.path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = before.Close() }()
+	file, err := os.OpenFile(l.ansiPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, privateBuildFileMode)
+	if err != nil {
+		return err
+	}
+	ansi := bufio.NewWriter(file)
+	if _, err := io.Copy(ansi, before); err != nil {
+		// Without the lines before, it wouldn't match the log line for
+		// line; the log route serves the plain log then
+		return errors.Join(err, file.Close(), os.Remove(l.ansiPath))
+	}
+	l.ansiFile, l.ansi = file, ansi
+	return nil
 }
 
 // Flush writes out the buffered lines; it does nothing once the log is
@@ -912,6 +992,11 @@ func (l *taskLogWriter) Flush() error {
 	defer l.mu.Unlock()
 	if l.closed {
 		return nil
+	}
+	if l.ansi != nil {
+		if err := l.ansi.Flush(); err != nil {
+			l.dropANSILocked(err)
+		}
 	}
 	return l.w.Flush()
 }
@@ -924,7 +1009,15 @@ func (l *taskLogWriter) Close() error {
 		return nil
 	}
 	l.closed = true
-	return errors.Join(l.w.Flush(), l.file.Close())
+	err := errors.Join(l.w.Flush(), l.file.Close())
+	if l.ansi != nil {
+		if flushErr := l.ansi.Flush(); flushErr != nil {
+			l.dropANSILocked(flushErr)
+		} else {
+			err = errors.Join(err, l.ansiFile.Close())
+		}
+	}
+	return err
 }
 
 // flushLiveLog writes out the log of the task that runs now, so the file
@@ -960,23 +1053,98 @@ func (b *Build) ProcessLogEntry(line string, buffer *taskLogWriter, taskID int, 
 	// - redact servers from the log
 	//
 	// Note: Internal logs start with `>`
-	pline := fmt.Sprintf("[%10s] ", time.Since(startedAt).Truncate(time.Millisecond).String()) + StripColor(redactSecrets(line)) + "\n"
-	// Write to the task's log file
-	_, err := buffer.WriteString(pline)
+	prefix := fmt.Sprintf("[%10s] ", time.Since(startedAt).Truncate(time.Millisecond).String())
+	plain, ansi, colored := colorLine(line)
+	pline, aline := prefix+plain+"\n", prefix+ansi+"\n"
+	// Write to the task's log files
+	first, err := buffer.writeLines(pline, aline, colored)
+	if errors.Is(err, errTaskLogClosed) {
+		return
+	}
 	if err != nil {
+		// Still sent: those who watch need the output most when the disk
+		// is full
 		b.Logger.Error("write task log", "task", taskID, "err", err)
 	}
-
 	// Send the log to all subscribed users
-	msg := MsgBroadcast{
-		Type: "build:log:" + strconv.Itoa(b.ID),
-		Data: &CommandLogData{
-			TaskID: taskID,
-			Data:   pline,
-		},
-		Job: b.Job.Name,
+	b.queueLog(taskID, first, pline, aline, colored)
+}
+
+// logBatchDelay is how long a task's log lines wait to be sent together,
+// and logBatchMax how much text a message holds at most
+const (
+	logBatchDelay = 100 * time.Millisecond
+	logBatchMax   = 64 << 10
+)
+
+// logBatch collects a task's log lines for logBatchDelay, so a burst of
+// output reaches the browsers in a few messages instead of one a line, which
+// filled a client's queue of 1024 and disconnected it
+type logBatch struct {
+	mu    sync.Mutex
+	task  int
+	first int // the number of the batch's first line in the task's log
+	text  strings.Builder
+	// ansi is text with its colours, sent only if a line had any (colored)
+	ansi    strings.Builder
+	colored bool
+	timer   *time.Timer
+}
+
+// queueLog adds whole lines of task's log, the first numbered first, to the
+// lines that wait to be sent: text, and ansi with their colours if colored
+func (b *Build) queueLog(task, first int, text, ansi string, colored bool) {
+	batch := &b.logBatch
+	// Held until the batches it takes are sent, as in flushLog, so the timer
+	// and the task's output can't send theirs out of order
+	batch.mu.Lock()
+	defer batch.mu.Unlock()
+	if batch.text.Len() > 0 && batch.task != task {
+		WSHub.broadcast <- b.takeLogBatchLocked()
 	}
-	WSHub.broadcast <- &msg
+	if batch.text.Len() == 0 {
+		batch.task, batch.first = task, first
+	}
+	batch.text.WriteString(text)
+	batch.ansi.WriteString(ansi)
+	batch.colored = batch.colored || colored
+	if batch.text.Len() >= logBatchMax {
+		WSHub.broadcast <- b.takeLogBatchLocked()
+	} else if batch.timer == nil {
+		batch.timer = time.AfterFunc(logBatchDelay, b.flushLog)
+	}
+}
+
+// flushLog sends the lines that wait, at once. It holds batch.mu until they
+// are sent, so runTask's last flush waits for a batch the timer is sending,
+// and the task's last lines go out before its status changes
+func (b *Build) flushLog() {
+	batch := &b.logBatch
+	batch.mu.Lock()
+	defer batch.mu.Unlock()
+	if batch.text.Len() == 0 {
+		batch.timer = nil
+		return
+	}
+	WSHub.broadcast <- b.takeLogBatchLocked()
+}
+
+// takeLogBatchLocked empties the batch into a message; batch.mu is held
+func (b *Build) takeLogBatchLocked() *MsgBroadcast {
+	batch := &b.logBatch
+	if batch.timer != nil {
+		batch.timer.Stop()
+		batch.timer = nil
+	}
+	data := &CommandLogData{TaskID: batch.task, ID: batch.first, Data: batch.text.String()}
+	if batch.colored {
+		data.ANSI = batch.ansi.String()
+	}
+	msg := &MsgBroadcast{Type: "build:log:" + strconv.Itoa(b.ID), Data: data, Job: b.Job.Name}
+	batch.text.Reset()
+	batch.ansi.Reset()
+	batch.colored = false
+	return msg
 }
 
 // GetWorkspaceDir returns path to the workspace, where all user created files
@@ -1005,6 +1173,17 @@ func (b *Build) GetWakespaceDir() string {
 // taskLogPath returns the path to the output log of the task
 func (b *Build) taskLogPath(taskID int) string {
 	return wakespaceDir(b.ID) + taskLogName(taskID)
+}
+
+// taskANSILogName is the task's colour log, task_N.ansi.log: task_N.log line
+// for line, with the colour codes and hyperlinks of the task's output. Only
+// tasks that printed colours have one.
+func taskANSILogName(taskID int) string {
+	return fmt.Sprintf("task_%d.ansi.log", taskID)
+}
+
+func (b *Build) taskANSILogPath(taskID int) string {
+	return wakespaceDir(b.ID) + taskANSILogName(taskID)
 }
 
 // GetArtifactsDir returns location of artifacts folder

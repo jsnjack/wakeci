@@ -1,7 +1,11 @@
 <template>
     <article class="stat-tile">
         <div class="head">
-            <span class="label">{{ label }}</span>
+            <span
+                class="label"
+                :data-tip="tip || null"
+                >{{ label }}</span
+            >
             <DeltaChip
                 v-if="delta"
                 v-bind="delta"
@@ -51,6 +55,11 @@ export default {
             type: String,
             required: true,
         },
+        // Explains the name under the pointer
+        tip: {
+            type: String,
+            default: "",
+        },
         sub: {
             type: String,
             default: "",
@@ -85,11 +94,8 @@ export default {
     flex-direction: column;
     gap: var(--space-1);
     min-inline-size: 0;
-    margin: 0;
-    box-shadow: none;
     padding: var(--space-4);
-    background: var(--surface-container-low);
-    border: 1px solid var(--outline-variant);
+    background: var(--card);
     border-radius: var(--radius-container);
 }
 .head {

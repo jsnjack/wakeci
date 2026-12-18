@@ -132,9 +132,10 @@ test("should revoke a key", async ({ page, backend, playwright }) => {
         // Made while logged in with the admin password, so listed under it
         const card = page.getByTestId("key-group-admin-password").getByTestId(`key-${name}`);
         await expect(card).toContainText("Never expires");
+        await card.getByTestId("key-menu").click();
         await card.getByTestId("revoke-key").click();
         await page.getByTestId("revoke-key-confirm").click();
-        await expect(page.locator(".notification-content")).toContainText("Key revoked");
+        await expect(page.locator(".notification-content")).toContainText("revoked");
         await expect(card).toHaveCount(0);
         expect((await api.get("/api/jobs/")).status()).toBe(401);
     } finally {
@@ -163,21 +164,24 @@ test("should change a key's jobs and drop a scope, keeping its token", async ({ 
         await page.goto("/keys");
         const card = page.getByTestId(`key-${name}`);
         await expect(card.getByTestId("key-jobs")).toHaveText(first);
-        await expect(card.getByTestId("key-updated")).toHaveCount(0);
+        await card.getByTestId("key-menu").click();
         await card.getByTestId("edit-key").click();
         await expect(page).toHaveURL(/\/keys\/[0-9a-f]{12}\/edit$/);
         await expect(page.getByTestId("key-name")).toHaveValue(name);
+        const facts = page.getByTestId("key-facts");
+        await expect(facts).toHaveText(/^[0-9a-f]{12} · Created .+ with the admin password\s+· Expires in .+ · 0 requests$/);
         // Only the key's own scopes can be kept; none can be added
         await expect(page.getByTestId("scope-write")).toHaveCount(0);
         await page.getByTestId("scope-run").uncheck({ force: true });
-        await page.getByTestId(`key-job-${first}`).locator("input").uncheck({ force: true });
-        await page.getByTestId(`key-job-${second}`).locator("input").check({ force: true });
+        await page.getByTestId(`key-job-${first}`).locator("input").uncheck();
+        await page.getByTestId(`key-job-${second}`).locator("input").check();
         await page.getByTestId("save-key").click();
 
-        await expect(page).toHaveURL(/\/keys$/);
+        await expect(page.getByTestId("save-bar")).toContainText("No changes");
+        await expect(facts).toContainText(/Changed .+ with the admin password/);
+        await page.goto("/keys");
         await expect(card.getByTestId("key-jobs")).toHaveText(second);
-        await expect(card.locator(".chip")).toHaveText(["read"]);
-        await expect(card.getByTestId("key-updated")).toContainText("with the admin password");
+        await expect(card.getByTestId("key-scope")).toHaveText(["read"]);
         // The same token, with the new grant
         expect((await api.get(`/api/job/${second}`)).status()).toBe(200);
         expect((await api.get(`/api/job/${first}`)).status()).toBe(403);
@@ -217,7 +221,7 @@ test("should let the admin password revoke the access of a person", async ({ pag
 
     // Keys made with the admin password come first and are revoked one by one
     const password = page.getByTestId("key-group-admin-password");
-    await expect(password).toContainText("Made with the admin password");
+    await expect(password).toContainText("Created with the admin password");
     await expect(password.getByTestId("key-shared")).toBeVisible();
     await expect(password.getByTestId("revoke-person")).toHaveCount(0);
 
@@ -228,7 +232,7 @@ test("should let the admin password revoke the access of a person", async ({ pag
     await expect(alice.getByTestId("key-group-status")).toHaveText("· signed in");
     await expect(page.getByTestId("key-group-bob@example.com").getByTestId("key-group-status")).toHaveCount(0);
     await alice.getByTestId("revoke-person").click();
-    await expect(page.locator("dialog.active")).toContainText("revokes their 2 keys");
+    await expect(page.getByTestId("ask")).toContainText("revokes their 2 keys");
     await page.getByTestId("revoke-person-confirm").click();
     await expect(page.locator(".notification-content").filter({ hasText: "Signed out alice@example.com and revoked 2 keys" })).toBeVisible();
 
@@ -329,16 +333,17 @@ test("should show how much each key is used, per day", async ({ page, backend, p
 
     await page.goto("/keys");
     const row = page.getByTestId(`key-${name}`);
-    await expect(row.getByTestId("key-uses")).toHaveText("2 requests");
-    await expect(row.getByTestId("key-last-used")).toContainText("Used");
-    // The chart starts on the day the key was created: today
-    await expect(row.getByTestId("key-usage-bar")).toHaveCount(1);
-    await expect(row.getByTestId("key-usage-bar").locator("title")).toHaveText(/: 2 requests$/);
-    await expect(row.getByTestId("key-usage-total")).toHaveText("today");
-    await expect(row.getByTestId("key-usage").locator("svg")).toHaveAttribute("aria-label", /^2 requests today/);
+    await expect(row.getByTestId("key-uses")).toHaveText("2");
+    await expect(row.getByTestId("key-last-used")).toHaveText(/^Used (just now|.+ ago)$/);
+    // Every key has the same 30 days, today last
+    const bars = row.getByTestId("key-usage-bar");
+    await expect(bars).toHaveCount(30);
+    await expect(bars.last().locator("title")).toHaveText(/: 2 requests$/);
+    await expect(bars.first().locator("title")).toHaveText(/: no key yet$/);
+    await expect(row.getByTestId("key-usage").locator("svg")).toHaveAttribute("aria-label", /^2 requests in the last 30 days, most on .+ \(2\)$/);
 });
 
-test("should chart a key's days since it was created, at most 30", async ({ page }) => {
+test("should count a key's last 30 days, with all its requests in the tip", async ({ page }) => {
     const today = "2026-11-13";
     const young = {
         ...fakeKey("000000000001", "young", ""),
@@ -358,16 +363,91 @@ test("should chart a key's days since it was created, at most 30", async ({ page
     await page.goto("/keys");
 
     const youngRow = page.getByTestId("key-young");
-    await expect(youngRow.getByTestId("key-usage-bar")).toHaveCount(4);
-    await expect(youngRow.getByTestId("key-usage-bar").first().locator("title")).toHaveText(/: 0 requests$/);
-    await expect(youngRow.getByTestId("key-usage-bar").last().locator("title")).toHaveText(/: 370 requests$/);
-    // Not "386 in 30 days" next to "386 requests"
-    await expect(youngRow.getByTestId("key-usage-total")).toHaveText(/^since \S/);
-    await expect(youngRow.getByTestId("key-usage").locator("svg")).toHaveAttribute("aria-label", /^386 requests since .+, most on .+ \(370\)$/);
-    // The row's rounded corners must not clip the first and last bars
-    await expect(youngRow.getByTestId("key-usage").locator("svg")).toHaveCSS("border-top-left-radius", "0px");
+    const titles = youngRow.getByTestId("key-usage-bar").locator("title");
+    await expect(titles).toHaveCount(30);
+    await expect(titles.nth(25)).toHaveText(/: no key yet$/);
+    await expect(titles.nth(26)).toHaveText(/: 0 requests$/);
+    await expect(titles.last()).toHaveText(/: 370 requests$/);
+    await expect(youngRow.getByTestId("key-uses")).toHaveText("386");
 
     const oldRow = page.getByTestId("key-old");
-    await expect(oldRow.getByTestId("key-usage-bar")).toHaveCount(30);
-    await expect(oldRow.getByTestId("key-usage-total")).toHaveText("12 in 30 days");
+    await expect(oldRow.getByTestId("key-usage-bar").first().locator("title")).toHaveText(/: 0 requests$/);
+    await expect(oldRow.getByTestId("key-uses")).toHaveText("12");
+    await oldRow.getByTestId("key-uses").hover();
+    await expect(page.getByTestId("tip")).toHaveText("1,000 requests since the key was created");
+});
+
+test("should line up the facts of all keys under one set of headings", async ({ page }) => {
+    const keys = [
+        { ...fakeKey("000000000001", "short", ""), uses: 3, usesByDay: [{ day: "2026-12-17", uses: 3 }] },
+        {
+            ...fakeKey("000000000002", "a key with quite a long name, for the release automation", "ann@example.com", ["read", "run"]),
+            allJobs: false,
+            jobs: ["build", "test", "deploy"],
+            patterns: ["nightly_integration_*", "release_candidate_*", "scan_*"],
+        },
+    ];
+    const answer = (admin) => ({ json: { admin, people: admin ? ["ann@example.com"] : [], signedIn: [], today: "2026-12-17", keys } });
+    let admin = true;
+    await page.route(
+        (url) => url.pathname === "/api/keys/",
+        (route) => route.fulfill(answer(admin)),
+    );
+    const lefts = async (locator) => [
+        ...new Set((await locator.all()).length ? await locator.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().left))) : []),
+    ];
+    // With the admin password, by person; anyone else sees only their own,
+    // without a title
+    for (admin of [true, false]) {
+        await page.goto("/keys");
+        await expect(page.getByTestId("key-short")).toBeVisible();
+        for (const [heading, cy] of [
+            ["Can do", "key-scope"],
+            ["Requests, 30 days", "key-usage"],
+            ["Last used", "key-last-used"],
+            ["Expires", "key-expiry"],
+        ]) {
+            const name = page.getByText(heading, { exact: true });
+            await expect(name).toHaveCount(1);
+            const at = await lefts(page.getByTestId(cy));
+            expect(at, `${heading}, admin: ${admin}`).toEqual(await lefts(name));
+        }
+    }
+    // Long lists of jobs are cut, with all of them in the tip
+    const jobs = page.getByTestId(`key-${keys[1].name}`).getByTestId("key-jobs");
+    await expect(jobs).toHaveText("nightly_integration_*, release_candidate_* +1 and 3 jobs");
+    await jobs.hover();
+    await expect(page.getByTestId("tip")).toHaveText("nightly_integration_*, release_candidate_*, scan_*, build, test, deploy");
+    // A phone breaks the jobs, not the scopes
+    const scopes = page.getByTestId("key-scope");
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect(page.getByTestId("key-short").getByTestId("key-id")).toBeHidden();
+    const heights = await scopes.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().height));
+    expect(heights[1]).toBe(heights[0]);
+});
+
+test("should mark keys that expire soon and keys nobody uses", async ({ page }) => {
+    const at = (days) => new Date(Date.now() + days * 86400e3).toISOString();
+    const key = (i, name, expires, used) => ({ ...fakeKey(`00000000000${i}`, name, ""), expiresAt: expires && at(expires), lastUsedAt: used && at(used) });
+    const keys = [key(1, "fine", 60, -1), key(2, "soon", 13, -1), key(3, "expired", -1, -2), key(4, "forgotten", null, -31), key(5, "never", null, null)];
+    await page.route(
+        (url) => url.pathname === "/api/keys/",
+        (route) => route.fulfill({ json: { admin: true, people: [], signedIn: [], today: at(0).slice(0, 10), keys } }),
+    );
+    const marked = (name, cy) =>
+        page
+            .getByTestId(`key-${name}`)
+            .getByTestId(cy)
+            .evaluate((el) => el.classList.contains("attention"));
+    await page.goto("/keys");
+    await expect(page.getByTestId("key-expired").getByTestId("key-expiry")).toHaveText("Expired");
+    const marks = {};
+    for (const { name } of keys) {
+        marks[name] = [await marked(name, "key-expiry"), await marked(name, "key-last-used")];
+    }
+    expect(marks).toEqual({ fine: [false, false], soon: [true, false], expired: [true, false], forgotten: [false, true], never: [false, true] });
+    // A phone has room for the expiry only when it matters
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("key-soon").getByTestId("key-expiry")).toHaveText(/^Expires in/);
+    await expect(page.getByTestId("key-fine").getByTestId("key-expiry")).toBeHidden();
 });

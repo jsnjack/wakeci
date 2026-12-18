@@ -16,7 +16,7 @@ import (
 )
 
 // apiDocsScript draws the REST API docs with Scalar. In the Help page's
-// frame they take the app's colours (BeerCSS tokens) and theme and follow
+// frame they take the app's colours (tokens.css) and theme and follow
 // its toggle; opened on their own they follow the system's theme. Scalar's
 // AI agent, MCP generator, developer tools and telemetry talk to scalar.com,
 // so they are off (and the CSP would block them).

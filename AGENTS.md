@@ -47,6 +47,7 @@ src/backend/                 Go server (package main, module "wakeci")
   auth_limiter.go            Per-client failed-auth limiter and retry/reset response headers
   audit.go                   Audit log: who did what, AuditMi and the table of audited routes
   middleware.go               chi middleware: per-request logger, auth, CORS, security headers
+  colors.go                  Colour log of task output: SGR codes and hyperlinks kept, secrets redacted (docs/logs.md)
   handlers_*.go              HTTP handlers per resource (auth incl. SSO, jobs, job, build, feed, queue, settings, static, docs)
   wsclient.go, wshub.go      WebSocket hub: pushes build/feed updates to connected browsers
   query_parser.go            Feed search query parser (`+must -exclude "phrase" key:value`)
@@ -71,7 +72,10 @@ src/frontend/                Vue 3 + Vite SPA
 | [docs/deprecations.md](docs/deprecations.md) | Old parameters and fields that still work, their users and their removal |
 | [docs/settings.md](docs/settings.md) | Wakefile.yaml or the settings page, the settings file, `--import-settings` |
 | [docs/analytics.md](docs/analytics.md) | Build stats, who started a build, request stats (web UI, API, MCP), the analytics page, job insights |
-| [docs/ui-roadmap.md](docs/ui-roadmap.md) | The feed, labels, live updates, the build page, task logs, the jobs page, the run form or the styles (replacing BeerCSS): the planned changes and their evidence |
+| [docs/logs.md](docs/logs.md) | Task log files, colours, log messages, the log route, the log viewer and its search |
+| [docs/ui-roadmap.md](docs/ui-roadmap.md) | The feed, labels, live updates, the build page or task logs: the planned changes and their evidence |
+| [docs/administration.md](docs/administration.md) | A UI label or step that the users' admin guide names: single sign-on, API keys, the settings file, restarts, the audit log |
+| [docs/styles.md](docs/styles.md) | The frontend: styles, `.ui`, icons (`npm run icons`), the look, and the rules every page follows: Back, forms, asking, rows, search, words |
 
 ---
 
@@ -155,6 +159,7 @@ make check      # fmt, vet, build, test, lint, lintf, isolated parallel producti
 make testprod   # build once, then run Playwright E2E tests in parallel
 make testdev    # build once, then run the isolated E2E suite with visible browsers
 make testreport # open the last E2E HTML report from the repository root
+make screens    # screenshots of every page vs master's (BASE=<commit>); diffs in testreport
 make release    # test + testprod, then publish bin/wakeci as a GitHub release
 ```
 
@@ -303,20 +308,10 @@ AGENTS.universal.md for the general contract.
   revoke), and only the hash of the secret is stored.
 - **Who may not edit jobs (keys, SSO users without write) can't send run
   parameters that reference a secret or hold a quote, line break or NUL**
-  (`rejectUnsafeParams`, `paramsUntrusted`). Run parameters go
-  through `injectSecrets`, so they could otherwise send any secret
-  wherever the job sends that parameter. A line break, or a quote on one
-  line, would let them add variables such as `BASH_ENV` to `build.env` through
-  the documented `echo "NAME=$VALUE"`: godotenv starts a new variable after
-  a quoted value (`TARGET="a" BASH_ENV=...`). Without quotes it reads the
-  rest of the line as one value, checked for godotenv v1.5.1. In
-  their builds (`Build.untrustedParams`, passed to `CreateBuild`
-  because it starts the `on_pending` tasks), `build.env` values skip
-  `injectSecrets`, because godotenv expands variables and a job can rewrite a
-  param, so a reference could be put together after the check. Cron, the
-  password and write keep the old rules. This can't stop a job
-  that sends a secret to a destination taken from a parameter; such a job
-  trusts whoever can run it.
+  (`rejectUnsafeParams`, `paramsUntrusted`), and `build.env` skips
+  `injectSecrets` in their builds, or they could read any secret or add
+  variables such as `BASH_ENV`. Why each rule, and what it can't stop:
+  [docs/access.md](docs/access.md#untrusted-run-parameters).
 - **Build artifacts run sandboxed on wakeci's own origin**
   (`storageCSP` in `StorageSecurityMi`). An HTML report is built by a job and
   opened by a logged-in user, so it must not act as that user. It can't send

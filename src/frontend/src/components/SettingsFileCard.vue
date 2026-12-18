@@ -1,54 +1,30 @@
 <template>
-    <dialog
-        :class="{ active: chosen !== null }"
-        class="padding"
-    >
-        <div v-if="chosen">
-            Import <b>{{ chosen.name }}</b
-            >? It sets every setting the file has, and its SSO groups replace all groups. A file with a mistake changes nothing.
-        </div>
-        <nav class="right-align">
-            <button
-                class="border"
-                @click.prevent="chosen = null"
-            >
-                Cancel
-            </button>
-            <button
-                data-cy="settings-import-confirm"
-                :disabled="importing"
-                @click.prevent="importFile"
-            >
-                Import
-            </button>
-        </nav>
-    </dialog>
-
     <section
-        class="no-margin"
+        class="stack gap-3"
         data-cy="settings-file"
     >
-        <h6 class="small no-margin">Settings file</h6>
-        <p class="muted description">
-            The settings on this page, the SSO groups and people in no group as YAML, for a backup, review in git or another server. Importing a file sets what
-            it has; the password and API keys are never in it. On a stopped server: <code>wakeci --import-settings file.yaml</code>.
+        <h2 class="section-title">Settings file</h2>
+        <p class="muted">
+            Back up these settings as YAML, or copy them to another server. The password and API keys are left out. Importing changes only what the file
+            contains. On a stopped server: <code>wakeci --import-settings file.yaml</code>.
         </p>
-        <nav class="no-margin">
+        <div class="cluster gap-2">
             <a
-                class="button border small-round"
+                class="btn btn-outline btn-ghost"
                 href="/api/settings/export"
                 download
                 data-cy="settings-download"
             >
-                <i>download</i>
+                <i class="icon small">download</i>
                 <span>Download</span>
             </a>
             <button
-                class="border small-round"
+                type="button"
+                class="btn btn-outline btn-ghost"
                 data-cy="settings-import"
-                @click.prevent="$refs.file.click()"
+                @click="$refs.file.click()"
             >
-                <i>upload</i>
+                <i class="icon small">upload</i>
                 <span>Import</span>
             </button>
             <input
@@ -59,21 +35,22 @@
                 data-cy="settings-import-file"
                 @change="choose"
             />
-        </nav>
+        </div>
     </section>
 </template>
 
 <script>
+import { ask } from "@/ask.js";
 import axios from "axios";
 
 // How the notification names what an import set
 const names = {
     concurrentBuilds: "concurrent builds",
-    buildHistorySize: "builds to preserve",
+    buildHistorySize: "builds to keep",
     apiKeyRate: "API key steady rate",
     apiKeyBurst: "API key burst size",
     ssoGroups: "SSO groups",
-    ssoNoGroup: "people in no group",
+    ssoNoGroup: "everyone else",
 };
 
 // SettingsFileCard downloads the settings as YAML and imports such a file.
@@ -81,18 +58,25 @@ const names = {
 // everyone else.
 export default {
     emits: ["imported"],
-    data: function () {
-        return { chosen: null, importing: false };
-    },
     methods: {
-        choose(event) {
-            this.chosen = event.target.files[0] || null;
-            // So choosing the same file again opens the dialog again
+        async choose(event) {
+            const file = event.target.files[0];
+            // So choosing the same file again asks again
             event.target.value = "";
+            const yes =
+                file &&
+                (await ask({
+                    title: `Import ${file.name}?`,
+                    text: "It changes every setting in the file. If it has SSO groups, they replace all the groups here. A file with a mistake changes nothing.",
+                    action: "Import",
+                    danger: false,
+                    cy: "settings-import-confirm",
+                }));
+            if (yes) {
+                this.importFile(file);
+            }
         },
-        importFile() {
-            const file = this.chosen;
-            this.importing = true;
+        importFile(file) {
             file.text()
                 .then((text) => axios.post("/api/settings/import", text, { headers: { "Content-Type": "application/yaml" } }))
                 .then((response) => {
@@ -100,21 +84,16 @@ export default {
                     this.$notify({ text: `Imported ${applied.join(", ")}`, type: "primary" });
                     this.$emit("imported");
                 })
-                .catch(() => {})
-                .finally(() => {
-                    this.chosen = null;
-                    this.importing = false;
-                });
+                .catch(() => {});
         },
     },
 };
 </script>
 
 <style scoped>
-.description {
-    margin: 0.5rem 0;
-}
-.muted {
-    opacity: 0.7;
+code {
+    padding: 1px 5px;
+    border-radius: 4px;
+    background-color: var(--surface-container-high);
 }
 </style>

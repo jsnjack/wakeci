@@ -11,8 +11,8 @@
 
 <script>
 import description from "@/assets/configDescription.yaml?raw";
+import { darkEditor } from "@/editorTheme.js";
 import { yaml } from "@codemirror/lang-yaml";
-import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView } from "@codemirror/view";
 import { Codemirror } from "vue-codemirror";
 import vuex from "vuex";
@@ -31,7 +31,7 @@ export default {
         extensions() {
             const exts = [yaml(), EditorView.editable.of(false)];
             if (this.theme === "dark") {
-                exts.push(oneDark);
+                exts.push(darkEditor);
             }
             return exts;
         },

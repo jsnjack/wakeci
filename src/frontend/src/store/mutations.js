@@ -43,14 +43,12 @@ const mutations = {
         }
     },
     SET_CURRENT_PAGE(state, value) {
-        // value can be a string or object with keys 'title' and 'icon'
-        if (typeof value === "object" && value !== null) {
-            state.currentPage = value.title;
-            document.title = value.icon + " " + value.title + " - wakeci";
-        } else {
-            state.currentPage = value;
-            document.title = value + " - wakeci";
-        }
+        // The header's title, or an object with it and, for the browser's
+        // tab, tab instead of it and an icon before it. A tab starts with
+        // the name of what it shows, as its end is cut off
+        const { title, tab, icon } = typeof value === "string" ? { title: value } : value;
+        state.currentPage = title;
+        document.title = `${icon ? `${icon} ` : ""}${tab || title} · wakeci`;
     },
     SET_QUEUE_STATUS(state, status) {
         state.queue = {
@@ -58,12 +56,17 @@ const mutations = {
             abortAt: status.abortAt || null,
             restartVersion: status.restartVersion || "",
             buildsAborted: status.buildsAborted === true,
+            queuedIDs: status.queuedIDs || [],
         };
         state.queueStatusCount++;
     },
-    SET_THEME(state, value) {
-        state.theme = value;
-        window.localStorage.setItem("theme", value);
+    // SET_THEME sets the theme; picked, the user's choice, is kept, while a
+    // theme that follows the system is not
+    SET_THEME(state, { theme, picked = true }) {
+        state.theme = theme;
+        if (picked) {
+            window.localStorage.setItem("theme", theme);
+        }
     },
     SUBSCRIBE_NOTIFICATION(state, buildId) {
         if (!state.notifyOnBuildStatusUpdate.includes(buildId)) {

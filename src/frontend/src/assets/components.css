@@ -1,0 +1,1062 @@
+/* The app's own components (docs/styles.md). They work inside an element
+   with the class ui, where every element starts from the browser's styles,
+   so a component sets all it needs. Spacing comes from gap, not from
+   margins. */
+
+/* -- The scope ---------------------------------------------------------- */
+
+/* Positioned, so what a page places absolutely stays inside it */
+.ui {
+  position: relative;
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: var(--line-height);
+  letter-spacing: normal;
+  color: var(--on-surface);
+}
+
+/* SVG keeps its own styles: rolling it back would also drop the fill and
+   stroke attributes that draw the charts */
+.ui :where(:not(svg, svg *)),
+.ui :where(:not(svg, svg *))::before,
+.ui :where(:not(svg, svg *))::after {
+  all: revert;
+}
+
+.ui *,
+.ui *::before,
+.ui *::after {
+  box-sizing: border-box;
+}
+
+.ui :where(h1, h2, h3, h4, h5, h6, p, figure, blockquote, dl, dd, pre) {
+  margin: 0;
+}
+
+.ui :where(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ui :where(h1) {
+  font-size: var(--text-xl);
+}
+
+.ui :where(h2) {
+  font-size: var(--text-lg);
+}
+
+.ui :where(a) {
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.ui :where(a:hover) {
+  text-decoration: underline;
+}
+
+.ui :where(code, kbd, pre, samp) {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.ui :where(:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ui :where(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--primary);
+}
+
+/* -- Layout --------------------------------------------------------------- */
+
+/* A page's column: centred, at most 1200 px wide */
+.ui .container {
+  inline-size: 100%;
+  max-inline-size: 1200px;
+  margin-inline: auto;
+  padding: var(--space-4);
+}
+
+/* Layout classes also work on the .ui element itself, a page's root */
+
+/* Children one under the other */
+.ui.stack,
+.ui .stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap, var(--space-3));
+}
+
+/* Children side by side, wrapping */
+.ui.cluster,
+.ui .cluster {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap, var(--space-2));
+}
+
+.ui .cluster.nowrap {
+  flex-wrap: nowrap;
+}
+
+.ui .between {
+  justify-content: space-between;
+}
+
+.ui .end {
+  justify-content: flex-end;
+}
+
+/* Takes the room left in a stack or cluster */
+.ui .grow {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* Columns at least --min wide, as many as fit */
+.ui.cols,
+.ui .cols {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--min, 16rem), 100%), 1fr)
+  );
+  gap: var(--gap, var(--space-4));
+}
+
+.ui.gap-0,
+.ui .gap-0 {
+  --gap: 0;
+}
+.ui.gap-1,
+.ui .gap-1 {
+  --gap: var(--space-1);
+}
+.ui.gap-2,
+.ui .gap-2 {
+  --gap: var(--space-2);
+}
+.ui.gap-3,
+.ui .gap-3 {
+  --gap: var(--space-3);
+}
+.ui.gap-4,
+.ui .gap-4 {
+  --gap: var(--space-4);
+}
+.ui.gap-6,
+.ui .gap-6 {
+  --gap: var(--space-6);
+}
+
+/* -- Surfaces ------------------------------------------------------------- */
+
+.ui .panel {
+  background-color: var(--card);
+  border-radius: var(--radius-container);
+  padding: var(--space-4);
+}
+
+/* Connected cards: the rows of one group, such as the builds of a day. They
+   sit close together, and only the group's outer corners are round, so the
+   group reads as one block. A row is .card-row, or an element that holds
+   one, such as a task with its log */
+.ui .rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ui .rows > * {
+  border-radius: var(--radius-inner);
+  background-color: var(--card);
+}
+
+.ui .rows > :first-child {
+  border-start-start-radius: var(--radius-container);
+  border-start-end-radius: var(--radius-container);
+}
+
+.ui .rows > :last-child {
+  border-end-start-radius: var(--radius-container);
+  border-end-end-radius: var(--radius-container);
+}
+
+.ui .rows > .card-row:hover {
+  background-color: var(--card-hover);
+}
+
+/* A click anywhere on the row opens what it is about (rows.js) */
+.ui .rows > .card-row.opens {
+  cursor: pointer;
+}
+
+/* The end of a row: its main action by name, and a menu with the rest, in the
+   same place in every list. On a phone the action is its icon alone */
+.ui .row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  cursor: default;
+}
+
+.ui .row-name {
+  color: var(--on-surface);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .ui .row-actions > .btn {
+    inline-size: 34px;
+    block-size: 34px;
+    padding: 0;
+    border-color: transparent;
+  }
+  .ui .row-actions > .btn > :not(.icon) {
+    display: none;
+  }
+}
+
+/* What a part of a page is about: a section, or a group of rows */
+.ui .section-title,
+.ui .rows-title {
+  color: var(--on-surface);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.ui .rows-title {
+  padding: 0 var(--space-1);
+  margin-block-end: var(--space-2);
+}
+
+/* A list whose items are divided by thin lines */
+.ui .divided > * + * {
+  border-block-start: 1px solid var(--outline-variant);
+}
+
+.ui .rule {
+  border: none;
+  border-block-start: 1px solid var(--outline-variant);
+  margin: 0;
+  inline-size: 100%;
+}
+
+/* -- Text ----------------------------------------------------------------- */
+
+.ui .muted {
+  color: var(--on-surface-variant);
+}
+
+.ui .text-sm {
+  font-size: var(--text-sm);
+}
+
+.ui .text-lg {
+  font-size: var(--text-lg);
+}
+
+.ui .title {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.ui .strong {
+  font-weight: 600;
+}
+
+.ui .mono {
+  font-family: var(--font-mono);
+}
+
+.ui .nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.ui .ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-inline-size: 0;
+}
+
+.ui .nowrap-text {
+  white-space: nowrap;
+}
+
+/* Read by screen readers, not shown */
+.ui .sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Material Symbols, by ligature name: <i class="icon">search</i>. The font
+   has only the icons in use: after adding one, run npm run icons
+   (scripts/icons.mjs). Block, so a name never shows as text while it loads. */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/material-symbols.woff2") format("woff2");
+}
+
+.ui .icon {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  flex: none;
+}
+
+.ui .icon.small {
+  font-size: 16px;
+}
+
+.ui .icon.large {
+  font-size: 32px;
+}
+
+/* -- Buttons -------------------------------------------------------------- */
+
+/* Kinds: .btn (tonal), .btn-primary, .btn-ghost (text only) and
+   .ui .btn-danger; sizes: the default and .btn-sm; .btn-icon for an icon alone,
+   which then needs an aria-label */
+.ui .btn {
+  --_bg: var(--secondary-container);
+  --_fg: var(--on-secondary-container);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  block-size: 34px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background-color: var(--_bg);
+  color: var(--_fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ui .btn:hover {
+  background-color: color-mix(in srgb, var(--_fg) 8%, var(--_bg));
+  text-decoration: none;
+}
+
+.ui .btn:active {
+  background-color: color-mix(in srgb, var(--_fg) 14%, var(--_bg));
+}
+
+.ui .btn-primary {
+  --_bg: var(--primary);
+  --_fg: var(--on-primary);
+}
+
+.ui .btn-ghost {
+  --_bg: transparent;
+  --_fg: var(--on-surface);
+}
+
+.ui .btn-ghost:hover {
+  background-color: color-mix(in srgb, var(--_fg) 8%, transparent);
+}
+
+.ui .btn-ghost:active {
+  background-color: color-mix(in srgb, var(--_fg) 14%, transparent);
+}
+
+.ui .btn-danger {
+  --_bg: var(--error);
+  --_fg: var(--on-error);
+}
+
+.ui .btn-outline {
+  border-color: var(--outline-variant);
+}
+
+/* What can't be undone, beside other actions: red, but not filled */
+.ui .btn-danger.btn-outline {
+  border-color: currentColor;
+  background-color: transparent;
+  color: var(--error);
+}
+
+.ui .btn-danger.btn-outline:hover {
+  background-color: color-mix(in srgb, var(--error) 10%, transparent);
+}
+
+.ui .btn-sm {
+  block-size: 28px;
+  padding: 0 10px;
+}
+
+/* A page's main action */
+.ui .btn-lg {
+  block-size: 40px;
+  padding: 0 18px;
+  font-size: var(--text-md);
+}
+
+.ui .btn-icon {
+  inline-size: 34px;
+  padding: 0;
+}
+
+.ui .btn-sm.btn-icon {
+  inline-size: 28px;
+}
+
+/* A filter: grey until it is on */
+.ui .btn-filter {
+  --_bg: var(--chip);
+  --_fg: var(--on-surface);
+}
+
+/* A toggle that is on, such as a filter, or a menu with choices made */
+.ui .btn[aria-pressed="true"],
+.ui .btn.picked {
+  --_bg: var(--secondary-container);
+  --_fg: var(--on-secondary-container);
+  border-color: var(--primary);
+}
+
+.ui .btn:disabled,
+.ui .btn[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
+
+/* -- Fields --------------------------------------------------------------- */
+
+/* A label above its control, with an optional hint under it */
+.ui .form-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.ui .label-text {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--on-surface-variant);
+}
+
+.ui .hint {
+  font-size: var(--text-sm);
+  color: var(--on-surface-variant);
+}
+
+.ui .input,
+.ui .select,
+.ui .textarea {
+  font: inherit;
+  font-size: var(--text-md);
+  color: var(--on-surface);
+  background-color: var(--surface-container-lowest);
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-control);
+  block-size: 36px;
+  padding: 0 var(--space-3);
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+.ui .textarea {
+  block-size: auto;
+  padding: var(--space-2) var(--space-3);
+  resize: vertical;
+}
+
+.ui .input:focus,
+.ui .select:focus,
+.ui .textarea:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+  border-color: var(--primary);
+}
+
+.ui .input::placeholder,
+.ui .textarea::placeholder {
+  color: var(--on-surface-variant);
+  opacity: 0.8;
+}
+
+/* An input with an icon at its start, such as a search box */
+.ui .input-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.ui .input-icon > .icon {
+  position: absolute;
+  inset-inline-start: 10px;
+  color: var(--on-surface-variant);
+  pointer-events: none;
+}
+
+.ui .input-icon > .input {
+  padding-inline-start: 38px;
+  border-radius: var(--radius-pill);
+}
+
+/* The search box (SearchField.vue) */
+.ui .search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.ui .search-field > .input {
+  block-size: 40px;
+  inline-size: 100%;
+  padding-inline: 42px 38px;
+  border-radius: var(--radius-pill);
+  border-color: var(--outline);
+}
+
+.ui .search-field > .icon {
+  position: absolute;
+  inset-inline-start: 13px;
+  color: var(--on-surface-variant);
+  pointer-events: none;
+}
+
+.ui .search-field > .btn,
+.ui .search-field > kbd {
+  position: absolute;
+  inset-inline-end: 7px;
+}
+
+.ui .search-field > kbd {
+  inset-inline-end: 12px;
+  padding: 0 6px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 4px;
+  color: var(--on-surface-variant);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+/* No keyboard to press / on */
+@media (pointer: coarse), (max-width: 600px) {
+  .ui .search-field > kbd {
+    display: none;
+  }
+}
+
+/* An on and off switch: <input type="checkbox" role="switch"> */
+.ui input[role="switch"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  inline-size: 44px;
+  block-size: 26px;
+  margin: 0;
+  border: 2px solid var(--outline);
+  border-radius: var(--radius-pill);
+  background-color: var(--chip);
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.ui input[role="switch"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-start: 4px;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background-color: var(--outline);
+  transition: translate 0.15s;
+}
+
+.ui input[role="switch"]:checked {
+  border-color: var(--primary);
+  background-color: var(--primary);
+}
+
+.ui input[role="switch"]:checked::before {
+  translate: 18px 0;
+  scale: 1.25;
+  background-color: var(--on-primary);
+}
+
+.ui input[role="switch"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ui input[role="switch"].small {
+  inline-size: 34px;
+  block-size: 20px;
+}
+
+.ui input[role="switch"].small::before {
+  inset-block-start: 3px;
+  inset-inline-start: 3px;
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+.ui input[role="switch"].small:checked::before {
+  translate: 14px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui input[role="switch"],
+  .ui input[role="switch"]::before {
+    transition: none;
+  }
+}
+
+/* -- Choices -------------------------------------------------------------- */
+
+/* Buttons joined into one control, the chosen one marked with
+   aria-pressed="true" */
+/* As wide as its buttons, also in a stack, which would stretch it; it
+   scrolls when wider than its place, e.g. four tabs on a phone */
+.ui .segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  max-inline-size: 100%;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--radius-pill);
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+/* In a row it lines up with what is beside it */
+.ui .cluster > .segmented {
+  align-self: auto;
+}
+
+.ui .segmented > * {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  block-size: 32px;
+  padding: 0 14px;
+  border: none;
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.ui .segmented > * + * {
+  border-inline-start: 1px solid var(--outline-variant);
+}
+
+.ui .segmented > :hover {
+  background-color: color-mix(in srgb, var(--on-surface) 6%, transparent);
+  text-decoration: none;
+}
+
+.ui .segmented > [aria-pressed="true"] {
+  background-color: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-weight: 500;
+}
+
+/* Tabs, the open one marked with aria-selected="true" or as the current
+   page (aria-current) */
+.ui .tabbar {
+  display: flex;
+  gap: var(--space-4);
+  border-block-end: 1px solid var(--outline-variant);
+  overflow-x: auto;
+}
+
+.ui .tabbar > * {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  border: none;
+  border-block-end: 2px solid transparent;
+  margin-block-end: -1px;
+  background: none;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.ui .tabbar > :hover {
+  color: var(--on-surface);
+  text-decoration: none;
+}
+
+.ui .tabbar > [aria-selected="true"],
+.ui .tabbar > [aria-current="page"] {
+  color: var(--primary);
+  border-block-end-color: var(--primary);
+}
+
+/* -- Tags (ParamTag.vue) --------------------------------------------------- */
+
+/* A build's parameter: its name in grey, then its value. A label is filled,
+   any other parameter outlined */
+.ui .tag {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 20rem;
+  block-size: 24px;
+  border-radius: var(--radius-control);
+  box-shadow: inset 0 0 0 1px var(--outline-variant);
+  color: var(--on-surface);
+  font-size: var(--text-sm);
+  line-height: 1;
+}
+
+.ui .tag.whole {
+  flex: none;
+}
+
+.ui .tag.label {
+  background-color: var(--chip);
+  box-shadow: none;
+}
+
+.ui .tag-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 0 9px;
+  border: none;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+.ui button.tag-text {
+  cursor: pointer;
+}
+
+.ui button.tag-text:hover .tag-value {
+  text-decoration: underline;
+}
+
+/* Line height for the letters' tails, which overflow: hidden would cut */
+.ui .tag-name,
+.ui .tag-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+
+/* Both show in full where there is room. Where there isn't, a long name is
+   cut first, down to 10 letters, and then the value */
+.ui .tag-name {
+  flex: none;
+  color: var(--on-surface-variant);
+}
+
+.ui .tag-name.long {
+  flex: 0 1000 auto;
+  min-inline-size: 10ch;
+}
+
+.ui .tag-value {
+  flex: 0 1 auto;
+}
+
+.ui .tag.label .tag-value {
+  font-weight: 500;
+}
+
+/* At the job's default: there, but behind what the build is about */
+.ui .tag.unchanged {
+  box-shadow: none;
+}
+
+.ui .tag.unchanged .tag-text {
+  padding-inline: 5px;
+}
+
+.ui .tag.unchanged .tag-value {
+  color: var(--on-surface-variant);
+}
+
+.ui .tag-value.empty {
+  font-style: italic;
+}
+
+/* The copy button joins the tag's end when the pointer or the focus is on
+   it, over what is next to it, so the tags don't move */
+.ui .tag-copy {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(100% - 4px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background-color: var(--chip);
+  color: var(--on-surface-variant);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ui .tag-copy > .icon {
+  font-size: 15px;
+}
+
+.ui .tag-copy:hover {
+  color: var(--on-surface);
+}
+
+.ui .tag-copy:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .ui .tag:hover .tag-copy {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* How many more there are; a click shows them */
+.ui .tag-more {
+  flex: none;
+  block-size: 24px;
+  padding: 0 7px;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--on-surface-variant);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ui .tag-more:hover {
+  background-color: var(--chip);
+  color: var(--on-surface);
+}
+
+/* -- Tooltips ------------------------------------------------------------- */
+
+/* data-tip="Text" on an element; tips.js shows it in this bubble, placed
+   next to the element inside the window. Here also inside .ui, since a tip
+   in a dialog sits in the dialog */
+.tip-bubble,
+.ui .tip-bubble {
+  position: fixed;
+  z-index: 1000;
+  max-inline-size: min(28rem, calc(100vw - 16px));
+  padding: 4px 8px;
+  border-radius: 6px;
+  background-color: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+/* -- Dialogs (UiDialog.vue, on the native <dialog>) ------------------------ */
+
+.ui .modal {
+  inline-size: min(560px, calc(100vw - 2 * var(--space-4)));
+  max-block-size: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-6);
+  border: none;
+  border-radius: var(--radius-container);
+  background-color: var(--surface-container-high);
+  color: var(--on-surface);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.3);
+  overflow: auto;
+  /* A long job name wraps instead of making the dialog scroll sideways */
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+
+.ui .modal.wide {
+  inline-size: min(820px, calc(100vw - 2 * var(--space-4)));
+}
+
+.ui .modal::backdrop {
+  background-color: rgb(0 0 0 / 0.4);
+}
+
+.ui .modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* -- Menus (UiMenu.vue) --------------------------------------------------- */
+
+.ui .menu {
+  position: relative;
+  display: inline-flex;
+}
+
+/* UiMenu places it; scrolling to its end doesn't move the page */
+.ui .menu-list {
+  position: fixed;
+  overscroll-behavior: contain;
+  z-index: 40;
+  min-inline-size: 12rem;
+  max-inline-size: calc(100vw - 16px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1) 0;
+  border: 1px solid var(--outline-variant);
+  border-radius: 12px;
+  background-color: var(--surface-container-high);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.2);
+}
+
+.ui .menu-list > * {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  background: none;
+  color: var(--on-surface);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ui .menu-list > :hover,
+.ui .menu-list > :focus-visible {
+  background-color: color-mix(in srgb, var(--on-surface) 8%, transparent);
+  text-decoration: none;
+  outline: none;
+}
+
+/* What can't be undone */
+.ui .menu-list > .danger {
+  color: var(--error);
+}
+
+.ui .menu-list > [aria-current] {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+/* -- Status (StatusIcon.vue) --------------------------------------------- */
+
+/* A filled circle in the status's colour, with its shape on it */
+.ui .status-icon {
+  --_size: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--_size);
+  block-size: var(--_size);
+  flex: none;
+  border-radius: 50%;
+  background-color: var(--_c, var(--status-pending));
+  color: var(--_on, var(--on-status-pending));
+}
+
+.ui .status-icon > .icon {
+  font-size: calc(var(--_size) * 0.62);
+}
+
+.ui .status-icon.small {
+  --_size: 26px;
+}
+
+.ui .status-icon.large {
+  --_size: 48px;
+}
+
+/* Not run: a dashed outline */
+.ui .status-icon.not-run {
+  border: 2px dashed var(--outline);
+  background: none;
+}
+
+.ui .status-icon.turning > .icon {
+  animation: status-turn 2.4s linear infinite;
+}
+
+/* A turning ring, while something loads */
+.ui .status-ring {
+  inline-size: 80%;
+  block-size: 80%;
+  border: 2.5px solid color-mix(in srgb, var(--_c) 25%, transparent);
+  border-block-start-color: var(--_c);
+  border-radius: 50%;
+  animation: status-turn 0.9s linear infinite;
+}
+
+@keyframes status-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui .status-ring,
+  .ui .status-icon.turning > .icon {
+    animation: none;
+  }
+}

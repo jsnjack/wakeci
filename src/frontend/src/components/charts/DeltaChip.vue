@@ -3,7 +3,7 @@
         v-if="text"
         class="delta"
         :class="tone"
-        :title="tip || null"
+        :data-tip="tip || null"
         data-cy="delta"
     >
         <span aria-hidden="true">{{ arrow }}</span>

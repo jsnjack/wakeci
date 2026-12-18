@@ -4,21 +4,20 @@
             <li
                 v-for="item in shownItems"
                 :key="item.key"
-                class="bar-row"
-                :title="item.tip || null"
+                class="row"
+                :data-tip="item.tip || null"
                 :data-cy="item.cy || null"
             >
                 <span class="label">
                     <i
                         v-if="item.icon"
-                        class="tiny"
+                        class="icon small"
                         aria-hidden="true"
                         >{{ item.icon }}</i
                     >
                     <router-link
                         v-if="item.to"
                         :to="item.to"
-                        class="link"
                         >{{ item.label }}</router-link
                     >
                     <span v-else>{{ item.label }}</span>
@@ -47,7 +46,7 @@
                     >
                         <span class="track"
                             ><span
-                                class="bar-fill"
+                                class="fill"
                                 :class="barClass"
                                 :style="{ width: widthOf(item) }"
                             ></span
@@ -59,7 +58,7 @@
         <button
             v-if="limit && items.length > limit"
             type="button"
-            class="chip small more"
+            class="btn btn-sm btn-ghost more"
             data-cy="bar-more"
             :aria-expanded="all ? 'true' : 'false'"
             @click="all = !all"
@@ -148,8 +147,7 @@ ul {
 ul.with-share {
     grid-template-columns: minmax(0, 1fr) max-content max-content;
 }
-/* Not "row" or "fill", which BeerCSS styles everywhere */
-.bar-row {
+.row {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
@@ -165,7 +163,7 @@ ul.with-share {
     min-inline-size: 0;
     overflow-wrap: break-word;
 }
-.label i {
+.label .icon {
     align-self: center;
     color: var(--on-surface-variant);
 }
@@ -203,16 +201,16 @@ ul.with-share {
     background: var(--surface-container-highest);
     overflow: hidden;
 }
-.bar-fill {
+.fill {
     display: block;
     block-size: 100%;
     min-inline-size: 2px;
     border-radius: 3px;
 }
-.bar-fill:not([class*="s-"]):not([class*="series-"]) {
+.fill:not([class*="s-"]):not([class*="series-"]) {
     background: var(--chart-1);
 }
 .more {
-    margin: 0;
+    margin-inline-start: calc(-1 * var(--space-2));
 }
 </style>

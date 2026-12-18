@@ -1,8 +1,14 @@
 desc: Ask a cow to say something smart
-# 'params' are injected as environmetal variables
-# Note: The very first 'param' is visible on the Feed page
+# 'params' are injected as environment variables
+# The feed shows the params a build changed from these defaults, labels first
 params:
   - SLEEP: 5
+  - BRANCH_LABEL: main
+# Labels are the params that say what a build is about: the feed shows their
+# values first, and a search finds them by name, e.g. `branch=main`. Without
+# `labels`, the params named *_LABEL are the labels. Values at their default
+# aren't shown
+labels: [BRANCH_LABEL]
 
 tasks:
   - name: Waking up a cow
@@ -82,6 +88,13 @@ priority: 10
 # 0 - unlimited
 concurrency: 0
 
+# Asks the tools of every task to print colours, which the build page shows:
+# sets FORCE_COLOR=1, CLICOLOR_FORCE=1 and PY_COLORS=1, before the params and
+# the task's `env`, which can set them otherwise. A task can set `color: true`
+# on its own. Off by default, since a script that parses a tool's output
+# would get the colour codes; task_N.log stays plain either way
+color: true
+
 # List of tasks executed on build's status change
 # Available handlers:
 #  - `on_pending` - when the status of the build changes to `pending`
@@ -113,7 +126,7 @@ on_pending:
 finally:
   - name: List all files
     run: ls -alh
-# Default environmetal variables, inject by wake:
+# Default environment variables, inject by wake:
 # "WAKE_BUILD_ID" - current build id, e.g. 169
 # "WAKE_BUILD_STATUS" - status of the build when the task starts: `pending` in
 #                       on_pending tasks, `running` in main and on_running tasks

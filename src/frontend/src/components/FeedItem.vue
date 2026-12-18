@@ -1,189 +1,480 @@
 <template>
     <div
-        class="row round large-text feed-item"
+        class="card-row feed-row opens"
+        :class="{ compact }"
         :data-cy-build="build.id"
+        :aria-current="selected ? 'true' : null"
+        @click="openFromRow"
+        @auxclick="openFromRow"
     >
-        <BuildStatus :status="build.status" />
-        <div class="max">
-            <a
-                class="small-padding"
-                style="padding-bottom: 0 !important; padding-top: 0 !important"
+        <StatusIcon
+            :status="build.status"
+            :small="compact"
+            tip
+        />
+        <div class="feed-main">
+            <router-link
+                :to="buildPath"
+                class="feed-name"
+                data-cy="open-build-button"
+                @click="onNameClick"
             >
-                <router-link :to="{ name: 'build', params: { id: build.id } }"> #{{ build.id }} {{ build.name }}</router-link>
-            </a>
+                <span class="feed-job ellipsis">{{ build.name }}</span>
+                <span class="feed-id muted text-sm nums">#{{ build.id }}</span>
+            </router-link>
             <div
-                data-cy="params-container"
-                class="l"
+                v-if="values.length"
+                class="feed-tags"
+                :class="{ open: allTags }"
             >
-                <div></div>
-                <ParamItem
-                    v-for="(item, index) in getFilteredParams"
-                    :key="index + 'param'"
-                    :param="item"
-                    @set-filter="handleSetFilter"
+                <ParamTag
+                    v-for="item in shownValues"
+                    :key="item.name"
+                    :item="item"
+                    searchable
+                    @search="search"
                 />
+                <button
+                    v-if="values.length > maxTags"
+                    type="button"
+                    class="tag-more"
+                    data-cy="more-tags"
+                    :aria-expanded="allTags ? 'true' : 'false'"
+                    :aria-label="
+                        allTags ? 'Show fewer parameters' : `Show ${values.length - maxTags} more ${values.length - maxTags === 1 ? 'parameter' : 'parameters'}`
+                    "
+                    @click.stop="allTags = !allTags"
+                >
+                    {{ allTags ? "less" : `+${values.length - maxTags}` }}
+                </button>
             </div>
         </div>
-        <div class="l">
-            <button
-                v-if="build.params && build.params.length > getFilteredParams.length"
-                class="circle transparent"
-                data-cy="expand-more-params-button"
-                @click.prevent="toggleExpandParams"
+        <div
+            v-if="!compact"
+            class="feed-meta muted text-sm nums"
+        >
+            <span
+                class="feed-meta-id"
+                aria-hidden="true"
+                >#{{ build.id }}</span
             >
-                <i>expand_more</i>
-                <div class="tooltip bottom">More</div>
-            </button>
-            <button
-                v-if="expandParams"
-                class="circle transparent"
-                data-cy="expand-less-params-button"
-                @click.prevent="toggleExpandParams"
-            >
-                <i>expand_less</i>
-                <div class="tooltip bottom">Less</div>
-            </button>
+            <template v-if="build.status === 'pending'">
+                <span
+                    class="feed-duration"
+                    data-cy="queue-place"
+                    >{{ queuePlace }}</span
+                >
+                <span data-cy="started-ago">{{ waited }}</span>
+            </template>
+            <template v-else>
+                <span
+                    class="feed-duration"
+                    data-cy="duration"
+                    >{{ durationText }}</span
+                >
+                <TimeAgo
+                    :at="since"
+                    :short="shortTimes"
+                    data-cy="started-ago"
+                />
+            </template>
         </div>
         <div
-            style="min-width: 200px"
-            class="m l"
+            v-if="!compact"
+            class="row-actions"
         >
-            <SimpleDuration :item="build" />
-            <SimpleStartedAgo :item="build" />
+            <button
+                v-if="canAbort"
+                type="button"
+                class="btn btn-sm btn-danger btn-outline"
+                data-cy="abort-build-button"
+                :aria-label="`Abort #${build.id}`"
+                @click="abort"
+            >
+                <i class="icon small">stop</i>
+                <span>Abort</span>
+            </button>
+            <button
+                v-if="canRunAgain"
+                type="button"
+                class="btn btn-sm btn-outline btn-ghost"
+                data-cy="run-again-button"
+                :aria-label="`Run ${build.name} again`"
+                @click="$emit('runAgain', build)"
+            >
+                <i class="icon small">replay</i>
+                <span>Run again</span>
+            </button>
+            <UiMenu
+                :label="`More for #${build.id}`"
+                cy="build-menu"
+            >
+                <button
+                    v-if="canStartNow"
+                    type="button"
+                    role="menuitem"
+                    data-cy="start-build-button"
+                    @click="startNow"
+                >
+                    <i class="icon">play_arrow</i> Start now and skip the queue
+                </button>
+                <a
+                    :href="buildPath"
+                    target="_blank"
+                    rel="noopener"
+                    role="menuitem"
+                >
+                    <i class="icon">open_in_new</i> Open in a new tab
+                </a>
+            </UiMenu>
         </div>
-        <!-- Open build view -->
-        <router-link
-            :to="{ name: 'build', params: { id: build.id } }"
-            class="button circle transparent m l"
-            data-cy="open-build-button"
+        <div
+            v-if="build.status === 'running'"
+            class="feed-progress-track"
+            aria-hidden="true"
         >
-            <i>arrow_forward</i>
-            <div class="tooltip bottom">Open</div>
-        </router-link>
-
-        <!-- Abort build -->
-        <a
-            v-if="can('run', build.name)"
-            :disabled="isDone ? true : null"
-            :href="getAbortURL"
-            class="button circle transparent"
-            data-cy="abort-build-button"
-            @click.prevent="abort"
-        >
-            <i>stop</i>
-            <div class="tooltip bottom">Abort</div>
-        </a>
-
-        <!-- Start build -->
-        <StartBuildNowButton
-            v-if="build.id && can('run', build.name)"
-            :status="build.status"
-            :build-i-d="build.id"
-        />
+            <div
+                class="feed-progress"
+                :class="{ unknown: progress === null }"
+                :style="progress === null ? null : { inlineSize: `${progress}%` }"
+            ></div>
+        </div>
     </div>
 </template>
 
 <script>
-import BuildStatus from "@/components/BuildStatus.vue";
-import ParamItem from "@/components/ParamItem.vue";
-import SimpleDuration from "@/components/SimpleDuration.vue";
-import SimpleStartedAgo from "@/components/SimpleStartedAgo.vue";
-import axios from "axios";
+import { abortBuild, startBuild } from "@/buildActions.js";
+import { formatDuration, isZeroTime } from "@/analytics.js";
+import ParamTag from "@/components/ParamTag.vue";
+import StatusIcon from "@/components/StatusIcon.vue";
+import TimeAgo from "@/components/TimeAgo.vue";
+import UiMenu from "@/components/ui/UiMenu.vue";
+import { ordinal, rowValues } from "@/feed.js";
+import { openRow } from "@/rows.js";
+import { searchTerm } from "@/store/utils.js";
 import vuex from "vuex";
-import StartBuildNowButton from "./StartBuildNowButton.vue";
 
-const MAX_DEFAULT_NUMBER_OF_PARAMS = 3;
+const NS = 1e9;
 
+// A build in the feed: its job and number on the first line, its labels and
+// changed params as tags on the second; duration and time on the right. The
+// row opens the build, and what can be done to it is at its end
 export default {
-    components: {
-        ParamItem,
-        BuildStatus,
-        SimpleStartedAgo,
-        SimpleDuration,
-        StartBuildNowButton,
-    },
+    components: { ParamTag, StatusIcon, TimeAgo, UiMenu },
     props: {
         build: {
             type: Object,
             required: true,
         },
-        // The job's default params as { NAME: value }, null while unknown
-        defaults: {
+        // The job's { defaults, labels }, null while unknown
+        job: {
             type: Object,
             default: null,
         },
+        // The time, which the feed moves on every second
+        now: {
+            type: Number,
+            required: true,
+        },
+        // A click selects the build, to show it beside the feed (F9),
+        // instead of opening its page
+        selectable: {
+            type: Boolean,
+            default: false,
+        },
+        selected: {
+            type: Boolean,
+            default: false,
+        },
+        // Two short lines, for the list beside a build
+        compact: {
+            type: Boolean,
+            default: false,
+        },
+        // How many tags show before "+n"; a click shows the rest
+        maxTags: {
+            type: Number,
+            default: 3,
+        },
+        // Times in fewer letters, on a phone
+        shortTimes: {
+            type: Boolean,
+            default: false,
+        },
     },
-    emits: ["setFilter"],
-    data: function () {
-        return {
-            expandParams: false,
-        };
+    emits: ["setFilter", "select", "runAgain"],
+    data() {
+        // Whether the user asked for every tag
+        return { allTags: false };
     },
     computed: {
         ...vuex.mapGetters(["can"]),
-        getAbortURL: function () {
-            return `/api/build/${this.build.id}/abort`;
+        ...vuex.mapState(["queue"]),
+        buildPath() {
+            return `/build/${this.build.id}`;
         },
-        getStartURL: function () {
-            return `/api/build/${this.build.id}/start`;
+        values() {
+            return rowValues(this.build.params, this.job);
+        },
+        shownValues() {
+            return this.allTags ? this.values : this.values.slice(0, this.maxTags);
         },
         isDone() {
-            switch (this.build.status) {
-                case "failed":
-                case "finished":
-                case "aborted":
-                case "skipped":
-                case "timed out":
-                    return true;
-            }
-            return false;
+            return ["failed", "finished", "aborted", "skipped", "timed out"].includes(this.build.status);
         },
-        getFilteredParams() {
-            // User asked to show all params
-            if (this.expandParams) {
-                return this.build.params;
+        canRun() {
+            return this.can("run", this.build.name);
+        },
+        canAbort() {
+            return this.canRun && !this.isDone;
+        },
+        canStartNow() {
+            return this.canRun && this.build.status === "pending" && this.queue.queuedIDs.includes(this.build.id);
+        },
+        // Once the job's defaults are known, which the run form compares with
+        canRunAgain() {
+            return this.canRun && this.isDone && this.job !== null;
+        },
+        started() {
+            return !isZeroTime(this.build.startedAt);
+        },
+        // How long it took, or runs so far
+        durationText() {
+            if (this.build.status === "running" && this.started) {
+                return formatDuration(this.elapsed * NS);
             }
-
-            // Empty params, and those left at the job's default, say nothing
-            // about the build
-            if (this.build.params) {
-                return this.build.params
-                    .filter((param) => {
-                        const [name, value] = Object.entries(param)[0];
-                        const isDefault = this.defaults !== null && Object.hasOwn(this.defaults, name) && this.defaults[name] === value;
-                        return value !== "" && !isDefault;
-                    })
-                    .slice(0, MAX_DEFAULT_NUMBER_OF_PARAMS);
+            if (this.isDone && !this.started) {
+                return "not started";
             }
-            return [];
+            return this.build.duration ? formatDuration(this.build.duration) : "";
+        },
+        elapsed() {
+            return Math.max(0, (this.now - new Date(this.build.startedAt).getTime()) / 1000);
+        },
+        // Running time against the usual duration, null without one
+        progress() {
+            if (!this.build.eta || !this.started) {
+                return null;
+            }
+            return Math.min(100, (this.elapsed / (this.build.eta / NS)) * 100);
+        },
+        // When it started, or was created if it never did
+        since() {
+            return this.started ? this.build.startedAt : this.build.queuedAt;
+        },
+        queuePlace() {
+            const i = this.queue.queuedIDs.indexOf(this.build.id);
+            return i < 0 ? "queued" : `${ordinal(i + 1)} in queue`;
+        },
+        waited() {
+            if (isZeroTime(this.build.queuedAt)) {
+                return "";
+            }
+            const seconds = Math.max(0, (this.now - new Date(this.build.queuedAt).getTime()) / 1000);
+            return `${this.shortTimes ? "" : "waiting "}${formatDuration(seconds * NS)}`;
         },
     },
     methods: {
-        abort(event) {
-            if (!this.isDone) {
-                axios
-                    .post(event.target.href || event.target.parentElement.href)
-                    .then(() => {
-                        this.$notify({ text: `${this.build.id} has been aborted`, type: "primary" });
-                    })
-                    .catch(() => {});
+        // Beside the feed on a wide window, on its page otherwise
+        openFromRow(event) {
+            openRow(event, this.$router, this.buildPath, this.selectable ? () => this.$emit("select", this.build.id) : undefined);
+        },
+        // The name is a link, so it opens in a new tab as links do; a plain
+        // click selects the build where the feed shows builds beside it
+        onNameClick(event) {
+            if (this.selectable && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button === 0) {
+                event.preventDefault();
+                this.$emit("select", this.build.id);
             }
         },
-        toggleExpandParams() {
-            this.expandParams = !this.expandParams;
+        search(item, event) {
+            this.$emit("setFilter", { term: searchTerm(item.name, item.value), append: event.ctrlKey || event.metaKey });
         },
-        handleSetFilter(event) {
-            this.$emit("setFilter", event);
+        abort() {
+            abortBuild(this.build.id);
+        },
+        startNow() {
+            startBuild(this.build.id);
         },
     },
 };
 </script>
 
-<!-- Add "scoped" attribute to limit CSS to this component only -->
 <style scoped>
-.feed-item {
-    background-color: var(--surface-container);
-    padding: 0.5rem 0.5rem !important;
-    margin-top: 0.5rem !important;
+.feed-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 14px;
+    min-block-size: 58px;
+    padding: 6px 14px;
+}
+
+.feed-row[aria-current="true"] {
+    background-color: var(--secondary-container);
+}
+
+.feed-row.compact {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    min-block-size: 48px;
+    padding-inline: 10px;
+}
+
+.feed-main {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-inline-size: 0;
+}
+
+/* The link is as wide as its text, so a click beside it is on the row */
+.feed-name {
+    display: flex;
+    align-items: baseline;
+    align-self: flex-start;
+    gap: 7px;
+    max-inline-size: 100%;
+    color: var(--on-surface);
+}
+
+.feed-job {
+    font-weight: 600;
+}
+
+.feed-id {
+    flex: none;
+}
+
+/* One line, where long tags give way; every tag once the user asks */
+.feed-tags {
+    display: flex;
+    gap: 5px;
+    min-inline-size: 0;
+}
+
+.feed-tags.open {
+    flex-wrap: wrap;
+}
+
+.feed-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    min-inline-size: 8rem;
+    text-align: end;
+    white-space: nowrap;
+}
+
+.feed-duration {
+    color: var(--on-surface);
+    font-weight: 500;
+}
+
+/* As wide for every action, so the times line up */
+.row-actions {
+    min-inline-size: 9.25rem;
+}
+
+/* The number in the times' line, on a phone */
+.feed-meta-id {
+    display: none;
+}
+
+/* Along the bottom edge, between the round corners: the running time
+   against the usual duration, or a moving stripe without one */
+.feed-progress-track {
+    position: absolute;
+    inset-inline: 18px;
+    inset-block-end: 0;
+    block-size: 2px;
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.feed-progress {
+    position: absolute;
+    inset-inline-start: 0;
+    block-size: 100%;
+    background-color: var(--primary);
+    transition: inline-size 1s linear;
+}
+
+.feed-progress.unknown {
+    inline-size: 30%;
+    animation: feed-progress 1.6s ease-in-out infinite;
+}
+
+@keyframes feed-progress {
+    from {
+        inset-inline-start: -30%;
+    }
+    to {
+        inset-inline-start: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .feed-progress.unknown {
+        animation: none;
+        inline-size: 100%;
+        opacity: 0.5;
+    }
+}
+
+/* A phone: the number and the times on a line under the job, and the tag on
+   one of its own, so more of a long job or branch name shows */
+@media (max-width: 600px) {
+    .feed-row {
+        grid-template-areas:
+            "icon name actions"
+            "icon meta actions"
+            ". tags tags";
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-content: center;
+        gap: 0 10px;
+        padding-inline: 12px 6px;
+    }
+    .feed-row.compact {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            "icon name"
+            ". tags";
+    }
+    .status-icon {
+        grid-area: icon;
+    }
+    .feed-main {
+        display: contents;
+    }
+    .feed-name {
+        grid-area: name;
+        align-self: end;
+        justify-self: start;
+    }
+    .feed-tags {
+        grid-area: tags;
+        margin-block-start: 4px;
+    }
+    .feed-meta {
+        grid-area: meta;
+        flex-direction: row;
+        gap: 10px;
+        min-inline-size: 0;
+        text-align: start;
+    }
+    .feed-row:not(.compact) .feed-id {
+        position: absolute;
+        clip-path: inset(50%);
+    }
+    .feed-meta-id {
+        display: inline;
+    }
+    .row-actions {
+        grid-area: actions;
+        min-inline-size: 0;
+        gap: 0;
+    }
 }
 </style>

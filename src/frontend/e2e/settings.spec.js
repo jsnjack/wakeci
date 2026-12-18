@@ -15,12 +15,10 @@ test("should modify settings", async ({ page, backend }) => {
     await page.getByTestId("api-key-burst").fill("500");
     // The example follows the fields: 500 / 50 seconds to fill the burst
     await expect(page.getByTestId("api-key-example")).toHaveText(
-        "With these values, a script can send 500 requests as fast as it can, even all within one second, then 50 a second. " +
-            "The burst isn't reset on a timer: every second gives 50 of it back and every request uses one. " +
-            "So 10 seconds without requests fill it again, and a key that keeps sending 50 a second never gets any back.",
+        "A key can send 500 requests at once, then 50 a second. After 10 seconds of quiet, it can send 500 again.",
     );
     await page.getByTestId("save-settings").click();
-    await expect(page.locator(".notification-content")).toContainText("Saved");
+    await expect(page.locator(".notification-content")).toContainText("Settings saved");
     await page.getByTestId("logout").click();
     await expect(page).toHaveURL(/\/login/);
     await login(page, "secret");
@@ -35,7 +33,7 @@ test("should modify settings", async ({ page, backend }) => {
     await page.getByTestId("api-key-rate").fill("10");
     await page.getByTestId("api-key-burst").fill("120");
     await page.getByTestId("save-settings").click();
-    await expect(page.locator(".notification-content")).toContainText("Saved");
+    await expect(page.locator(".notification-content")).toContainText("Settings saved");
     // The password change ended the other password sessions
     expect((await backend.api.get("/api/settings")).status()).toBe(401);
     await backend.logIn();

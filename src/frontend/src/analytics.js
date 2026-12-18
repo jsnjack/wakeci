@@ -26,7 +26,7 @@ export function statusOf(status) {
 export const TRIGGERS = {
     interval: "Schedule (interval)",
     password: "Password (web or API)",
-    sso: "Single sign-on",
+    sso: "SSO",
     apikey: "API keys (REST or MCP)",
     unknown: "Not recorded (older builds)",
 };
@@ -172,11 +172,16 @@ export function isZeroTime(value) {
     return !value || value.startsWith("0001-");
 }
 
-export function ago(value) {
+// ago is "5 minutes ago", or "5m ago" where there is little room
+export function ago(value, short = false) {
     if (isZeroTime(value)) {
         return "";
     }
-    return timeAgo.format(new Date(value));
+    if (!short) {
+        return timeAgo.format(new Date(value));
+    }
+    const text = timeAgo.format(new Date(value), "mini-minute-now");
+    return text === "now" ? text : `${text} ago`;
 }
 
 export function dateTime(value) {

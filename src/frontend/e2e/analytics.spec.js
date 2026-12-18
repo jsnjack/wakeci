@@ -190,7 +190,7 @@ test("the filters stay in the address", async ({ page, wake }) => {
     await waitForEnd(page, id);
 
     await page.goto(`/analytics?days=7&job=${encodeURIComponent(name)}`);
-    await expect(page.getByTestId("range-7")).toHaveClass(/active/);
+    await expect(page.getByTestId("range-7")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("job-filter")).toHaveValue(name);
     const row = page.getByTestId(`job-row-${name}`);
     await expect(row.getByTestId("job-success")).toHaveText("0%");
@@ -208,7 +208,7 @@ test("the filters stay in the address", async ({ page, wake }) => {
     // page stays the same
     await page.getByTestId("nav-analytics").click();
     await expect(page).toHaveURL("/analytics");
-    await expect(page.getByTestId("range-30")).toHaveClass(/active/);
+    await expect(page.getByTestId("range-30")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("job-filter")).toHaveValue("All jobs");
     await expect(page.getByTestId("trigger-filter")).toHaveValue("Anyone");
     await expect(page.getByTestId("status-bar")).toHaveCount(30);
@@ -236,7 +236,7 @@ test("the page keeps every choice in the address, through a reload", async ({ pa
     const builds = page.getByTestId("jobs-table").getByRole("columnheader", { name: "Builds", exact: true });
     await builds.click();
     await expect(page).toHaveURL(/sort=-builds/);
-    await page.getByTestId("deleted-jobs").check({ force: true });
+    await page.getByTestId("deleted-jobs").check();
     await expect(page).toHaveURL(/deleted=1/);
 
     await page.reload();
@@ -270,7 +270,7 @@ test("builds of deleted jobs count only when asked", async ({ page, wake }) => {
     await page.goto(`/analytics?search=${tag}`);
     await expect(page.getByTestId(`job-row-${kept}`)).toBeVisible();
     await expect(page.getByTestId(`job-row-${gone}`)).toBeHidden();
-    await page.getByTestId("deleted-jobs").check({ force: true });
+    await page.getByTestId("deleted-jobs").check();
     await expect(page.getByTestId(`job-row-${gone}`).getByTestId("job-deleted")).toHaveText("deleted");
     await expect(page.getByTestId(`job-row-${kept}`).getByTestId("job-deleted")).toBeHidden();
 });
@@ -388,7 +388,7 @@ test("job insights keep the build count and parameter in the address, through a 
     await expect(page).toHaveURL(/builds=20/);
 
     await page.reload();
-    await expect(page.getByTestId("builds-20")).toHaveClass(/active/);
+    await expect(page.getByTestId("builds-20")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("param-pick")).toHaveValue("TARGET");
     await expect(page.getByTestId("params")).toContainText("prod");
 });
@@ -396,6 +396,7 @@ test("job insights keep the build count and parameter in the address, through a 
 test("the jobs list and the job page lead to insights", async ({ page, wake }) => {
     const name = await wake.createJob("tasks:\n  - name: hello\n    run: echo hello\n");
     await page.goto("/jobs");
+    await page.getByTestId(name).getByTestId("job-menu").click();
     await page.getByTestId(name).getByTestId("job-insights-button").click();
     await expect(page).toHaveURL(`/job/${encodeURIComponent(name)}/insights`);
     await expect(page.getByTestId("insights-empty")).toBeVisible();
@@ -420,7 +421,7 @@ test("a long job name stays inside its picker on a phone", async ({ page, wake }
     await page.goto("/analytics");
     const picker = page.getByTestId("duration-job");
     await pick(page, "duration-job", long);
-    const card = await picker.locator("xpath=ancestor::article[1]").boundingBox();
+    const card = await page.getByTestId("duration-card").boundingBox();
     const field = await picker.locator("xpath=..").boundingBox();
     expect(field.x + field.width).toBeLessThanOrEqual(card.x + card.width);
     await pick(page, "job-filter", long);
@@ -469,8 +470,8 @@ test("the pickers find an option as you type and fill in the rest", async ({ pag
     // Leaving the field takes what was filled in
     const trigger = page.getByTestId("trigger-filter");
     await trigger.click();
-    await trigger.pressSequentially("sing");
-    await expect(trigger).toHaveValue("Single sign-on");
+    await trigger.pressSequentially("ss");
+    await expect(trigger).toHaveValue("SSO");
     await trigger.press("Tab");
     await expect(page).toHaveURL(/trigger=sso/);
 });
@@ -492,7 +493,7 @@ test("the page works while the duration chart's request is on its way", async ({
 
     await page.goto("/analytics");
     await expect(page.getByTestId("tile-builds")).toBeVisible();
-    await page.locator('header a[href="/jobs"]').click();
+    await page.getByTestId("nav-jobs").click();
     await expect(page).toHaveURL(/\/jobs$/);
     await expect(page.getByTestId("jobs-container")).toBeVisible();
     expect(errors).toEqual([]);
