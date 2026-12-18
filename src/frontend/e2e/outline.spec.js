@@ -47,6 +47,39 @@ test("should say where a running build is and open any step from the rail", asyn
     await expect(page.getByTestId("outline-current")).toContainText("All 10 steps done");
 });
 
+test("should collapse the rail to a strip, and remember it", async ({ page, wake }) => {
+    const { id, gate } = await runningBuild(page, wake, { width: 1600, height: 900 });
+    const main = page.locator(".build-main");
+    const wide = (await main.boundingBox()).width;
+
+    await page.getByTestId("outline-collapse").click();
+    await expect(outline(page)).toHaveAttribute("data-variant", "strip");
+    await expect(page.getByTestId("outline-list")).toHaveCount(0);
+    await expect(page.getByTestId("outline-current")).toHaveText("7/10");
+    expect((await main.boundingBox()).width).toBeGreaterThan(wide + 150);
+    // Its bar still goes to a step
+    await outline(page)
+        .getByRole("button", { name: /^2\. Step 2 · / })
+        .click();
+    await expect(row(page, 1).getByTestId("task-title")).toBeInViewport();
+
+    // The browser remembers it, but a narrow window still gets the box
+    await page.reload();
+    await expect(outline(page)).toHaveAttribute("data-variant", "strip");
+    await page.setViewportSize({ width: 800, height: 700 });
+    await expect(outline(page)).toHaveAttribute("data-variant", "box");
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(outline(page)).toHaveAttribute("data-variant", "strip");
+
+    await gate.release();
+    await wake.waitForBuild(id);
+    await expect(page.getByTestId("outline-current")).toHaveText("✓");
+    await page.getByTestId("outline-expand").click();
+    await expect(outline(page)).toHaveAttribute("data-variant", "rail");
+    await page.reload();
+    await expect(page.getByTestId("outline-current")).toContainText("All 10 steps done");
+});
+
 test("should go to the failure at the top from the outline of a failed build", async ({ page, wake }) => {
     await page.setViewportSize({ width: 1600, height: 800 });
     const tasks = [1, 2, 3, 4, 5, 6, 7].map((n) => `  - name: Step ${n}\n    run: ${lines(`step ${n} line`, 30)}${n === 5 ? "; exit 3" : ""}`);

@@ -306,6 +306,8 @@
             :not-run="notRun"
             :status="statusUpdate.status || ''"
             @go="goToStep"
+            @collapse="setOutlineCollapsed(true)"
+            @expand="setOutlineCollapsed(false)"
         />
     </div>
 </template>
@@ -345,6 +347,8 @@ const DONE = ["failed", "finished", "aborted", "timed out", "skipped"];
 // leaves the build about 830 px beside it
 const OUTLINE_FROM = 6;
 const RAIL_FROM = 1100;
+// Where the browser keeps whether the user collapsed the outline's rail
+const OUTLINE_KEY = "outline";
 
 // The build page: one header, then the failure, then the tasks
 // (B1-B3 in docs/ui-roadmap.md). Logs open under their task.
@@ -390,6 +394,9 @@ export default {
             // Whether the page keeps the running task's newest line in sight.
             // The browser remembers it
             follow: window.localStorage.getItem("follow") !== "false",
+            // The user collapsed the step outline's rail to a strip. The
+            // browser remembers it
+            outlineCollapsed: window.localStorage.getItem(OUTLINE_KEY) === "collapsed",
             // The user looks at something else, so following waits until
             // they scroll back to the running log's end
             reading: false,
@@ -447,9 +454,13 @@ export default {
             return this.tasks.findLast((task) => task.status === "running")?.id ?? this.failedTask?.id ?? null;
         },
         // The step outline is a rail beside the build where the build keeps
-        // most of the width, else a box in the window's corner
+        // most of the width, or a strip there if the user collapsed it, else
+        // a box in the window's corner
         outlineVariant() {
-            return this.pageWidth >= RAIL_FROM ? "rail" : "box";
+            if (this.pageWidth < RAIL_FROM) {
+                return "box";
+            }
+            return this.outlineCollapsed ? "strip" : "rail";
         },
         // Only where the task list can be longer than the window
         outlineShown() {
@@ -567,6 +578,10 @@ export default {
         this.sizer.disconnect();
     },
     methods: {
+        setOutlineCollapsed(on) {
+            this.outlineCollapsed = on;
+            window.localStorage.setItem(OUTLINE_KEY, on ? "collapsed" : "open");
+        },
         subscribe() {
             this.$store.commit("WS_SEND", {
                 type: "in:subscribe",

@@ -8,8 +8,53 @@
         data-cy="step-outline"
         :data-variant="variant"
     >
+        <!-- Collapsed beside the build: the bar down a narrow column -->
+        <template v-if="variant === 'strip'">
+            <button
+                type="button"
+                class="btn btn-ghost btn-icon btn-sm"
+                aria-label="Show the steps"
+                data-tip="Show the steps"
+                data-cy="outline-expand"
+                @click="$emit('expand')"
+            >
+                <i class="icon small">right_panel_open</i>
+            </button>
+            <button
+                type="button"
+                class="so-count nums"
+                :disabled="!currentStep"
+                :data-tip="headline"
+                :aria-label="headline"
+                data-cy="outline-current"
+                @click="goCurrent"
+            >
+                <template v-if="count">{{ count.at }}/<wbr />{{ count.of }}</template>
+                <template v-else>✓</template>
+            </button>
+            <div
+                class="so-bar"
+                :style="{ '--steps': steps.length }"
+            >
+                <button
+                    v-for="step in steps"
+                    :key="step.task.id"
+                    type="button"
+                    class="so-seg"
+                    :class="[`s-${statusOf(step)}`, { here: inViewSet.has(step.task.id) }]"
+                    :data-tip="stepTip(step)"
+                    :aria-label="stepTip(step)"
+                    tabindex="-1"
+                    @click="go(step)"
+                ></button>
+            </div>
+        </template>
+
         <!-- Where the build is, and every step as a segment of a bar -->
-        <div class="so-card">
+        <div
+            v-else
+            class="so-card"
+        >
             <button
                 type="button"
                 class="so-current"
@@ -28,18 +73,31 @@
                     <span class="so-sub ellipsis">{{ subline }}</span>
                 </span>
             </button>
-            <button
-                v-if="variant === 'box'"
-                type="button"
-                class="btn btn-ghost btn-icon btn-sm"
-                :aria-expanded="open ? 'true' : 'false'"
-                :aria-label="open ? 'Hide the steps' : 'All steps'"
-                :data-tip="open ? 'Hide the steps' : 'All steps'"
-                data-cy="outline-toggle"
-                @click="open = !open"
-            >
-                <i class="icon small">{{ open ? "unfold_less" : "unfold_more" }}</i>
-            </button>
+            <span class="cluster nowrap gap-0">
+                <button
+                    v-if="variant === 'rail'"
+                    type="button"
+                    class="btn btn-ghost btn-icon btn-sm"
+                    aria-label="Collapse the steps"
+                    data-tip="Collapse the steps"
+                    data-cy="outline-collapse"
+                    @click="$emit('collapse')"
+                >
+                    <i class="icon small">right_panel_close</i>
+                </button>
+                <button
+                    v-if="variant === 'box'"
+                    type="button"
+                    class="btn btn-ghost btn-icon btn-sm"
+                    :aria-expanded="open ? 'true' : 'false'"
+                    :aria-label="open ? 'Hide the steps' : 'All steps'"
+                    :data-tip="open ? 'Hide the steps' : 'All steps'"
+                    data-cy="outline-toggle"
+                    @click="open = !open"
+                >
+                    <i class="icon small">{{ open ? "unfold_less" : "unfold_more" }}</i>
+                </button>
+            </span>
             <div class="so-bar">
                 <button
                     v-for="step in steps"
@@ -118,7 +176,7 @@ const RAIL_CHROME = 220;
 // in the window
 export default {
     props: {
-        // rail or box
+        // rail, box, or strip: the rail the user collapsed
         variant: { type: String, default: "rail" },
         // The build page's task groups: { kind, title, tasks }
         groups: { type: Array, required: true },
@@ -131,7 +189,7 @@ export default {
         // The build's status
         status: { type: String, default: "" },
     },
-    emits: ["go"],
+    emits: ["go", "collapse", "expand"],
     data() {
         return { open: false, expanded: {}, height: window.innerHeight };
     },
@@ -168,6 +226,15 @@ export default {
             }
             const verb = { failed: "Failed at step", "timed out": "Timed out at step" }[step.task.status] || "Step";
             return `${verb} ${step.number} of ${this.mainCount}`;
+        },
+        // The strip's short form of the headline: the step that runs or
+        // failed, else how many are done, of all; null for a finished build
+        count() {
+            if (!this.currentStep && this.status === "finished") {
+                return null;
+            }
+            const done = this.steps.filter((step) => step.number && step.task.status === "finished").length;
+            return { at: this.currentStep?.number || done, of: this.mainCount };
         },
         subline() {
             const step = this.currentStep;
@@ -525,6 +592,48 @@ export default {
 
 .rail .so-card {
     padding: 0 var(--space-2);
+}
+
+/* -- Strip: the rail collapsed, the bar down a narrow column ---------- */
+
+.strip {
+    position: sticky;
+    inset-block-start: calc(4rem + var(--space-4));
+    flex: none;
+    align-items: center;
+    inline-size: 2.75rem;
+    gap: var(--space-2);
+    padding: var(--space-2) 0 var(--space-3);
+    border-radius: var(--radius-card, 20px);
+    background: var(--surface-container-low);
+}
+
+.so-count {
+    max-inline-size: 100%;
+    padding: 0;
+    text-align: center;
+    border: 0;
+    background: none;
+    color: var(--on-surface-variant);
+    font: inherit;
+    font-size: var(--text-xs, 0.75rem);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* At most 12px a step, and 60% of the window's height: with many steps
+   the gaps shrink first, then the segments, to 1px */
+.strip .so-bar {
+    flex-direction: column;
+    gap: clamp(0px, calc(60vh / var(--steps) / 3), 2px);
+    inline-size: 8px;
+    block-size: min(60vh, calc(var(--steps) * 12px));
+}
+
+.strip .so-seg {
+    min-inline-size: 0;
+    min-block-size: 1px;
+    block-size: auto;
 }
 
 /* -- Box: in the window's corner, its list above it ------------------- */

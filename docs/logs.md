@@ -104,7 +104,11 @@ the failed one goes to the failure at the top. Where the page is at least
 1,100 px wide, which leaves the build about 830 px, the outline is a rail
 beside the build that stays in the window; runs of steps far from the
 current one and from the window fold into "Steps 3–9", so the rail never
-scrolls. Narrower, as on phones or next to the build list on a laptop, it is
+scrolls. Its button collapses it to a strip 2.75rem wide, with the step
+count ("7/15", ✓ once finished) and the bar running down, whose segments
+still go to their steps; the browser remembers that (`outline` in
+`localStorage`) for every build until the strip's button expands it again.
+Narrower, as on phones or next to the build list on a laptop, it is
 a box in the window's corner with the current step and a bar of all steps,
 and the list opens from its button. The page leaves room below for the box,
 and the follow button sits above it.
