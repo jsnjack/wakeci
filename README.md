@@ -60,7 +60,7 @@ artifacts:
 Each task starts in the same build workspace, so the second task can read
 the first task's file. To schedule a daily build, add `interval: "@daily"`
 at the top level. See **Help → Job syntax** or the
-[annotated job file](src/frontend/src/assets/configDescription.yaml) for
+[annotated job file](src/backend/job.yaml) for
 timeouts, secrets, shared tasks and cleanup hooks.
 
 While a build runs, its page keeps the newest log line in sight. A build
@@ -99,7 +99,8 @@ the same ID.
   `/docs/swagger.json`.
 - **Help → MCP** shows how to connect an agent to `/mcp` with an API key.
   The server lists the tools at `/docs/mcp.json` and serves the
-  [agent guide](src/backend/llms.txt) at `/llms.txt`.
+  [agent guide](src/backend/llms.txt) at `/llms.txt` and the job syntax at
+  `/docs/job.yaml`, so an agent can write jobs too.
 
 ## Configuration and storage
 

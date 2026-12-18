@@ -20,7 +20,7 @@ import (
 )
 
 // NewJobTemplate is a template for newly created jobs
-// See configDescription.yaml for functionality demonstration
+// job.yaml shows every key of a job file, with comments
 var NewJobTemplate = strings.Trim(`
 
 desc: New job

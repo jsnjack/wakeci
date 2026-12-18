@@ -492,6 +492,7 @@ func docsRoutes(router chi.Router) {
 	router.Get("/api.md", HandleAPIMarkdown)
 	router.Method("GET", "/swagger.json", http.FileServer(http.FS(APIDocs)))
 	router.Get("/mcp.json", HandleMCPDocs)
+	router.Get("/job.yaml", HandleJobSyntax)
 }
 
 // storageRoutes registers the /storage routes, which serve the files of

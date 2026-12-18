@@ -78,7 +78,8 @@ func TestEveryRouteIsDocumented(t *testing.T) {
 		"POST /mcp": true, "GET /mcp": true,
 		// The docs and the agent guide themselves
 		"GET /docs/api/": true, "GET /docs/swagger.json": true, "GET /docs/mcp.json": true, "GET /llms.txt": true,
-		"GET /docs/api.md": true, "GET /llms-full.txt": true,
+		"GET /docs/job.yaml": true,
+		"GET /docs/api.md":   true, "GET /llms-full.txt": true,
 		// Storage is documented as one GET; HEAD is the same
 		"HEAD /storage/build/*": true,
 	}

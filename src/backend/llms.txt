@@ -59,6 +59,17 @@ these URLs instead of building paths. Files support `Range`, for example
 the new build ID (run scope). Parameters can't reference secrets or
 contain quotes or line breaks. `POST /api/build/<id>/abort` aborts it.
 
+## Write a job
+
+A job is a YAML file; `/docs/job.yaml` shows every key it can have, with
+comments. `GET /api/job/<name>` returns a job's file as `fileContent`
+(read scope). `POST /api/job/<name>` with the form field `fileContent`
+saves it, as a new job or over the old file (write scope, which needs all
+jobs): read the job first if it exists. A 400 says what is wrong with the
+YAML. The job appears in `GET /api/jobs/` a moment later; if it doesn't,
+check the files its `include` tasks name. Tasks run as the server's user,
+with its secrets.
+
 ## Everything else
 
 Every route, with its scope, parameters, answers and types, is in
