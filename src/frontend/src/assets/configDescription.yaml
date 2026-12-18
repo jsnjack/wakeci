@@ -4,11 +4,27 @@ desc: Ask a cow to say something smart
 params:
   - SLEEP: 5
   - BRANCH_LABEL: main
+  - LOUD: false
 # Labels are the params that say what a build is about: the feed shows their
 # values first, and a search finds them by name, e.g. `branch=main`. Without
 # `labels`, the params named *_LABEL are the labels. Values at their default
 # aren't shown
 labels: [BRANCH_LABEL]
+# What the Run form says about the job's params: `desc` shows under the
+# field, `options` are values to pick from (others can still be typed), and
+# `type: bool` makes it a checkbox, so its value is true or false
+param_info:
+  SLEEP:
+    desc: Seconds the cow sleeps before it speaks
+    options: ["1", "5", "60"]
+  LOUD:
+    desc: Shout the answer
+    type: bool
+
+# The heading of the job on the Jobs page. Without it, the Jobs page uses the
+# start of the job's name, up to the first - _ . or /, so `deploy-api` and
+# `deploy-web` are both under "deploy"
+group: Cows
 
 tasks:
   - name: Waking up a cow
