@@ -181,7 +181,11 @@
                 :key="term + i"
                 class="term"
             >
-                <span class="mono">{{ term }}</span>
+                <span
+                    class="mono ellipsis"
+                    :data-tip="term.length > 30 ? term : null"
+                    >{{ term }}</span
+                >
                 <button
                     type="button"
                     class="term-remove"
@@ -527,8 +531,12 @@ export default {
     block-size: 32px;
 }
 
+/* A long term, such as a commit hash, ends in … rather than past the
+   feed's edge; its tip has all of it */
 .term {
     display: inline-flex;
+    max-inline-size: 100%;
+    min-inline-size: 0;
     align-items: center;
     gap: 2px;
     padding: 0 2px 0 8px;

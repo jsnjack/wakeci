@@ -99,3 +99,27 @@ tasks:
     await page.getByTestId("remove-term").first().click();
     await expect(input).toHaveValue("branch=T-77-suggest");
 });
+
+test("should cut a long term at the feed's edge, with all of it in its tip", async ({ page, wake }) => {
+    const hash = "db811dd383c643b35c8d02d61590c97ed2a495b2";
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const name = await wake.createJob(`
+params:
+  - VERSION: main
+tasks:
+  - name: Print
+    run: "true"
+`);
+    const id = await wake.runJob(name, { VERSION: hash });
+    await wake.waitForBuild(id);
+    // The feed is narrow beside an open build
+    await page.goto(`/?build=${id}&q=${encodeURIComponent(`+version=${hash}`)}`);
+    const terms = page.getByTestId("search-terms");
+    const term = terms.locator(".term");
+    await expect(term).toContainText(hash);
+    const [t, column] = [await term.boundingBox(), await terms.boundingBox()];
+    expect(t.x + t.width).toBeLessThanOrEqual(column.x + column.width);
+    expect(column.width).toBeLessThan(400);
+    await term.locator(".mono").hover();
+    await expect(page.getByTestId("tip")).toHaveText(`+version=${hash}`);
+});
