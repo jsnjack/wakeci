@@ -74,6 +74,7 @@ src/frontend/                Vue 3 + Vite SPA
 | [docs/analytics.md](docs/analytics.md) | Build stats, who started a build, request stats (web UI, API, MCP), the analytics page, job insights |
 | [docs/logs.md](docs/logs.md) | Task log files, colours, log messages, the log route, the log viewer and its search |
 | [docs/ui-roadmap.md](docs/ui-roadmap.md) | The feed, labels, live updates, the build page or task logs: the planned changes and their evidence |
+| [docs/administration.md](docs/administration.md) | A UI label or step that the users' admin guide names: single sign-on, API keys, the settings file, restarts, the audit log |
 | [docs/styles.md](docs/styles.md) | The frontend: styles, `.ui`, icons (`npm run icons`), the look, and the rules every page follows: Back, forms, asking, rows, search, words |
 
 ---
