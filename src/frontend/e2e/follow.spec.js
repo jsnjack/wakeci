@@ -126,9 +126,13 @@ test("should stay with the log of another task that the user opens", async ({ pa
 });
 
 test("should show the failure when the task it follows fails", async ({ page, wake }) => {
-    const { id, gate } = await longBuild(page, wake, { last: `${lines("last", 30)}; sleep 2; exit 1` });
+    // The task fails once the page followed it to its end, however slowly
+    // the page gets there
+    const fail = await wake.gate();
+    const { id, gate } = await longBuild(page, wake, { last: `${lines("last", 30)}; ${fail.command}; exit 1` });
     await gate.release();
     await expect(lastLog(page).getByText("last 30")).toBeInViewport();
+    await fail.release();
     await wake.waitForBuild(id, "failed");
     await expect(page.getByTestId("task-failed").locator(".cm-line", { hasText: /last 1$/ })).toBeInViewport();
     await expect.poll(() => scrollY(page)).toBe(0);
