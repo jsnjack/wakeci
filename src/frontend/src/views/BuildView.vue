@@ -6,289 +6,291 @@
     />
     <div
         v-else
-        class="ui build-page stack gap-4"
+        class="ui build-page"
     >
-        <header class="panel build-header stack gap-2">
-            <div class="cluster between gap-3">
-                <div class="cluster nowrap gap-3 grow">
-                    <StatusIcon
-                        :status="statusUpdate.status || 'pending'"
-                        large
-                    />
-                    <div class="stack gap-0 grow">
-                        <h1 class="title">{{ statusUpdate.name }}</h1>
-                        <p
-                            v-if="job.desc"
-                            class="muted"
+        <div class="build-main stack gap-4">
+            <header class="panel build-header stack gap-2">
+                <div class="cluster between gap-3">
+                    <div class="cluster nowrap gap-3 grow">
+                        <StatusIcon
+                            :status="statusUpdate.status || 'pending'"
+                            large
+                        />
+                        <div class="stack gap-0 grow">
+                            <h1 class="title">{{ statusUpdate.name }}</h1>
+                            <p
+                                v-if="job.desc"
+                                class="muted"
+                            >
+                                {{ job.desc }}
+                            </p>
+                        </div>
+                    </div>
+                    <div class="cluster nowrap gap-1">
+                        <button
+                            v-if="canRun && isDone"
+                            type="button"
+                            class="btn btn-primary btn-lg"
+                            data-cy="run-again-button"
+                            @click="runOpen = true"
                         >
-                            {{ job.desc }}
-                        </p>
+                            <i class="icon small">replay</i> Run again
+                        </button>
+                        <button
+                            v-if="canRun && !isDone"
+                            type="button"
+                            class="btn btn-danger btn-outline btn-lg"
+                            data-cy="abort-build-button"
+                            @click="abort"
+                        >
+                            <i class="icon small">stop</i> Abort
+                        </button>
+                        <!-- Only while it can still end -->
+                        <SubscribeButton
+                            v-if="statusUpdate.id && !isDone"
+                            :build-id="statusUpdate.id"
+                        />
+                        <UiMenu label="More build actions">
+                            <button
+                                v-if="canRun && statusUpdate.status === 'pending'"
+                                type="button"
+                                role="menuitem"
+                                data-cy="start-build-button"
+                                @click="startNow"
+                            >
+                                <i class="icon">play_arrow</i> Start now and skip the queue
+                            </button>
+                            <button
+                                type="button"
+                                role="menuitem"
+                                @click="hideAllLogs = !hideAllLogs"
+                            >
+                                <i class="icon">{{ hideAllLogs ? "visibility" : "visibility_off" }}</i>
+                                {{ hideAllLogs ? "Show logs" : "Hide logs (Ctrl+Alt+H)" }}
+                            </button>
+                        </UiMenu>
                     </div>
                 </div>
-                <div class="cluster nowrap gap-1">
-                    <button
-                        v-if="canRun && isDone"
-                        type="button"
-                        class="btn btn-primary btn-lg"
-                        data-cy="run-again-button"
-                        @click="runOpen = true"
+                <p
+                    class="muted text-sm nums"
+                    data-cy="build-facts"
+                >
+                    <span>#{{ statusUpdate.id }}</span>
+                    <span v-if="statusText">
+                        · <span data-cy="duration">{{ statusText }}</span></span
                     >
-                        <i class="icon small">replay</i> Run again
-                    </button>
-                    <button
-                        v-if="canRun && !isDone"
-                        type="button"
-                        class="btn btn-danger btn-outline btn-lg"
-                        data-cy="abort-build-button"
-                        @click="abort"
+                    <span v-if="startedText">
+                        ·
+                        <span
+                            data-cy="started-ago"
+                            :data-tip="startedExact"
+                            >{{ startedText }}</span
+                        ></span
                     >
-                        <i class="icon small">stop</i> Abort
-                    </button>
-                    <!-- Only while it can still end -->
-                    <SubscribeButton
-                        v-if="statusUpdate.id && !isDone"
-                        :build-id="statusUpdate.id"
+                </p>
+                <div
+                    v-if="params.length"
+                    class="cluster gap-1 build-tags"
+                    data-cy="build-params"
+                >
+                    <ParamTag
+                        v-for="item in params"
+                        :key="item.name"
+                        :item="item"
+                        full
                     />
-                    <UiMenu label="More build actions">
-                        <button
-                            v-if="canRun && statusUpdate.status === 'pending'"
-                            type="button"
-                            role="menuitem"
-                            data-cy="start-build-button"
-                            @click="startNow"
-                        >
-                            <i class="icon">play_arrow</i> Start now and skip the queue
-                        </button>
-                        <button
-                            type="button"
-                            role="menuitem"
-                            @click="hideAllLogs = !hideAllLogs"
-                        >
-                            <i class="icon">{{ hideAllLogs ? "visibility" : "visibility_off" }}</i>
-                            {{ hideAllLogs ? "Show logs" : "Hide logs (Ctrl+Alt+H)" }}
-                        </button>
-                    </UiMenu>
                 </div>
-            </div>
-            <p
-                class="muted text-sm nums"
-                data-cy="build-facts"
+            </header>
+
+            <section
+                v-if="summary"
+                class="panel stack gap-2"
+                data-cy="build-summary"
             >
-                <span>#{{ statusUpdate.id }}</span>
-                <span v-if="statusText">
-                    · <span data-cy="duration">{{ statusText }}</span></span
-                >
-                <span v-if="startedText">
-                    ·
-                    <span
-                        data-cy="started-ago"
-                        :data-tip="startedExact"
-                        >{{ startedText }}</span
-                    ></span
-                >
-            </p>
-            <div
-                v-if="params.length"
-                class="cluster gap-1 build-tags"
-                data-cy="build-params"
+                <h2 class="section-title">Summary</h2>
+                <!-- Plain text: a summary can hold text from logs or pull requests -->
+                <pre class="summary">{{ summary }}</pre>
+            </section>
+
+            <section
+                v-if="failedTask && !hideAllLogs"
+                data-cy="task-failed"
             >
-                <ParamTag
-                    v-for="item in params"
-                    :key="item.name"
-                    :item="item"
-                    full
+                <LogViewer
+                    :build-id="id"
+                    :task="failedTask"
+                    failed
+                    :mark="markInList ? null : markFor(failedTask)"
+                    @mark="setMark(failedTask, $event)"
+                >
+                    <template #title>
+                        <h2 class="failure-title">
+                            <span class="failed-name">{{ failedTask.name }}</span>
+                            {{ failedTask.status === "timed out" ? "timed out" : "failed" }}
+                            <span class="muted text-sm nums">{{ taskDuration(failedTask) }}</span>
+                        </h2>
+                    </template>
+                </LogViewer>
+            </section>
+
+            <form
+                v-if="!hideAllLogs"
+                class="cluster nowrap gap-1"
+                @submit.prevent="searchAll"
+            >
+                <SearchField
+                    v-model="allQuery"
+                    class="grow"
+                    label="Search all tasks"
+                    :main="!embedded"
+                    cy="search-all"
                 />
-            </div>
-        </header>
-
-        <section
-            v-if="summary"
-            class="panel stack gap-2"
-            data-cy="build-summary"
-        >
-            <h2 class="section-title">Summary</h2>
-            <!-- Plain text: a summary can hold text from logs or pull requests -->
-            <pre class="summary">{{ summary }}</pre>
-        </section>
-
-        <section
-            v-if="failedTask && !hideAllLogs"
-            data-cy="task-failed"
-        >
-            <LogViewer
-                :build-id="id"
-                :task="failedTask"
-                failed
-                :mark="markInList ? null : markFor(failedTask)"
-                @mark="setMark(failedTask, $event)"
-            >
-                <template #title>
-                    <h2 class="failure-title">
-                        <span class="failed-name">{{ failedTask.name }}</span>
-                        {{ failedTask.status === "timed out" ? "timed out" : "failed" }}
-                        <span class="muted text-sm nums">{{ taskDuration(failedTask) }}</span>
-                    </h2>
-                </template>
-            </LogViewer>
-        </section>
-
-        <form
-            v-if="!hideAllLogs"
-            class="cluster nowrap gap-1"
-            @submit.prevent="searchAll"
-        >
-            <SearchField
-                v-model="allQuery"
-                class="grow"
-                label="Search all tasks"
-                :main="!embedded"
-                cy="search-all"
-            />
-            <button
-                type="submit"
-                class="btn"
-                :disabled="allQuery.trim() === ''"
-            >
-                Search
-            </button>
-        </form>
-        <section
-            v-if="allResults"
-            class="panel stack gap-3"
-            data-cy="search-all-results"
-        >
-            <div
-                v-for="result in allResults"
-                :key="result.task.id"
-                class="stack gap-1"
-            >
-                <div class="cluster gap-2">
-                    <span class="strong">{{ result.task.name }}</span>
-                    <span class="muted text-sm">{{ result.text }}</span>
-                </div>
                 <button
-                    v-for="match in result.matches"
-                    :key="match.line"
-                    type="button"
-                    class="search-hit text-sm"
-                    data-cy="search-all-hit"
-                    @click="openAt(result.task, match.line)"
+                    type="submit"
+                    class="btn"
+                    :disabled="allQuery.trim() === ''"
                 >
-                    <span class="muted nums">{{ match.line }}</span>
-                    <span class="mono ellipsis">{{ match.text }}</span>
+                    Search
+                </button>
+            </form>
+            <section
+                v-if="allResults"
+                class="panel stack gap-3"
+                data-cy="search-all-results"
+            >
+                <div
+                    v-for="result in allResults"
+                    :key="result.task.id"
+                    class="stack gap-1"
+                >
+                    <div class="cluster gap-2">
+                        <span class="strong">{{ result.task.name }}</span>
+                        <span class="muted text-sm">{{ result.text }}</span>
+                    </div>
+                    <button
+                        v-for="match in result.matches"
+                        :key="match.line"
+                        type="button"
+                        class="search-hit text-sm"
+                        data-cy="search-all-hit"
+                        @click="openAt(result.task, match.line)"
+                    >
+                        <span class="muted nums">{{ match.line }}</span>
+                        <span class="mono ellipsis">{{ match.text }}</span>
+                    </button>
+                </div>
+            </section>
+
+            <section
+                class="stack gap-4"
+                data-cy="tasks"
+            >
+                <div
+                    v-for="group in taskGroups"
+                    :key="group.kind"
+                >
+                    <h2 class="rows-title">{{ group.title }}</h2>
+                    <div class="rows">
+                        <div
+                            v-for="task in group.tasks"
+                            :key="task.id"
+                        >
+                            <button
+                                type="button"
+                                class="task-row"
+                                data-cy="task-title"
+                                :data-cy-task="task.id"
+                                :aria-expanded="isOpen(task) ? 'true' : 'false'"
+                                @click="toggleTask(task)"
+                            >
+                                <span
+                                    v-if="notRun(task)"
+                                    class="status-icon small not-run"
+                                    data-cy-status="pending"
+                                    aria-hidden="true"
+                                ></span>
+                                <StatusIcon
+                                    v-else
+                                    :status="task.status"
+                                    small
+                                />
+                                <span class="ellipsis">{{ task.name }}</span>
+                                <span
+                                    v-if="notRun(task)"
+                                    class="muted text-sm"
+                                    >not run</span
+                                >
+                                <span
+                                    v-else
+                                    class="muted text-sm nums"
+                                    data-cy="duration"
+                                    >{{ taskDuration(task) }}</span
+                                >
+                                <i class="icon muted">{{ isOpen(task) ? "expand_less" : "expand_more" }}</i>
+                            </button>
+                            <!-- No log to ask for -->
+                            <p
+                                v-if="isOpen(task) && task.status === 'pending'"
+                                class="no-log muted text-sm"
+                                data-cy="no-log"
+                            >
+                                {{ notRun(task) ? "This task didn't run, so it has no log." : "This task hasn't started. Its log shows here once it does." }}
+                            </p>
+                            <LogViewer
+                                v-else-if="isOpen(task)"
+                                :build-id="id"
+                                :task="task"
+                                :follow="following && runningTask.id === task.id"
+                                :mark="isFailedTask(task) && !markInList ? null : markFor(task)"
+                                @mark="setMark(task, $event, isFailedTask(task))"
+                                @follow="setFollow"
+                                @read="reading = true"
+                                @resume="reading = false"
+                                @end="end = $event"
+                            />
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <ArtifactItem
+                :artifacts="getArtifacts"
+                :build-i-d="statusUpdate.id"
+            />
+
+            <!-- While the user reads elsewhere: back to the running task -->
+            <div
+                v-if="runningTask"
+                class="follow-pill"
+            >
+                <button
+                    v-if="!following && end && !end.inSight"
+                    type="button"
+                    class="btn btn-primary btn-sm"
+                    data-cy="follow-pill"
+                    @click="setFollow(true)"
+                >
+                    <i class="icon small">{{ end.above ? "arrow_upward" : "arrow_downward" }}</i>
+                    <span class="ellipsis">Follow {{ runningTask.name }}</span>
+                    <span
+                        v-if="end.lines"
+                        class="nowrap"
+                        >· {{ end.lines.toLocaleString("en-US") }} new {{ end.lines === 1 ? "line" : "lines"
+                        }}{{ end.matches ? `, ${end.matches} ${end.matches === 1 ? "match" : "matches"}` : "" }}</span
+                    >
                 </button>
             </div>
-        </section>
 
-        <section
-            class="stack gap-4"
-            data-cy="tasks"
-        >
-            <div
-                v-for="group in taskGroups"
-                :key="group.kind"
-            >
-                <h2 class="rows-title">{{ group.title }}</h2>
-                <div class="rows">
-                    <div
-                        v-for="task in group.tasks"
-                        :key="task.id"
-                    >
-                        <button
-                            type="button"
-                            class="task-row"
-                            data-cy="task-title"
-                            :data-cy-task="task.id"
-                            :aria-expanded="isOpen(task) ? 'true' : 'false'"
-                            @click="toggleTask(task)"
-                        >
-                            <span
-                                v-if="notRun(task)"
-                                class="status-icon small not-run"
-                                data-cy-status="pending"
-                                aria-hidden="true"
-                            ></span>
-                            <StatusIcon
-                                v-else
-                                :status="task.status"
-                                small
-                            />
-                            <span class="ellipsis">{{ task.name }}</span>
-                            <span
-                                v-if="notRun(task)"
-                                class="muted text-sm"
-                                >not run</span
-                            >
-                            <span
-                                v-else
-                                class="muted text-sm nums"
-                                data-cy="duration"
-                                >{{ taskDuration(task) }}</span
-                            >
-                            <i class="icon muted">{{ isOpen(task) ? "expand_less" : "expand_more" }}</i>
-                        </button>
-                        <!-- No log to ask for -->
-                        <p
-                            v-if="isOpen(task) && task.status === 'pending'"
-                            class="no-log muted text-sm"
-                            data-cy="no-log"
-                        >
-                            {{ notRun(task) ? "This task didn't run, so it has no log." : "This task hasn't started. Its log shows here once it does." }}
-                        </p>
-                        <LogViewer
-                            v-else-if="isOpen(task)"
-                            :build-id="id"
-                            :task="task"
-                            :follow="following && runningTask.id === task.id"
-                            :mark="isFailedTask(task) && !markInList ? null : markFor(task)"
-                            @mark="setMark(task, $event, isFailedTask(task))"
-                            @follow="setFollow"
-                            @read="reading = true"
-                            @resume="reading = false"
-                            @end="end = $event"
-                        />
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <ArtifactItem
-            :artifacts="getArtifacts"
-            :build-i-d="statusUpdate.id"
-        />
-
-        <!-- While the user reads elsewhere: back to the running task -->
-        <div
-            v-if="runningTask"
-            class="follow-pill"
-        >
-            <button
-                v-if="!following && end && !end.inSight"
-                type="button"
-                class="btn btn-primary btn-sm"
-                data-cy="follow-pill"
-                @click="setFollow(true)"
-            >
-                <i class="icon small">{{ end.above ? "arrow_upward" : "arrow_downward" }}</i>
-                <span class="ellipsis">Follow {{ runningTask.name }}</span>
-                <span
-                    v-if="end.lines"
-                    class="nowrap"
-                    >· {{ end.lines.toLocaleString("en-US") }} new {{ end.lines === 1 ? "line" : "lines"
-                    }}{{ end.matches ? `, ${end.matches} ${end.matches === 1 ? "match" : "matches"}` : "" }}</span
-                >
-            </button>
+            <RunDialog
+                v-if="statusUpdate.name"
+                v-model:open="runOpen"
+                :job-name="statusUpdate.name"
+                :params="statusUpdate.params || []"
+                :defaults="jobInfo.defaults"
+                :labels="job.labels || []"
+                :param-info="job.param_info || {}"
+            />
         </div>
-
-        <RunDialog
-            v-if="statusUpdate.name"
-            v-model:open="runOpen"
-            :job-name="statusUpdate.name"
-            :params="statusUpdate.params || []"
-            :defaults="jobInfo.defaults"
-            :labels="job.labels || []"
-            :param-info="job.param_info || {}"
-        />
     </div>
 </template>
 
