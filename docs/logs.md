@@ -93,6 +93,22 @@ task runs and how many lines are new, and goes back to it; so does a scroll
 back to the end. When the followed task fails, the page goes to the failure at
 its top, and stays there while the hooks run.
 
+A build with six or more rows in its task list has a step outline
+(`StepOutline.vue`), because builds of 13 to 22 steps with a few logs open
+are far longer than the window. It says where the build is ("Step 7 of 15",
+"Failed at step 12 of 15", "All 15 steps done") and shows every task with its
+status, numbered as in the list, with the steps in the window marked. A
+click on a step does what a click on its row does: its log opens, the page
+goes there and stops following. The running step follows again instead, and
+the failed one goes to the failure at the top. Where the page is at least
+1,100 px wide, which leaves the build about 830 px, the outline is a rail
+beside the build that stays in the window; runs of steps far from the
+current one and from the window fold into "Steps 3–9", so the rail never
+scrolls. Narrower, as on phones or next to the build list on a laptop, it is
+a box in the window's corner with the current step and a bar of all steps,
+and the list opens from its button. The page leaves room below for the box,
+and the follow button sits above it.
+
 A log over 50 MB opens, whole, with its last 10,000 lines or 256 KB, and a
 running task's log that grows past 50 MB drops its oldest lines and says so.
 

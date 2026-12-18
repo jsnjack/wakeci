@@ -6,7 +6,9 @@
     />
     <div
         v-else
+        ref="page"
         class="ui build-page"
+        :class="{ 'has-box': outlineShown && outlineVariant === 'box' }"
     >
         <div class="build-main stack gap-4">
             <header class="panel build-header stack gap-2">
@@ -114,6 +116,7 @@
 
             <section
                 v-if="failedTask && !hideAllLogs"
+                data-step-failed
                 data-cy="task-failed"
             >
                 <LogViewer
@@ -194,6 +197,8 @@
                         <div
                             v-for="task in group.tasks"
                             :key="task.id"
+                            :data-step="task.id"
+                            :class="{ flash: flashId === task.id }"
                         >
                             <button
                                 type="button"
@@ -291,6 +296,17 @@
                 :param-info="job.param_info || {}"
             />
         </div>
+        <StepOutline
+            v-if="outlineShown"
+            :variant="outlineVariant"
+            :groups="taskGroups"
+            :current="currentId"
+            :in-view="inView"
+            :duration="taskDuration"
+            :not-run="notRun"
+            :status="statusUpdate.status || ''"
+            @go="goToStep"
+        />
     </div>
 </template>
 
@@ -303,6 +319,7 @@ import NotFound from "@/components/NotFound.vue";
 import ParamTag from "@/components/ParamTag.vue";
 import RunDialog from "@/components/RunDialog.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
+import StepOutline from "@/components/StepOutline.vue";
 import SubscribeButton from "@/components/SubscribeButton.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
@@ -323,10 +340,16 @@ const GROUPS = [
 
 const DONE = ["failed", "finished", "aborted", "timed out", "skipped"];
 
+// The step outline shows from this many tasks in the list: fewer fit in the
+// window with a log open. It is a rail from this page width (px), which
+// leaves the build about 830 px beside it
+const OUTLINE_FROM = 6;
+const RAIL_FROM = 1100;
+
 // The build page: one header, then the failure, then the tasks
 // (B1-B3 in docs/ui-roadmap.md). Logs open under their task.
 export default {
-    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, SearchField, StatusIcon, SubscribeButton, UiMenu },
+    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, SearchField, StatusIcon, StepOutline, SubscribeButton, UiMenu },
     props: {
         id: {
             type: Number,
@@ -373,6 +396,12 @@ export default {
             // Where that end is: LogViewer's end event
             end: null,
             runOpen: false,
+            // The page's width, for the step outline's form
+            pageWidth: 0,
+            // The tasks whose row, or the failure at the top, is in the window
+            inView: [],
+            // The task the step outline just went to, which lights up
+            flashId: null,
             allQuery: "",
             // Per task: { task, text, matches: [{ line, text }] }, null
             // until searched
@@ -412,6 +441,19 @@ export default {
         // shows at the top, so the tasks after it don't take the page away
         runningTask() {
             return (!this.failedTask && this.tasks.findLast((task) => task.status === "running" && this.isOpen(task))) || null;
+        },
+        // The step the build is at: the one that runs, or failed it
+        currentId() {
+            return this.tasks.findLast((task) => task.status === "running")?.id ?? this.failedTask?.id ?? null;
+        },
+        // The step outline is a rail beside the build where the build keeps
+        // most of the width, else a box in the window's corner
+        outlineVariant() {
+            return this.pageWidth >= RAIL_FROM ? "rail" : "box";
+        },
+        // Only where the task list can be longer than the window
+        outlineShown() {
+            return !this.empty && this.taskGroups.reduce((n, group) => n + group.tasks.length, 0) >= OUTLINE_FROM;
         },
         following() {
             return this.follow && !this.reading && this.runningTask !== null;
@@ -493,12 +535,36 @@ export default {
         this.subscribe();
         this.emitter.on(this.buildUpdateSubscription, this.applyBuildUpdate);
         this.clock = setInterval(() => (this.now = Date.now()), 1000);
+        this.seen = new Set();
+        this.observed = new WeakSet();
+        // The elements of steps in the window: a task's row, and the failure
+        // at the top for the task that failed the build
+        this.spy = new IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    entry.isIntersecting ? this.seen.add(entry.target) : this.seen.delete(entry.target);
+                }
+                const ids = [...this.seen]
+                    .filter((el) => el.isConnected)
+                    .map((el) => (el.dataset.step === undefined ? this.failedTask?.id : Number(el.dataset.step)));
+                this.inView = [...new Set(ids.filter((id) => id !== undefined))];
+            },
+            { rootMargin: "-72px 0px 0px 0px" },
+        );
+        this.sizer = new ResizeObserver(() => (this.pageWidth = this.$refs.page?.clientWidth || 0));
+        this.observeSteps();
+    },
+    updated() {
+        this.observeSteps();
     },
     unmounted() {
         document.removeEventListener("keyup", this.onKeyUp);
         this.unsubscribe();
         this.emitter.off(this.buildUpdateSubscription, this.applyBuildUpdate);
         clearInterval(this.clock);
+        clearTimeout(this.flashTimer);
+        this.spy.disconnect();
+        this.sizer.disconnect();
     },
     methods: {
         subscribe() {
@@ -618,6 +684,56 @@ export default {
                 this.mark = null;
             }
             this.writeHash();
+        },
+        // observeSteps watches the steps the page has, to mark those in the
+        // window
+        observeSteps() {
+            const page = this.$refs.page;
+            if (!page) {
+                return;
+            }
+            if (!this.observed.has(page)) {
+                this.observed.add(page);
+                this.sizer.observe(page);
+            }
+            for (const el of page.querySelectorAll("[data-step], [data-step-failed]")) {
+                if (!this.observed.has(el)) {
+                    this.observed.add(el);
+                    this.spy.observe(el);
+                }
+            }
+        },
+        // goToStep opens a step's log and goes to it, as a click on its
+        // row would, from the step outline. The failed task's log is the
+        // one at the top. The running task, with following on, follows
+        // again, which takes the page to its newest line; any other step
+        // stops following, which would take the page back
+        goToStep(task) {
+            if (this.hideAllLogs) {
+                this.hideAllLogs = false;
+                this.failedOpen = false;
+            }
+            if (!this.isFailedTask(task) && !this.open[task.id]) {
+                this.open = { ...this.open, [task.id]: true };
+                this.writeHash();
+            }
+            if (task.id === this.runningTask?.id && this.follow) {
+                this.reading = false;
+                return;
+            }
+            this.reading = true;
+            this.$nextTick(() => {
+                const page = this.$refs.page;
+                const el = (this.isFailedTask(task) && page?.querySelector("[data-step-failed]")) || page?.querySelector(`[data-step="${task.id}"]`);
+                if (!el) {
+                    return;
+                }
+                const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                el.scrollIntoView({ block: "start", behavior: still ? "instant" : "smooth" });
+                this.flashId = task.id;
+                clearTimeout(this.flashTimer);
+                this.flashTimer = setTimeout(() => (this.flashId = null), 1400);
+            });
         },
         // The address has the tasks whose logs the user opened and the lines
         // they marked, as #t3,t5-L120-L125, so a reload or a shared link
@@ -744,6 +860,47 @@ export default {
 </script>
 
 <style scoped>
+/* The build, and its step outline beside it */
+.build-page {
+    display: flex;
+    gap: var(--space-4);
+    align-items: flex-start;
+}
+
+.build-main {
+    flex: 1;
+    min-inline-size: 0;
+}
+
+/* Where the step outline puts a step: under the app's header */
+[data-step],
+[data-step-failed] {
+    scroll-margin-block-start: calc(4rem + var(--space-3));
+}
+
+/* The box in the window's corner (4.5rem high) covers neither the page's
+   end nor the button that follows the build again, which hangs below the
+   line it sticks to */
+.has-box {
+    padding-block-end: 6rem;
+}
+
+.has-box .follow-pill {
+    inset-block-end: calc(var(--space-4) + 7.5rem);
+}
+
+/* A step the outline went to */
+.flash > .task-row {
+    animation: step-flash 1.4s ease-out;
+}
+
+@keyframes step-flash {
+    0%,
+    40% {
+        background-color: color-mix(in srgb, var(--primary) 22%, var(--surface-container));
+    }
+}
+
 /* Takes no room, so it doesn't move the page when it shows */
 .follow-pill {
     position: sticky;

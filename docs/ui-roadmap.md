@@ -114,7 +114,10 @@ the commit message. How the styles work: [styles.md](styles.md).
 The page has one header, then the failure, then a plain task list, with
 logs in the viewer (docs/logs.md). A header with more in it (a status
 band, strips, counts) and folded task groups were tried and read as
-overloaded.
+overloaded. A step outline beside the list (a rail, or a box in the corner
+where the page is narrow) says where the build is and goes to any step; a
+strip of numbered segments under the header was tried too, but names its
+steps only on hover.
 
 - **B5. Summary first.** `$WAKE_SUMMARY` already shows above the tasks; the
   docs should show how a test task writes its failed tests and the value to
