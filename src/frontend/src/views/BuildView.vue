@@ -81,6 +81,15 @@
                     <span v-if="statusText">
                         · <span data-cy="duration">{{ statusText }}</span></span
                     >
+                    <span v-if="guessText">
+                        ·
+                        <span
+                            :class="{ 'build-over': guessOver }"
+                            :data-tip="guessTip"
+                            data-cy="estimate"
+                            >{{ guessText }}</span
+                        ></span
+                    >
                     <span v-if="startedText">
                         ·
                         <span
@@ -325,6 +334,7 @@ import StepOutline from "@/components/StepOutline.vue";
 import SubscribeButton from "@/components/SubscribeButton.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
+import { clockTime, estimate, roughDuration, slower, usualRange } from "@/estimate.js";
 import { allValues, ordinal } from "@/feed.js";
 import axios from "axios";
 import vuex from "vuex";
@@ -491,6 +501,33 @@ export default {
                     status
                 ] || took
             );
+        },
+        // Where a running build stands against its job's usual duration
+        guess() {
+            return this.statusUpdate.status === "running" ? estimate(this.statusUpdate, this.now) : { state: "none" };
+        },
+        // "about 3m left (usually 7m–10m)", "16m over the usual 7m–10m", or
+        // for a finished build, "1m 40s slower than usual" if it was
+        // unusually slow; "" without an estimate
+        guessText() {
+            const guess = this.guess;
+            if (guess.state === "left") {
+                return `about ${roughDuration(guess.left)} left (usually ${usualRange(guess)})`;
+            }
+            if (guess.state === "soon") {
+                return `any moment now (usually ${usualRange(guess)})`;
+            }
+            if (guess.state === "over") {
+                return `${roughDuration(guess.over)} over the usual ${usualRange(guess)}`;
+            }
+            const late = this.statusUpdate.status === "finished" ? slower(this.statusUpdate) : 0;
+            return late ? `${formatDuration(late)} slower than usual` : "";
+        },
+        guessOver() {
+            return this.guess.state === "over" || (this.guess.state === "none" && this.guessText !== "");
+        },
+        guessTip() {
+            return this.guess.state === "left" ? `Done about ${clockTime(this.guess.finishAt)}` : null;
         },
         // "started 11 min ago, 11:20 UTC"
         startedText() {
@@ -938,6 +975,12 @@ export default {
 }
 
 /* A job's name can be one long word */
+/* Unusually slow */
+.build-over {
+    color: var(--error);
+    font-weight: 500;
+}
+
 .build-header .title {
     overflow-wrap: anywhere;
 }

@@ -171,7 +171,7 @@ const pages = [
     { name: "help", path: "/help", ready: (page) => page.getByText("Ask a cow to say something smart") },
 ];
 
-const masked = ["duration", "started-ago", "app-version", "spinner", "task-log", "key-id", "key-last-used"];
+const masked = ["duration", "estimate", "started-ago", "app-version", "spinner", "task-log", "key-id", "key-last-used"];
 
 for (const theme of themes) {
     for (const shot of pages) {

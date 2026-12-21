@@ -70,9 +70,20 @@
                 <span
                     class="feed-duration"
                     data-cy="duration"
+                    :data-tip="usualTip"
                     >{{ durationText }}</span
                 >
+                <!-- A running build's start repeats its running time, so the
+                     line says when it should end instead -->
+                <span
+                    v-if="runningText"
+                    :class="{ 'feed-over': guess.state === 'over' }"
+                    :data-tip="guessTip"
+                    data-cy="estimate"
+                    >{{ runningText }}</span
+                >
                 <TimeAgo
+                    v-else
                     :at="since"
                     :short="shortTimes"
                     data-cy="started-ago"
@@ -135,7 +146,7 @@
         >
             <div
                 class="feed-progress"
-                :class="{ unknown: progress === null }"
+                :class="{ unknown: progress === null, over: guess.state === 'over' }"
                 :style="progress === null ? null : { inlineSize: `${progress}%` }"
             ></div>
         </div>
@@ -145,6 +156,7 @@
 <script>
 import { abortBuild, startBuild } from "@/buildActions.js";
 import { formatDuration, isZeroTime } from "@/analytics.js";
+import { clockTime, estimate, roughDuration, stepText, usualRange } from "@/estimate.js";
 import ParamTag from "@/components/ParamTag.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import TimeAgo from "@/components/TimeAgo.vue";
@@ -157,8 +169,9 @@ import vuex from "vuex";
 const NS = 1e9;
 
 // A build in the feed: its job and number on the first line, its labels and
-// changed params as tags on the second; duration and time on the right. The
-// row opens the build, and what can be done to it is at its end
+// changed params as tags on the second; duration and time on the right, or
+// for a running build, when it should end. The row opens the build, and what
+// can be done to it is at its end
 export default {
     components: { ParamTag, StatusIcon, TimeAgo, UiMenu },
     props: {
@@ -257,6 +270,43 @@ export default {
                 return null;
             }
             return Math.min(100, (this.elapsed / (this.build.eta / NS)) * 100);
+        },
+        // Where a running build stands against its usual duration
+        guess() {
+            return this.build.status === "running" ? estimate(this.build, this.now) : { state: "none" };
+        },
+        // "~3m left", "any moment", "16m over usual", or the step without an
+        // estimate; "" unless the build runs
+        runningText() {
+            if (this.build.status !== "running" || !this.started) {
+                return "";
+            }
+            const guess = this.guess;
+            if (guess.state === "left") {
+                return `~${roughDuration(guess.left)} left`;
+            }
+            if (guess.state === "soon") {
+                return "any moment";
+            }
+            if (guess.state === "over") {
+                return `${roughDuration(guess.over)} over usual`;
+            }
+            return stepText(this.build.tasks);
+        },
+        guessTip() {
+            const guess = this.guess;
+            if (guess.state === "none") {
+                return "No estimate until the job has finished 3 times";
+            }
+            const usual = `Usually ${usualRange(guess)}`;
+            return guess.state === "left" ? `${usual}, done about ${clockTime(guess.finishAt)}` : usual;
+        },
+        // How long the job's builds usually take, for a build that finished
+        usualTip() {
+            if (this.build.status !== "finished" || !this.build.eta) {
+                return null;
+            }
+            return `Usually ${formatDuration(this.build.eta)}`;
         },
         // When it started, or was created if it never did
         since() {
@@ -399,6 +449,16 @@ export default {
     block-size: 100%;
     background-color: var(--primary);
     transition: inline-size 1s linear;
+}
+
+/* Unusually slow: past the job's slow but usual builds */
+.feed-progress.over {
+    background-color: var(--error);
+}
+
+.feed-over {
+    color: var(--error);
+    font-weight: 500;
 }
 
 .feed-progress.unknown {
