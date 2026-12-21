@@ -417,8 +417,8 @@ tasks:
     await expect(page.getByTestId("log-show-end")).toBeInViewport();
     await expect.poll(async () => Math.abs((await lastLine.boundingBox()).y - before)).toBeLessThan(3);
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(30000);
-    // Not 3000 lines of elements: only those in view are drawn
-    expect(await log.locator(".cm-line").count()).toBeLessThan(200);
+    // Not 3000 lines of elements: only those near the window are drawn
+    expect(await log.locator(".cm-line").count()).toBeLessThan(300);
 
     // The bar stays in view, and folds the log again from the middle of it
     await page.mouse.move(600, 400);
@@ -427,6 +427,41 @@ tasks:
     await page.getByTestId("log-show-end").click();
     await expect(lastLine).toBeInViewport();
     expect(await log.locator(".cm-line").count()).toBeLessThanOrEqual(20);
+});
+
+// The browser scrolls the page on its own, ahead of CodeMirror, so a fast
+// scroll showed the log empty until CodeMirror drew its lines: it draws them
+// further ahead (codemirrorMargin in vite.config.js), and faint rows stand
+// for those it hasn't drawn yet
+test("should draw a long log's lines far beyond the window, and faint rows for the rest", async ({ page, wake }) => {
+    const name = await wake.createJob(`
+tasks:
+  - name: Long
+    run: for i in $(seq 1 1000); do echo "line $i"; done; exit 1
+`);
+    const id = await wake.runJob(name);
+    await wake.waitForBuild(id, "failed");
+    await page.setViewportSize({ width: 1366, height: 640 });
+    await page.goto(`/build/${id}`);
+    await page.getByTestId("log-show-all").click();
+    await expect(page.getByTestId("log-show-end")).toBeInViewport();
+    const log = page.getByTestId("task-log").first();
+    const lines = log.locator(".cm-line");
+    // To the log's middle, where it has lines above and below the window
+    await log.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        window.scrollTo(0, window.scrollY + box.top + box.height / 2 - window.innerHeight / 2);
+    });
+    // CodeMirror's own margin drew 1000 px beyond the window, above and below
+    // it together; the lines around the selection, far away, don't count
+    const drawnBeyond = () =>
+        lines.evaluateAll((all) => {
+            const near = all.map((line) => line.getBoundingClientRect()).filter((box) => box.bottom > -5000 && box.top < window.innerHeight + 5000);
+            return Math.max(...near.map((box) => box.bottom)) - Math.min(...near.map((box) => box.top)) - window.innerHeight;
+        });
+    await expect.poll(drawnBeyond).toBeGreaterThan(2000);
+    await expect(log.locator(".cm-gap").last()).toHaveCSS("background-image", /repeating-linear-gradient/);
+    await expect(log.locator(".cm-gutters")).toHaveCSS("background-image", /repeating-linear-gradient/);
 });
 
 test("should search the whole of a log that shows its end", async ({ page, wake }) => {

@@ -25,9 +25,38 @@ function chunkSizeLimit() {
     };
 }
 
+// codemirrorMargin makes CodeMirror draw a log's lines 3000 px beyond the
+// window instead of 1000. A log is part of the page, which the browser
+// scrolls on its own thread, so a fast scroll outran the drawn lines and the
+// log showed empty for a frame or two. The margin is a constant of
+// @codemirror/view (VP.Margin), so the build fails if an update drops it.
+// Also for the dependencies Vite bundles ahead in development
+const VIEW_MARGIN = 3000;
+function codemirrorMargin() {
+    const marked = "1000 /* VP.Margin */";
+    return {
+        name: "wakeci-codemirror-margin",
+        transform(code, id) {
+            if (!/[\\/]@codemirror[\\/]view[\\/]dist[\\/]index\.js(\?|$)/.test(id)) {
+                return null;
+            }
+            const uses = code.split(marked).length - 1;
+            if (uses < 4) {
+                this.error(`@codemirror/view has ${uses} uses of its VP.Margin constant, not 4 or more: check codemirrorMargin in vite.config.js`);
+            }
+            return { code: code.replaceAll(marked, `${VIEW_MARGIN} /* VP.Margin */`), map: null };
+        },
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
-    plugins: [vue(), chunkSizeLimit()],
+    plugins: [vue(), chunkSizeLimit(), codemirrorMargin()],
+    optimizeDeps: {
+        rolldownOptions: {
+            plugins: [codemirrorMargin()],
+        },
+    },
     resolve: {
         alias: {
             "@": path.resolve(import.meta.dirname, "./src"),

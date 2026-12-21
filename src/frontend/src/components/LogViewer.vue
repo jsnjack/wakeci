@@ -236,6 +236,9 @@ const FAILED_LINES = 60;
 const FAILED_ROWS = 120;
 const FEW_MORE = 10;
 const ROW_HEIGHT = 19.5;
+// A faint bar in each row, where a line's text would be: what a log shows
+// where CodeMirror hasn't drawn its lines yet
+const SKELETON_ROWS = `repeating-linear-gradient(to bottom, transparent 0 7px, color-mix(in srgb, var(--log-fg) 9%, transparent) 7px 12px, transparent 12px ${ROW_HEIGHT}px)`;
 // The app's header, over the top of the page
 const HEADER_HEIGHT = 64;
 
@@ -588,7 +591,28 @@ export default {
                         "&": { backgroundColor: "var(--log-bg)", color: "var(--log-fg)", fontSize: "13px" },
                         "&.cm-focused": { outline: "none" },
                         ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.5" },
-                        ".cm-gutters": { backgroundColor: "var(--log-bg)", color: "var(--log-muted)", border: "none" },
+                        // Where CodeMirror hasn't drawn the lines yet, as a fast
+                        // scroll passes them, faint bars stand for them, so
+                        // the log doesn't flash empty: cm-gap in the text, and
+                        // the gutter behind its drawn numbers. The time's bar
+                        // ends where the times do, and is out of sight when a
+                        // narrow viewer has no time column
+                        ".cm-gap": {
+                            backgroundImage: `${SKELETON_ROWS}, ${SKELETON_ROWS}`,
+                            backgroundSize: "4ch 100%, min(40%, 32rem) 100%",
+                            backgroundPosition: "left calc(var(--log-time) - 5ch) top, left calc(var(--log-time) + 2px) top",
+                            backgroundRepeat: "no-repeat",
+                        },
+                        ".cm-gutters": {
+                            backgroundColor: "var(--log-bg)",
+                            color: "var(--log-muted)",
+                            border: "none",
+                            backgroundImage: SKELETON_ROWS,
+                            backgroundSize: "3ch 100%",
+                            backgroundPosition: "right 10px top 6px",
+                            backgroundRepeat: "no-repeat",
+                        },
+                        ".cm-gutterElement": { backgroundColor: "var(--log-bg)" },
                         ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 12px", cursor: "pointer", userSelect: "none" },
                         ".cm-lineNumbers .cm-gutterElement:hover": { color: "var(--primary)", textDecoration: "underline" },
                         ".cm-content": { padding: "6px 0" },

@@ -76,6 +76,14 @@ page's header, with a button that folds the log again and frees its memory.
 CodeMirror draws only the lines in the window here too. A running task's end
 keeps its height while its lines change.
 
+As the browser scrolls the page on its own, ahead of the page's scripts, a
+fast scroll can reach lines that CodeMirror hasn't drawn yet. So it draws
+3,000 px beyond the window instead of its own 1,000 (`codemirrorMargin` in
+`vite.config.js` changes its `VP.Margin` constant, and the build fails if a
+CodeMirror update drops it), which in Chrome took the flicks that showed an
+empty window from 6 of 16 to none. Where it still hasn't drawn, faint bars
+stand for the rows: in its gaps (`.cm-gap`) and behind the line numbers.
+
 The log of the task that failed the build is at the top of its page. Its row
 in the list opens the same log in place, like every other row, so that a click
 on a task always does the same.
