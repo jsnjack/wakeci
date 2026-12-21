@@ -878,10 +878,13 @@ export default {
                 return;
             }
             // Not where holdEnd put the page: the user moved it, perhaps with
-            // the scrollbar
-            if (moved !== 0 && Math.abs(y - this.ownY) > 1) {
+            // the scrollbar. Away from the end by more than a row, since the
+            // browser moves it by a few pixels when the page gets shorter at
+            // its end
+            const off = Math.abs(y - this.ownY);
+            if (moved !== 0 && off > 1) {
                 const inSight = this.endInSight();
-                if (this.follow && !inSight) {
+                if (this.follow && !inSight && off > ROW_HEIGHT) {
                     this.$emit("read");
                 } else if (!this.follow && inSight && moved > 0) {
                     this.$emit("resume");

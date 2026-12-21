@@ -83,7 +83,9 @@ on a task always does the same.
 Following keeps the newest line of a running build in sight, task after task:
 the page moves when that line is outside the window, and only then: after a
 new line, and after the page or the window changed its size, since the logs of
-earlier tasks can come later and push it down. It is one
+earlier tasks can come later and push it down. The browser's own moves don't
+stop it: scroll anchoring is off while it follows, and a move of less than a
+row, as when the page gets shorter at its end, isn't a scroll away. It is one
 setting of the build's page (`BuildView`), on at first and remembered by the
 browser; the switch is in the bar of the running task's log, and Ctrl+Alt+F
 does the same. It waits while the user looks at something else: after a scroll

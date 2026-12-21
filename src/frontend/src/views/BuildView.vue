@@ -569,6 +569,17 @@ export default {
         "runningTask.id"() {
             this.end = null;
         },
+        // The browser moves the page itself when what is above the window
+        // changes its size (scroll anchoring), such as the log of an earlier
+        // task that comes late. Following would take that for the user's
+        // scroll and stop; it puts the log's end back itself (LogViewer's
+        // onLayout). Otherwise anchoring keeps the reader's place
+        following: {
+            handler(on) {
+                document.documentElement.style.overflowAnchor = on ? "none" : "";
+            },
+            immediate: true,
+        },
         // A running task opens in its place and follows its end (B2)
         tasks(tasks) {
             for (const task of tasks) {
@@ -615,6 +626,7 @@ export default {
     },
     unmounted() {
         document.removeEventListener("keyup", this.onKeyUp);
+        document.documentElement.style.overflowAnchor = "";
         this.unsubscribe();
         this.emitter.off(this.buildUpdateSubscription, this.applyBuildUpdate);
         clearInterval(this.clock);
