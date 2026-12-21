@@ -1098,7 +1098,12 @@ export default {
     inset-block-start: var(--sticky-top, 4rem);
     z-index: 4;
     border-radius: inherit;
-    background-color: inherit;
+    /* The task's card, which the lines scroll under */
+    background-color: var(--card);
+}
+
+.log-view.failed.all .log-bar {
+    background-color: var(--card-failed);
 }
 
 .log-name {
