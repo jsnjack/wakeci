@@ -10,6 +10,8 @@
         <StatusIcon
             :status="build.status"
             :small="compact"
+            :progress="ring"
+            :over="guess.state === 'over'"
             tip
         />
         <div class="feed-main">
@@ -139,24 +141,13 @@
                 </a>
             </UiMenu>
         </div>
-        <div
-            v-if="build.status === 'running'"
-            class="feed-progress-track"
-            aria-hidden="true"
-        >
-            <div
-                class="feed-progress"
-                :class="{ unknown: progress === null, over: guess.state === 'over' }"
-                :style="progress === null ? null : { inlineSize: `${progress}%` }"
-            ></div>
-        </div>
     </div>
 </template>
 
 <script>
 import { abortBuild, startBuild } from "@/buildActions.js";
 import { formatDuration, isZeroTime } from "@/analytics.js";
-import { clockTime, estimate, roughDuration, stepText, usualRange } from "@/estimate.js";
+import { clockTime, estimate, ringOf, roughDuration, stepText, usualRange } from "@/estimate.js";
 import ParamTag from "@/components/ParamTag.vue";
 import StatusIcon from "@/components/StatusIcon.vue";
 import TimeAgo from "@/components/TimeAgo.vue";
@@ -264,12 +255,9 @@ export default {
         elapsed() {
             return Math.max(0, (this.now - new Date(this.build.startedAt).getTime()) / 1000);
         },
-        // Running time against the usual duration, null without one
-        progress() {
-            if (!this.build.eta || !this.started) {
-                return null;
-            }
-            return Math.min(100, (this.elapsed / (this.build.eta / NS)) * 100);
+        // The ring around a running build's icon, null without one
+        ring() {
+            return this.build.status === "running" ? ringOf(this.build, this.now) : null;
         },
         // Where a running build stands against its usual duration
         guess() {
@@ -432,55 +420,10 @@ export default {
     display: none;
 }
 
-/* Along the bottom edge, between the round corners: the running time
-   against the usual duration, or a moving stripe without one */
-.feed-progress-track {
-    position: absolute;
-    inset-inline: 18px;
-    inset-block-end: 0;
-    block-size: 2px;
-    border-radius: 2px;
-    overflow: hidden;
-}
-
-.feed-progress {
-    position: absolute;
-    inset-inline-start: 0;
-    block-size: 100%;
-    background-color: var(--primary);
-    transition: inline-size 1s linear;
-}
-
-/* Unusually slow: past the job's slow but usual builds */
-.feed-progress.over {
-    background-color: var(--error);
-}
-
+/* Unusually slow */
 .feed-over {
     color: var(--error);
     font-weight: 500;
-}
-
-.feed-progress.unknown {
-    inline-size: 30%;
-    animation: feed-progress 1.6s ease-in-out infinite;
-}
-
-@keyframes feed-progress {
-    from {
-        inset-inline-start: -30%;
-    }
-    to {
-        inset-inline-start: 100%;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .feed-progress.unknown {
-        animation: none;
-        inline-size: 100%;
-        opacity: 0.5;
-    }
 }
 
 /* A phone: the number and the times on a line under the job, and the tag on

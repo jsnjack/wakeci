@@ -47,12 +47,12 @@ export function slower(build) {
     return build.duration - build.eta;
 }
 
-// roughDuration writes nanoseconds as an estimate: "25s" (up to the next 5
-// seconds), "3m", "1h 05m"
+// roughDuration writes nanoseconds as an estimate: "25s" (to the nearest 5
+// seconds, at least 5), "3m", "1h 05m"
 export function roughDuration(ns) {
     const s = ns / NS;
     if (s < 57.5) {
-        return `${Math.max(5, Math.ceil(s / 5) * 5)}s`;
+        return `${Math.max(5, Math.round(s / 5) * 5)}s`;
     }
     const m = Math.round(s / 60);
     if (m < 60) {
@@ -83,6 +83,25 @@ export function stepText(tasks) {
     }
     const done = main.filter((task) => !["pending", "running"].includes(task.status)).length;
     return `${done} of ${main.length} steps done`;
+}
+
+// ringOf returns how far around a running build's icon its ring goes, from 0
+// to 1: the running time against the usual duration, all of it from then
+// on, or without an estimate the main steps that ended; null for a build
+// without either
+export function ringOf(build, now) {
+    const guess = estimate(build, now);
+    if (guess.state === "left") {
+        return 1 - guess.left / guess.usual;
+    }
+    if (guess.state !== "none") {
+        return 1;
+    }
+    const main = (build.tasks || []).filter((task) => task.kind === "main");
+    if (!main.length) {
+        return null;
+    }
+    return main.filter((task) => !["pending", "running"].includes(task.status)).length / main.length;
 }
 
 // clockTime writes a Date as the time of day, "14:32"

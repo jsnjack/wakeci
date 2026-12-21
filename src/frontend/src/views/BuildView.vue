@@ -16,6 +16,8 @@
                     <div class="cluster nowrap gap-3 grow">
                         <StatusIcon
                             :status="statusUpdate.status || 'pending'"
+                            :progress="ring"
+                            :over="guessOver"
                             large
                         />
                         <div class="stack gap-0 grow">
@@ -334,7 +336,7 @@ import StepOutline from "@/components/StepOutline.vue";
 import SubscribeButton from "@/components/SubscribeButton.vue";
 import SearchField from "@/components/ui/SearchField.vue";
 import UiMenu from "@/components/ui/UiMenu.vue";
-import { clockTime, estimate, roughDuration, slower, usualRange } from "@/estimate.js";
+import { clockTime, estimate, ringOf, roughDuration, slower, usualRange } from "@/estimate.js";
 import { allValues, ordinal } from "@/feed.js";
 import axios from "axios";
 import vuex from "vuex";
@@ -522,6 +524,10 @@ export default {
             }
             const late = this.statusUpdate.status === "finished" ? slower(this.statusUpdate) : 0;
             return late ? `${formatDuration(late)} slower than usual` : "";
+        },
+        // The ring around a running build's icon, null without one
+        ring() {
+            return this.statusUpdate.status === "running" ? ringOf(this.statusUpdate, this.now) : null;
         },
         guessOver() {
             return this.guess.state === "over" || (this.guess.state === "none" && this.guessText !== "");

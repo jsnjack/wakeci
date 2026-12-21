@@ -1,12 +1,17 @@
 <template>
     <span
         class="status-icon"
-        :class="{ small, large, turning: status === 'running' }"
+        :class="{ small, large, ring: progress !== null, over: progress !== null && over }"
         role="img"
         :aria-label="status"
         :data-cy-status="status"
+        :data-progress="progress === null ? null : Math.round(progress * 100)"
         :data-tip="tip ? status : null"
-        :style="{ '--_c': `var(--status-${slug})`, '--_on': `var(--on-status-${slug})` }"
+        :style="{
+            '--_c': `var(--status-${slug})`,
+            '--_on': `var(--on-status-${slug})`,
+            '--status-progress': progress === null ? null : progress,
+        }"
     >
         <i
             class="icon"
@@ -45,6 +50,17 @@ export default {
         },
         // Shows the status as a tooltip, for places that don't say it
         tip: {
+            type: Boolean,
+            default: false,
+        },
+        // How far a ring around the icon goes, from 0 to 1, for a running
+        // build (ringOf in estimate.js); null for no ring
+        progress: {
+            type: Number,
+            default: null,
+        },
+        // The ring is red: the build is unusually slow
+        over: {
             type: Boolean,
             default: false,
         },

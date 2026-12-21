@@ -1034,8 +1034,43 @@
   background: none;
 }
 
-.ui .status-icon.turning > .icon {
-  animation: status-turn 2.4s linear infinite;
+/* Around a running build, instead of a turning icon: how far it is against
+   its usual duration, or through its steps without an estimate; red once it
+   is unusually slow. It grows with the running time, so nothing turns */
+@property --status-progress {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+.ui .status-icon.ring {
+  --_ring: 3px;
+  position: relative;
+  transition: --status-progress 1s linear;
+}
+
+.ui .status-icon.ring.small {
+  --_ring: 2.5px;
+}
+
+.ui .status-icon.ring::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--_ring) * -1.7);
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--primary) calc(var(--status-progress) * 1turn),
+    var(--outline-variant) 0
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--_ring)),
+    #000 calc(100% - var(--_ring) + 0.5px)
+  );
+}
+
+.ui .status-icon.ring.over::before {
+  background: var(--error);
 }
 
 /* A turning ring, while something loads */
@@ -1055,8 +1090,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ui .status-ring,
-  .ui .status-icon.turning > .icon {
+  .ui .status-ring {
     animation: none;
+  }
+  .ui .status-icon.ring {
+    transition: none;
   }
 }
