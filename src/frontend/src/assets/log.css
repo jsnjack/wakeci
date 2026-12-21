@@ -74,10 +74,23 @@
     cursor: pointer;
   }
 
+  /* A button that shows the lines it hides */
   .log-gap {
+    display: block;
+    inline-size: 100%;
     padding: 2px 0 2px 2px;
+    border: none;
+    background: none;
     color: var(--log-muted);
+    font: inherit;
     font-style: italic;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .log-gap:hover {
+    color: var(--primary);
+    text-decoration: underline;
   }
 
   .ansi-bold {

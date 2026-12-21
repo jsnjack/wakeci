@@ -42,6 +42,48 @@ tasks:
     await expect(page.getByTestId("task-log").locator(".log-gap").first()).toContainText("lines");
     await expect(page.getByTestId("task-log")).toContainText("fail two");
     await expect(page.getByTestId("task-log")).not.toContainText("line 15");
+
+    // A gap shows its lines in place
+    const gaps = page.getByTestId("log-gap");
+    const before = await gaps.count();
+    await gaps.first().click();
+    await expect(page.getByTestId("task-log")).toContainText("line 15");
+    await expect(gaps).toHaveCount(before - 1);
+    await expect(page.getByTestId("log-only-matching")).toBeChecked();
+
+    // A matching line opens in the whole log, marked
+    await page.getByTestId("task-log").locator(".cm-line", { hasText: "FAIL one" }).click();
+    await expect(page.getByTestId("log-only-matching")).not.toBeChecked();
+    await expect(page.getByTestId("log-search-count")).toHaveText("1 of 2");
+    await expect(page.getByTestId("task-log").locator(".log-marked")).toContainText("FAIL one");
+    await expect(page).toHaveURL(new RegExp(`/build/${id}#t0-L\\d+$`));
+});
+
+test("should show where a log's matches are, and go to one from the ruler", async ({ page, wake }) => {
+    const name = await wake.createJob(`
+tasks:
+  - name: Talk
+    run: for i in $(seq 1 400); do if [ $i = 20 ] || [ $i = 390 ]; then echo "nee""dle $i"; else echo "hay $i"; fi; done
+`);
+    const id = await wake.runJob(name);
+    await wake.openBuild(id);
+    await openLog(page);
+    await page.getByTestId("log-search-open").click();
+    await expect(page.getByTestId("log-ruler")).toHaveCount(0);
+    await page.getByTestId("log-search").fill("needle");
+    await expect(page.getByTestId("log-search-count")).toHaveText(/^\d of 2$/);
+    const ruler = page.getByTestId("log-ruler");
+    await expect(ruler).toBeVisible();
+    const box = await ruler.boundingBox();
+    // As tall as the window below the bar, not the 400 lines
+    expect(box.height).toBeLessThan(page.viewportSize().height);
+
+    await ruler.click({ position: { x: 5, y: box.height - 2 } });
+    await expect(page.getByTestId("log-search-count")).toHaveText("2 of 2");
+    await expect(page.getByTestId("task-log").locator(".log-hit-current")).toBeInViewport();
+    await ruler.click({ position: { x: 5, y: 2 } });
+    await expect(page.getByTestId("log-search-count")).toHaveText("1 of 2");
+    await expect(page.getByTestId("task-log").locator(".log-hit-current")).toBeInViewport();
 });
 
 test("should put marked lines in the address and open them from it", async ({ page, wake }) => {

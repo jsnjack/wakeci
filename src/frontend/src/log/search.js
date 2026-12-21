@@ -70,4 +70,32 @@ export class LogSearch {
         const i = this.matches.findIndex((m) => m.line >= line);
         return i < 0 ? this.matches.length - 1 : i;
     }
+
+    // closest returns the index of the match whose line is closest to line,
+    // the earlier one of two as close; -1 without matches
+    closest(line) {
+        let lo = 0;
+        let hi = this.matches.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (this.matches[mid].line < line) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        if (lo === this.matches.length) {
+            return lo - 1;
+        }
+        if (lo > 0 && line - this.matches[lo - 1].line <= this.matches[lo].line - line) {
+            // The first match of that line
+            const before = this.matches[lo - 1].line;
+            let i = lo - 1;
+            while (i > 0 && this.matches[i - 1].line === before) {
+                i--;
+            }
+            return i;
+        }
+        return lo;
+    }
 }

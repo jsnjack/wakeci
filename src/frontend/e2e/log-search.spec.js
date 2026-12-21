@@ -23,3 +23,17 @@ test("new lines add their matches, and the count grows", () => {
     expect(search.nearest(3)).toBe(1);
     expect(search.nearest(9)).toBe(3);
 });
+
+test("finds the match closest to a line, for a click on the ruler", () => {
+    const search = new LogSearch("x");
+    search.add(1, ["", "x", "", "", "", "", "x x", "", "", "x"]);
+    // Matches on lines 2, 7 (twice) and 10
+    expect(search.closest(1)).toBe(0);
+    expect(search.closest(4)).toBe(0);
+    expect(search.closest(5)).toBe(1);
+    expect(search.closest(7)).toBe(1);
+    expect(search.closest(8)).toBe(1);
+    expect(search.closest(9)).toBe(3);
+    expect(search.closest(50)).toBe(3);
+    expect(new LogSearch("x").closest(3)).toBe(-1);
+});

@@ -120,7 +120,15 @@ The search box (Ctrl+F or `/`, since the browser can't find lines that
 aren't drawn) has `grep`'s rules: text, not a regex, ignoring case unless
 Aa is on, after the time prefix. A line never changes once it appears, so
 new lines are searched on their own and the current match stays.
-"Only matching lines" hides the others behind "⋯ N lines". A click on a line number puts the task and line in
+While a search has matches, a ruler on the log's right edge shows where
+they are in the whole log: a tick per matching line (merged and darker
+where they share a pixel row), the current match across it, and the lines
+in the window shaded. It sticks under the bar, as tall as the window, so a
+log of any length fits it; a click or drag goes to the closest match
+(`LogSearch.closest`). It is drawn on a canvas from the lines the search
+keeps, and hidden where the log is under 34rem wide, as on phones. "Only matching lines" hides the others behind "⋯ N lines",
+which a click shows in place; a click on a matching line opens it in the
+whole log, marked and centred. A click on a line number puts the task and line in
 the address (`#t13-L120`), Shift+click a range (`#t13-L120-L125`), with
 Copy lines; such an address opens the log at those lines. The address also
 names the other open tasks (`#t3,t13-L120`), so a reload or Back opens them

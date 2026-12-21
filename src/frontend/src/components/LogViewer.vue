@@ -2,7 +2,7 @@
     <div
         ref="root"
         class="log-view stack gap-0"
-        :class="{ failed, all }"
+        :class="{ failed, all, 'only-matching': onlyMatching && matchCount > 0 }"
         data-cy="log-viewer"
         @keydown="onKeyDown"
     >
@@ -178,13 +178,34 @@
             <i class="icon small">unfold_more</i>
             {{ isHuge ? "Show more of the lines above" : `Show the ${dropped.toLocaleString("en-US")} ${dropped === 1 ? "line" : "lines"} above` }}
         </button>
-        <div
-            ref="editor"
-            class="log-editor"
-            :class="{ loading }"
-            :style="!all && dropped && running ? { '--log-min': END_HEIGHT } : null"
-            data-cy="task-log"
-        ></div>
+        <div class="log-body">
+            <div
+                ref="editor"
+                class="log-editor"
+                :class="{ loading }"
+                :style="!all && dropped && running ? { '--log-min': END_HEIGHT } : null"
+                data-cy="task-log"
+            ></div>
+            <!-- Where the matches are in the whole log, and where the window
+                 is; a click or drag goes to the closest match. The arrows
+                 and Enter do the same from the keyboard -->
+            <div
+                v-if="searchOpen && matchCount > 0"
+                class="log-ruler-column"
+                aria-hidden="true"
+            >
+                <canvas
+                    ref="ruler"
+                    class="log-ruler"
+                    data-cy="log-ruler"
+                    :data-tip="rulerTip"
+                    @pointerdown="onRulerDown"
+                    @pointermove="onRulerMove"
+                    @pointerup="rulerDrag = false"
+                    @pointercancel="rulerDrag = false"
+                ></canvas>
+            </div>
+        </div>
     </div>
 </template>
 
@@ -240,17 +261,25 @@ const gapsField = StateField.define({
 });
 
 class GapWidget extends WidgetType {
-    constructor(lines) {
+    // from and to are the hidden lines; open shows them
+    constructor(from, to, open) {
         super();
-        this.lines = lines;
+        this.from = from;
+        this.to = to;
+        this.lines = to - from + 1;
+        this.open = open;
     }
     eq(other) {
-        return other.lines === this.lines;
+        return other.from === this.from && other.to === this.to;
     }
     toDOM() {
-        const el = document.createElement("div");
+        const el = document.createElement("button");
+        el.type = "button";
         el.className = "log-gap";
+        el.dataset.cy = "log-gap";
+        el.dataset.tip = this.lines === 1 ? "Show this line" : "Show these lines";
         el.textContent = `⋯ ${this.lines.toLocaleString("en-US")} ${this.lines === 1 ? "line" : "lines"}`;
+        el.addEventListener("click", () => this.open(this.from, this.to));
         return el;
     }
     get estimatedHeight() {
@@ -382,6 +411,9 @@ export default {
             marked: null,
             // Lines here, the last of which is the log's newest
             lineCount: 0,
+            // The line under the pointer on the ruler
+            rulerTip: null,
+            rulerDrag: false,
         };
     },
     computed: {
@@ -411,12 +443,19 @@ export default {
         },
         onlyMatching() {
             this.updateGaps();
+            // The current match stays in sight as the lines around it come
+            // and go
+            const match = this.searchOpen && this.searchState?.matches[this.current];
+            if (match) {
+                this.view.dispatch({ effects: EditorView.scrollIntoView(this.view.state.doc.line(match.line).from, { y: "center" }) });
+            }
         },
         wrap(value) {
             this.view.dispatch({ effects: this.wrapping.reconfigure(value ? EditorView.lineWrapping : []) });
         },
         theme() {
             this.view.dispatch({ effects: redraw.of(null) });
+            this.rulerSoon();
         },
         // A task that fails while its log is open, such as a hook
         taskFailed(failed) {
@@ -449,6 +488,9 @@ export default {
         this.pending = [];
         this.searchState = null;
         this.current = -1;
+        // The ranges of lines a click on a gap showed, [from, to] in order,
+        // in "Only matching lines"
+        this.opened = [];
         this.lastY = window.scrollY;
         this.view = new EditorView({
             parent: this.$refs.editor,
@@ -477,6 +519,7 @@ export default {
         window.removeEventListener("resize", this.onLayout);
         this.emitter.off(this.messageType(), this.onMessage);
         cancelAnimationFrame(this.frame);
+        cancelAnimationFrame(this.rulerFrame);
         clearTimeout(this.searchTimer);
         // A log that arrives now has nowhere to go
         this.request = null;
@@ -522,12 +565,21 @@ export default {
                     EditorView.domEventHandlers({
                         // Links open in a new tab; CodeMirror would only move
                         // the cursor
-                        click: (event) => {
+                        click: (event, view) => {
                             const link = event.target.closest("a.log-link");
                             if (link) {
                                 window.open(link.href, "_blank", "noopener,noreferrer");
                                 event.preventDefault();
                                 return true;
+                            }
+                            // In "Only matching lines", a click on a line, not a
+                            // drag that selects text, opens it in the whole log
+                            if (this.onlyMatching && event.button === 0 && !window.getSelection()?.toString()) {
+                                const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+                                if (pos !== null) {
+                                    this.openLine(view.state.doc.lineAt(pos).number);
+                                    return true;
+                                }
                             }
                             return false;
                         },
@@ -787,6 +839,7 @@ export default {
         // onLayout puts the log's end back where it was after the page or the
         // window changed its size
         onLayout() {
+            this.rulerSoon();
             if (!this.running || this.loading) {
                 return;
             }
@@ -814,6 +867,7 @@ export default {
             }
         },
         onScroll() {
+            this.rulerSoon();
             if (this.all) {
                 this.isStuck = this.$refs.root.getBoundingClientRect().top < this.stickyTop() - 8;
             }
@@ -959,6 +1013,7 @@ export default {
                 return;
             }
             const state = new LogSearch(this.query, this.caseSensitive);
+            this.opened = [];
             if (this.query) {
                 const lines = [];
                 for (const iter = this.view.state.doc.iterLines(); !iter.next().done;) {
@@ -975,6 +1030,7 @@ export default {
         showCount() {
             const state = this.searchState;
             this.matchCount = state?.count || 0;
+            this.rulerSoon();
             if (!state?.query) {
                 this.countText = "";
             } else if (this.onlyMatching) {
@@ -1003,7 +1059,15 @@ export default {
             if (!matches.length) {
                 return;
             }
-            this.current = (this.current + step + matches.length) % matches.length;
+            this.goTo((this.current + step + matches.length) % matches.length);
+        },
+        // goTo moves to match i
+        goTo(i) {
+            const matches = this.searchState?.matches || [];
+            if (i < 0 || i >= matches.length) {
+                return;
+            }
+            this.current = i;
             this.$emit("read");
             const match = matches[this.current];
             const line = this.view.state.doc.line(match.line);
@@ -1016,14 +1080,25 @@ export default {
             const builder = new RangeSetBuilder();
             if (this.onlyMatching && this.searchState?.query) {
                 let next = 1;
-                const hide = (fromLine, toLine) => {
+                const gap = (fromLine, toLine) => {
                     if (toLine >= fromLine) {
                         builder.add(
                             doc.line(fromLine).from,
                             doc.line(toLine).to,
-                            Decoration.replace({ widget: new GapWidget(toLine - fromLine + 1), block: true }),
+                            Decoration.replace({ widget: new GapWidget(fromLine, toLine, this.openGap), block: true }),
                         );
                     }
+                };
+                // Lines a click on a gap showed stay
+                const hide = (fromLine, toLine) => {
+                    let start = fromLine;
+                    for (const [from, to] of this.opened) {
+                        if (to >= start && from <= toLine) {
+                            gap(start, from - 1);
+                            start = Math.max(start, to + 1);
+                        }
+                    }
+                    gap(start, toLine);
                 };
                 for (const line of this.searchState.lines) {
                     hide(next, line - 1);
@@ -1033,6 +1108,117 @@ export default {
             }
             this.view.dispatch({ effects: setGaps.of(builder.finish()) });
             this.showCount();
+        },
+        // openGap shows the lines of a gap, which stay while the search does
+        openGap(from, to) {
+            this.opened.push([from, to]);
+            this.opened.sort((a, b) => a[0] - b[0]);
+            this.updateGaps();
+        },
+        // openLine shows line in the whole log, marked, from "Only matching
+        // lines": its first match becomes the current one
+        openLine(number) {
+            const i = this.searchState?.nearest(number) ?? -1;
+            if (i >= 0 && this.searchState.matches[i].line === number) {
+                this.current = i;
+            }
+            this.onlyMatching = false;
+            this.$nextTick(() => this.markLine(number + this.dropped, false));
+        },
+        rulerSoon() {
+            if (!this.rulerFrame) {
+                this.rulerFrame = requestAnimationFrame(() => this.drawRuler());
+            }
+        },
+        // drawRuler draws the whole log's matches on the ruler, merged where
+        // they fall on one pixel row and darker the more there are, the
+        // current one across it, and the lines in the window shaded
+        drawRuler() {
+            this.rulerFrame = 0;
+            const canvas = this.$refs.ruler;
+            const state = this.searchState;
+            if (!canvas || !state?.lines.length || !this.view) {
+                return;
+            }
+            // It sticks under the bar, whose height changes as it wraps
+            this.$refs.root.style.setProperty("--ruler-top", `${this.stickyTop() + this.$refs.bar.offsetHeight}px`);
+            const w = canvas.clientWidth;
+            const h = canvas.clientHeight;
+            if (!w || !h) {
+                return;
+            }
+            const ratio = window.devicePixelRatio || 1;
+            if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+                canvas.width = Math.round(w * ratio);
+                canvas.height = Math.round(h * ratio);
+            }
+            const g = canvas.getContext("2d");
+            g.setTransform(ratio, 0, 0, ratio, 0, 0);
+            g.clearRect(0, 0, w, h);
+            const style = getComputedStyle(canvas);
+            const ink = style.getPropertyValue("--on-surface").trim();
+            const total = Math.max(1, this.view.state.doc.lines);
+            const y = (line) => ((line - 1) / total) * h;
+
+            const [first, last] = this.linesInView();
+            g.fillStyle = ink;
+            g.globalAlpha = 0.12;
+            g.fillRect(0, y(first), w, Math.max(4, y(last + 1) - y(first)));
+
+            g.fillStyle = style.getPropertyValue("--primary").trim();
+            let row = -1;
+            let count = 0;
+            const flush = () => {
+                if (count) {
+                    g.globalAlpha = Math.min(1, 0.55 + count * 0.15);
+                    g.fillRect(2, row, w - 4, 2);
+                }
+            };
+            for (const line of state.lines) {
+                const r = Math.min(h - 2, Math.floor(y(line)));
+                if (r !== row) {
+                    flush();
+                    row = r;
+                    count = 0;
+                }
+                count++;
+            }
+            flush();
+
+            const current = state.matches[this.current];
+            if (current) {
+                g.globalAlpha = 1;
+                g.fillStyle = ink;
+                g.fillRect(0, Math.min(h - 3, Math.max(0, Math.floor(y(current.line)) - 1)), w, 3);
+            }
+        },
+        // linesInView returns the first and last lines in the window
+        linesInView() {
+            const doc = this.view.state.doc;
+            const top = this.topLine();
+            const bottom = this.view.lineBlockAtHeight(Math.max(0, window.innerHeight - this.view.documentTop));
+            return [top, Math.max(top, doc.lineAt(Math.min(doc.length, bottom.from)).number)];
+        },
+        // rulerLine is the line at the pointer's height on the ruler
+        rulerLine(event) {
+            const r = event.currentTarget.getBoundingClientRect();
+            const share = Math.min(1, Math.max(0, (event.clientY - r.top) / r.height));
+            return 1 + Math.round(share * (this.view.state.doc.lines - 1));
+        },
+        onRulerDown(event) {
+            if (event.button !== 0) {
+                return;
+            }
+            this.rulerDrag = true;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            this.goTo(this.searchState?.closest(this.rulerLine(event)) ?? -1);
+        },
+        onRulerMove(event) {
+            const line = this.rulerLine(event);
+            this.rulerTip = `Line ${(line + this.dropped).toLocaleString("en-US")}`;
+            if (this.rulerDrag) {
+                this.goTo(this.searchState?.closest(line) ?? -1);
+            }
         },
         // markLine marks a line, or the range to it with Shift, and puts it
         // in the address
@@ -1124,6 +1310,39 @@ export default {
     overflow: clip;
 }
 
+/* The log, and while a search has matches, the ruler beside it */
+.log-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.log-ruler-column {
+    padding: 0 6px 6px 0;
+}
+
+/* As tall as the window below the bar, or the log if it is shorter, and
+   in the window however far the page scrolls */
+.log-ruler {
+    position: sticky;
+    inset-block-start: var(--ruler-top, 7rem);
+    display: block;
+    inline-size: 10px;
+    block-size: min(100%, calc(100dvh - var(--ruler-top, 7rem) - 12px));
+    border-radius: 5px;
+    background-color: color-mix(in srgb, var(--on-surface) 6%, transparent);
+    cursor: pointer;
+    touch-action: none;
+}
+
+/* A line opens in the whole log */
+.log-view.only-matching :deep(.cm-line) {
+    cursor: pointer;
+}
+
+.log-view.only-matching :deep(.cm-line:hover) {
+    background-color: color-mix(in srgb, var(--on-surface) 6%, transparent);
+}
+
 .log-search {
     flex: 1 1 14rem;
     max-inline-size: 22rem;
@@ -1169,6 +1388,10 @@ export default {
 @container (max-width: 34rem) {
     .log-view :deep(.cm-editor) {
         --log-time: 0px;
+    }
+    /* No room beside the text; "Only matching lines" lists them instead */
+    .log-ruler-column {
+        display: none;
     }
     .log-view :deep(.log-time) {
         display: none;
