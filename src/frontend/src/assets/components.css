@@ -1035,8 +1035,9 @@
 }
 
 /* Around a running build, instead of a turning icon: how far it is against
-   its usual duration, or through its steps without an estimate; red once it
-   is unusually slow. It grows with the running time, so nothing turns */
+   its usual duration, or through its steps without an estimate. Always in
+   the same colour; the text beside it says when a build is late. A stroke,
+   so it stays sharp. It grows with the running time, so nothing turns */
 @property --status-progress {
   syntax: "<number>";
   inherits: true;
@@ -1053,24 +1054,32 @@
   --_ring: 2.5px;
 }
 
-.ui .status-icon.ring::before {
-  content: "";
+.ui .status-progress {
   position: absolute;
-  inset: calc(var(--_ring) * -1.7);
-  border-radius: 50%;
-  background: conic-gradient(
-    var(--primary) calc(var(--status-progress) * 1turn),
-    var(--outline-variant) 0
-  );
-  mask: radial-gradient(
-    farthest-side,
-    transparent calc(100% - var(--_ring)),
-    #000 calc(100% - var(--_ring) + 0.5px)
-  );
+  inset-block-start: calc(var(--_ring) * -1.7);
+  inset-inline-start: calc(var(--_ring) * -1.7);
+  inline-size: calc(100% + var(--_ring) * 3.4);
+  block-size: calc(100% + var(--_ring) * 3.4);
+  overflow: visible;
+  rotate: -90deg;
+  pointer-events: none;
 }
 
-.ui .status-icon.ring.over::before {
-  background: var(--error);
+.ui .status-progress circle {
+  cx: 50%;
+  cy: 50%;
+  r: calc(50% - var(--_ring) / 2);
+  fill: none;
+  stroke-width: var(--_ring);
+}
+
+.ui .status-progress-track {
+  stroke: var(--outline-variant);
+}
+
+.ui .status-progress-bar {
+  stroke: var(--primary);
+  stroke-dasharray: calc(var(--status-progress) * 100) 100;
 }
 
 /* A turning ring, while something loads */

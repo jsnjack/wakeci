@@ -1,7 +1,7 @@
 <template>
     <span
         class="status-icon"
-        :class="{ small, large, ring: progress !== null, over: progress !== null && over }"
+        :class="{ small, large, ring: progress !== null }"
         role="img"
         :aria-label="status"
         :data-cy-status="status"
@@ -18,6 +18,18 @@
             aria-hidden="true"
             >{{ icon }}</i
         >
+        <!-- A stroke, which stays sharp at every size, unlike a gradient -->
+        <svg
+            v-if="progress !== null"
+            class="status-progress"
+            aria-hidden="true"
+        >
+            <circle class="status-progress-track" />
+            <circle
+                class="status-progress-bar"
+                pathLength="100"
+            />
+        </svg>
     </span>
 </template>
 
@@ -54,15 +66,11 @@ export default {
             default: false,
         },
         // How far a ring around the icon goes, from 0 to 1, for a running
-        // build (ringOf in estimate.js); null for no ring
+        // build (ringOf in estimate.js); null for no ring. Its colour never
+        // changes: how late a build is, the text beside it says
         progress: {
             type: Number,
             default: null,
-        },
-        // The ring is red: the build is unusually slow
-        over: {
-            type: Boolean,
-            default: false,
         },
     },
     computed: {

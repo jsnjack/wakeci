@@ -17,7 +17,6 @@
                         <StatusIcon
                             :status="statusUpdate.status || 'pending'"
                             :progress="ring"
-                            :over="guessOver"
                             large
                         />
                         <div class="stack gap-0 grow">

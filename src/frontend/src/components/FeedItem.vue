@@ -11,7 +11,6 @@
             :status="build.status"
             :small="compact"
             :progress="ring"
-            :over="guess.state === 'over'"
             tip
         />
         <div class="feed-main">
