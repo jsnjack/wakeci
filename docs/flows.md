@@ -53,7 +53,10 @@ routing, live updates, stopping and restarting, or the audit log.
    and pushes it over `WSHub` to any client subscribed to that build/feed
    topic. Queue state (stopping, abort time, version) goes out as
    `queue:status`, which `App.vue` subscribes to on every connection for the
-   banner.
+   banner. The build page also fetches the build as it connects, for an
+   update sent before it listened; it drops the answer if a live update came
+   while it waited, since the browser may deliver that answer after later
+   updates, and the server saves each update as it sends it.
 8. **Stop, restart and update**: a signal or an update drains the queue,
    saves queued builds and sessions, and restarts in place; the banner's
    Restart now aborts the running builds at once

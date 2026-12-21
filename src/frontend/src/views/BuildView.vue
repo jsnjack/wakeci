@@ -584,6 +584,9 @@ export default {
         }
         document.addEventListener("keyup", this.onKeyUp);
         this.readHash();
+        // Not reactive: how many live updates came, so a fetch knows if one
+        // came while it waited
+        this.liveUpdates = 0;
         this.fetch();
         this.subscribe();
         this.emitter.on(this.buildUpdateSubscription, this.applyBuildUpdate);
@@ -638,10 +641,18 @@ export default {
         },
         fetch() {
             const request = ++this.summaryRequests;
+            const updates = this.liveUpdates;
             axios
                 .get(`/api/build/${this.id}`)
                 .then((response) => {
-                    this.statusUpdate = response.data.status_update;
+                    // A live update that came meanwhile is as new as this
+                    // response or newer: it was sent while the page listened,
+                    // and the server saves each update as it sends it. The
+                    // browser may hand this response over after later
+                    // updates, which it would take back
+                    if (this.liveUpdates === updates) {
+                        this.statusUpdate = response.data.status_update;
+                    }
                     this.job = response.data.job;
                     this.taskInfo = Object.fromEntries(
                         (response.data.status_update.tasks || []).map((task) => [task.id, { name: task.name, log: task.log, logSize: task.logSize }]),
@@ -676,6 +687,7 @@ export default {
             startBuild(this.id);
         },
         applyBuildUpdate(ev) {
+            this.liveUpdates++;
             const wasRunning = !this.isDone;
             this.statusUpdate = Object.assign({}, this.statusUpdate, ev);
             // The log the page followed moves to the top when its task fails

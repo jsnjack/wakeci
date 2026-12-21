@@ -379,3 +379,40 @@ test("should open the failed task's log in the list, like any other task's", asy
     await expect(page.getByTestId("task-failed").locator(".cm-line.log-marked, .log-marked").first()).toBeInViewport();
     await expect(row).toHaveAttribute("aria-expanded", "false");
 });
+
+test("should keep the newest status when a fetch of the build answers after later updates", async ({ page, wake }) => {
+    // The page fetches the build as its connection opens. The browser may
+    // hand the answer over after live updates that came later
+    const gate = await wake.gate();
+    const job = await wake.createJob(`tasks:\n  - name: Wait\n    run: ${gate.command}\n  - name: Done\n    run: echo done\n`);
+    const id = await wake.runJob(job);
+    let release;
+    const released = new Promise((go) => (release = go));
+    let answered;
+    const answer = new Promise((done) => (answered = done));
+    let fetches = 0;
+    await page.route(new RegExp(`/api/build/${id}$`), async (route) => {
+        // The build as it is now
+        const response = await route.fetch();
+        if (++fetches === 2) {
+            await released;
+            await route.fulfill({ response });
+            answered();
+            return;
+        }
+        await route.fulfill({ response });
+    });
+    await wake.livePage(`/build/${id}`);
+    await expect.poll(() => fetches).toBeGreaterThanOrEqual(2);
+    await gate.release();
+    await wake.waitForBuild(id, "finished");
+    const running = page.locator("[data-cy-status=running]");
+    await expect(running).toHaveCount(0);
+
+    // The answer of the second fetch, with the build still waiting
+    release();
+    await answer;
+    await page.waitForTimeout(300);
+    await expect(running).toHaveCount(0);
+    await expect(page.locator("[data-cy-status=finished]").first()).toBeVisible();
+});
