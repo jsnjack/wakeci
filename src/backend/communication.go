@@ -138,9 +138,13 @@ type BuildUpdateData struct {
 	// for one that was running when wakeci was killed.
 	Duration time.Duration `json:"duration" swaggertype:"integer"`
 	// ETA is how long the build is expected to take, in nanoseconds: the
-	// average duration of the job's last 5 finished builds when this build
-	// was created; 0 until the job has 5
+	// median duration of the job's last 20 finished builds when this build
+	// was created; 0 until the job has 3
 	ETA int `json:"eta"`
+	// ETASlow is how long a slow but usual build takes, in nanoseconds: the
+	// 90th percentile of the same durations; 0 when eta is. A build running
+	// longer is unusually slow.
+	ETASlow int `json:"etaSlow"`
 	// QueuedAt is when the build was created and queued;
 	// 0001-01-01T00:00:00Z for builds from before wakeci recorded it
 	QueuedAt time.Time `json:"queuedAt"`

@@ -5,12 +5,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
+	"time"
 
 	bolt "go.etcd.io/bbolt"
 )
 
-// DurationWindowLength shows how many duration samples are stored to calculate ETA
-const DurationWindowLength = 5
+// DurationWindowLength is how many of a job's last finished builds its
+// estimate comes from. The median and 90th percentile of 20 builds keep one
+// slow build from moving the estimate, as it did the mean of 5.
+const DurationWindowLength = 20
+
+// MinETABuilds is how many finished builds a job needs before it has an
+// estimate
+const MinETABuilds = 3
 
 // RecordBuildDuration saves build duration in JobsBucket
 func RecordBuildDuration(jobName string, duration int) error {
@@ -32,9 +40,9 @@ func RecordBuildDuration(jobName string, duration int) error {
 		}
 
 		durationList = append(durationList, duration)
-		// Shift duration list
+		// Keep the last DurationWindowLength
 		if len(durationList) > DurationWindowLength {
-			durationList = durationList[1:]
+			durationList = durationList[len(durationList)-DurationWindowLength:]
 		}
 
 		// Save duration list
@@ -48,10 +56,9 @@ func RecordBuildDuration(jobName string, duration int) error {
 }
 
 // GetJobETA returns how long a build of the job is expected to take, in
-// nanoseconds: the average of its last DurationWindowLength finished builds,
-// 0 until it has that many
-func GetJobETA(jobName string) int {
-	var eta int
+// nanoseconds: eta is the median of its last DurationWindowLength finished
+// builds, slow their 90th percentile. Both are 0 until it has MinETABuilds.
+func GetJobETA(jobName string) (eta, slow int) {
 	err := DB.View(func(tx *bolt.Tx) error {
 		b := tx.Bucket(JobsBucket)
 		jb := b.Bucket([]byte(jobName))
@@ -69,24 +76,26 @@ func GetJobETA(jobName string) int {
 			}
 		}
 
-		eta = calcAvg(&durationList)
+		eta, slow = etaOf(durationList)
 		return nil
 	})
 
 	if err != nil {
 		L.Error("get job eta", "job", jobName, "err", err)
 	}
-	return eta
+	return eta, slow
 }
 
-func calcAvg(durationList *[]int) int {
-	var eta int
-	var sum int
-	for _, item := range *durationList {
-		sum += item
+// etaOf returns the median and the 90th percentile of durations, in
+// nanoseconds; 0 and 0 with fewer than MinETABuilds
+func etaOf(durations []int) (eta, slow int) {
+	if len(durations) < MinETABuilds {
+		return 0, 0
 	}
-	if len(*durationList) >= DurationWindowLength {
-		eta = sum / len(*durationList)
+	sorted := make([]time.Duration, len(durations))
+	for i, d := range durations {
+		sorted[i] = time.Duration(d)
 	}
-	return eta
+	slices.Sort(sorted)
+	return int(quantile(sorted, 0.5)), int(quantile(sorted, 0.9))
 }

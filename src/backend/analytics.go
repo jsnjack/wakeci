@@ -318,12 +318,15 @@ func percentiles(values []time.Duration) Percentiles {
 		return Percentiles{}
 	}
 	slices.Sort(values)
-	at := func(q float64) time.Duration {
-		i := q * float64(len(values)-1)
-		lo, hi := int(math.Floor(i)), int(math.Ceil(i))
-		return values[lo] + time.Duration(math.Round(float64(values[hi]-values[lo])*(i-float64(lo))))
-	}
-	return Percentiles{Count: len(values), P50: at(0.5), P95: at(0.95)}
+	return Percentiles{Count: len(values), P50: quantile(values, 0.5), P95: quantile(values, 0.95)}
+}
+
+// quantile returns the value below which the share q of sorted lies,
+// interpolated between its two nearest values; sorted must not be empty
+func quantile(sorted []time.Duration, q float64) time.Duration {
+	i := q * float64(len(sorted)-1)
+	lo, hi := int(math.Floor(i)), int(math.Ceil(i))
+	return sorted[lo] + time.Duration(math.Round(float64(sorted[hi]-sorted[lo])*(i-float64(lo))))
 }
 
 // durationOf returns how long a build ran, if it finished and ended

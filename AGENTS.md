@@ -38,7 +38,7 @@ src/backend/                 Go server (package main, module "wakeci")
   cleanup.go                 Periodic removal of old build workspaces/history
   stats.go, analytics.go     Build stats kept past cleanup; analytics page and job insights (insights.go)
   request_stats.go           Counts requests and MCP tool calls for the API usage tab
-  eta.go                     Rolling average build duration, used for ETA display
+  eta.go                     A job's usual build duration (median, 90th percentile), for the time left
   secrets.go                 injectSecrets: redacts/substitutes secret values in commands
   session.go                 Cookie sessions by token hash, saved in the sessions bucket, per-session TTL
   sso.go                     SAML single sign-on (e.g. Google Workspace): IdP metadata, response checks, login state

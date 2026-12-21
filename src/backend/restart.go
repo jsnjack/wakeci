@@ -114,11 +114,11 @@ func newRestoredBuild(id int, saved *queuedBuild) (*Build, error) {
 		Status:          StatusPending,
 		abort:           newAbortScope(),
 		Params:          saved.Params,
-		ETA:             GetJobETA(saved.Job.Name),
 		untrustedParams: saved.UntrustedParams || saved.StartedWithAPIKey,
 		queuedAt:        saved.QueuedAt,
 		trigger:         saved.Trigger,
 	}
+	build.ETA, build.ETASlow = GetJobETA(saved.Job.Name)
 	build.Logger = L.With("build", id)
 	ran := map[int]*TaskStatus{}
 	for _, status := range saved.Tasks {

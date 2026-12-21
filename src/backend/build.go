@@ -82,6 +82,7 @@ type Build struct {
 	StartedAt      time.Time
 	Duration       time.Duration // ns
 	ETA            int           // ns, see BuildUpdateData.ETA
+	ETASlow        int           // ns, see BuildUpdateData.ETASlow
 	timer          *time.Timer   // A timer for Job.Timeout
 	mutex          deadlock.Mutex
 	// untrustedParams means the params came from someone who may not edit
@@ -845,6 +846,7 @@ func (b *Build) records() (data, queued, started, stats []byte, err error) {
 		StartedAt:      b.StartedAt,
 		Duration:       b.Duration,
 		ETA:            b.ETA,
+		ETASlow:        b.ETASlow,
 		QueuedAt:       b.queuedAt,
 	})
 	if err != nil {
@@ -1364,11 +1366,11 @@ func createBuild(job *Job, jobPath string, untrustedParams bool, values url.Valu
 		ID:       counti,
 		abort:    newAbortScope(),
 		Params:   runParams(job.DefaultParams, values),
-		ETA:      GetJobETA(job.Name),
 		queuedAt: time.Now(),
 		// Set before SetBuildStatus below starts the pending tasks
 		untrustedParams: untrustedParams,
 	}
+	build.ETA, build.ETASlow = GetJobETA(job.Name)
 	build.Logger = L.With("build", build.ID)
 
 	// Create workspace
