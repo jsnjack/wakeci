@@ -1077,9 +1077,11 @@
   stroke: var(--outline-variant);
 }
 
+/* Lengths, not plain numbers: Firefox drops a dash made of calc() of a
+   number, and draws the whole ring */
 .ui .status-progress-bar {
   stroke: var(--primary);
-  stroke-dasharray: calc(var(--status-progress) * 100) 100;
+  stroke-dasharray: calc(var(--status-progress) * 100px) 100px;
 }
 
 /* A turning ring, while something loads */
