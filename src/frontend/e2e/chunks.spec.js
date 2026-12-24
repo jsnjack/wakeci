@@ -20,6 +20,8 @@ test("should load the job editor's code only when the editor opens", async ({ pa
 
     // In the app, so the browser keeps counting what it loaded
     await page.getByTestId("nav-jobs").click();
+    // The feed has a search too, and shows until this page has loaded
+    await expect(page.getByTestId("jobs-container")).toBeVisible();
     await page.getByTestId("filter").fill(name);
     await expect(page.getByTestId("job-menu")).toHaveCount(1);
     await page.getByTestId("job-menu").click();

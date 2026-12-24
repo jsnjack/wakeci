@@ -26,6 +26,8 @@ for (const width of [1300, 1600]) {
         await page.setViewportSize({ width, height: 600 });
         await page.goto("/jobs");
         await page.getByTestId("nav-feed").click();
+        // The jobs page has a search too, and shows until this one has loaded
+        await expect(page.getByTestId("feed-container")).toBeVisible();
         await page.getByTestId("filter").fill(name);
         await expect(rows(page)).toHaveCount(15);
         await page.getByTestId("more").click();
