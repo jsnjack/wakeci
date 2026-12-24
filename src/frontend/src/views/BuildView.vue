@@ -114,15 +114,10 @@
                 </div>
             </header>
 
-            <section
+            <BuildSummary
                 v-if="summary"
-                class="panel stack gap-2"
-                data-cy="build-summary"
-            >
-                <h2 class="section-title">Summary</h2>
-                <!-- Plain text: a summary can hold text from logs or pull requests -->
-                <pre class="summary">{{ summary }}</pre>
-            </section>
+                :text="summary"
+            />
 
             <section
                 v-if="failedTask && !hideAllLogs"
@@ -326,6 +321,7 @@
 import { abortBuild, startBuild } from "@/buildActions.js";
 import { ago, dateTime, formatDuration, isZeroTime } from "@/analytics.js";
 import ArtifactItem from "@/components/ArtifactItem.vue";
+import BuildSummary from "@/components/BuildSummary.vue";
 import LogViewer from "@/components/LogViewer.vue";
 import NotFound from "@/components/NotFound.vue";
 import ParamTag from "@/components/ParamTag.vue";
@@ -364,7 +360,7 @@ const OUTLINE_KEY = "outline";
 // The build page: one header, then the failure, then the tasks
 // (B1-B3 in docs/ui-roadmap.md). Logs open under their task.
 export default {
-    components: { ArtifactItem, LogViewer, NotFound, ParamTag, RunDialog, SearchField, StatusIcon, StepOutline, SubscribeButton, UiMenu },
+    components: { ArtifactItem, BuildSummary, LogViewer, NotFound, ParamTag, RunDialog, SearchField, StatusIcon, StepOutline, SubscribeButton, UiMenu },
     props: {
         id: {
             type: Number,

@@ -308,6 +308,11 @@ AGENTS.universal.md for the general contract.
 - Read the session with `sessionCookieValue`, never `r.Cookie("session")`.
   Keep nothing secret in `localStorage` and never render it, or a cookie,
   as HTML: artifacts can write both.
+- A build's summary can hold a stranger's text (logs, pull requests), and it
+  shows as HTML on the app's own origin. Only what `renderMarkdown`
+  (`markdown.js`) returns may go in a `v-html`. Its lists of tags and
+  attributes leave out `class`, `id`, `style`, `data-*` and form fields, which
+  could imitate or cover wakeci's controls, and images, which send requests.
 - Group names in the settings must match what the identity provider sends:
   Google sends group names, not emails. A rejected login logs the received
   groups.

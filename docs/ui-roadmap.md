@@ -121,10 +121,10 @@ where the page is narrow) says where the build is and goes to any step; a
 strip of numbered segments under the header was tried too, but names its
 steps only on hover.
 
-- **B5. Summary first.** `$WAKE_SUMMARY` already shows above the tasks; the
-  docs should show how a test task writes its failed tests and the value to
-  re-run only them. Later: a "Re-run with these values" link, and Markdown
-  rendered without raw HTML. Effort S, then M.
+- **B5. Summary first.** `$WAKE_SUMMARY` already shows above the tasks, as
+  Markdown (`BuildSummary.vue`); the docs should show how a test task writes
+  its failed tests and the value to re-run only them. Later: a "Re-run with
+  these values" link. Effort S, then M.
 - **B7. History in reach.** The job's last 20 builds as a strip next to the
   title (`OutcomeStrip` from the analytics page), keys for previous and next
   build. Effort S.

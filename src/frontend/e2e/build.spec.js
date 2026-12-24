@@ -290,7 +290,7 @@ finally:
     // The status is final before the finally task runs, so the page read
     // the summary only then, and missed what that task wrote
     await wake.livePage(`/build/${id}`);
-    await expect(page.getByTestId("build-summary")).toContainText("Tests ran\nReport sent", { timeout: 15000 });
+    await expect(page.getByTestId("build-summary")).toContainText("Tests ran\nReport sent", { timeout: 15000, useInnerText: true });
     await wake.waitForBuild(id);
 });
 
@@ -302,7 +302,7 @@ tasks:
   - name: Write the summary
     run: |
       echo "### Failed tests" >> "$WAKE_SUMMARY"
-      echo "- test_login <b>" >> "$WAKE_SUMMARY"
+      echo "- test_login" >> "$WAKE_SUMMARY"
 `);
     const id = await wake.runJob(jobName);
     await wake.waitForBuild(id, "running");
@@ -311,8 +311,8 @@ tasks:
     await wake.livePage(`/build/${id}`);
     await expect(page).toHaveTitle(`▶️ ${jobName} #${id} · wakeci`);
     await expect(page.getByTestId("build-summary")).toHaveCount(0);
-    // Shown as text, so markup in it stays text
-    await expect(page.getByTestId("build-summary")).toContainText("### Failed tests\n- test_login <b>", { timeout: 15000 });
+    await expect(page.getByTestId("build-summary").getByRole("heading", { name: "Failed tests" })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("build-summary").getByRole("listitem")).toHaveText("test_login");
     await wake.waitForBuild(id);
 });
 

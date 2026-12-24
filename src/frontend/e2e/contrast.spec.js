@@ -14,7 +14,7 @@ params:
   - TARGET: staging
 tasks:
   - name: Talk
-    run: echo hi
+    run: echo hi; printf '# Title\\n> quote\\n\\n\`code\` [link](https://ci.example)\\n\\n| a |\\n|---|\\n| b |\\n' > "$WAKE_SUMMARY"
   - name: Break
     run: exit 1
   - name: Never reached
